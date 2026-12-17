@@ -1,0 +1,754 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Thu, 17 Dec 2026 00:21:46 -0500
+Subject: [PATCH] Read a second plane in place past colour 3 where the device
+ holds more input attachments
+
+A render pass object places the alpha planes of its RGB10A8_2P_XR10 colours after its colours, so
+a pass of three colours, two of them two-plane, has its second alpha plane at attachment 4.
+Without VK_EXT_attachment_feedback_loop_layout an alpha read takes the plane's input attachment
+of its own index, and set 3 held only indices 0 to 3, Vulkan's least
+maxPerStageDescriptorInputAttachments: the read was refused, as needing the feedback loop.
+
+WebKit on iOS 18 draws a page's backdrop with exactly such a pipeline (QuartzCore's
+fixed_frag_lph_cph over [RGB10A8_2P_XR10, RGB10A8_2P_XR10, R32Float], reading colour 1), so
+com.apple.WebKit.GPU aborted on every page with images, on a Mali-G720 without the loop.
+
+Set 3 now holds input_attachment_bound of the device's limits: eight (IN_PLACE_PLANES, what the
+in-place word's three colour bits name) where both maxPerStageDescriptorInputAttachments and
+maxDescriptorSetInputAttachments hold them, else four as before. Metal's colours stay below
+IN_PLACE_COLORS; second planes below the bound are their own inputs. The device profile records
+both limits (a Khronos profile that names neither holds four).
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan-runtime/src/arrays.rs     | 51 ++++++++-------
+ crates/metal2vulkan-runtime/src/bound.rs      |  3 +-
+ crates/metal2vulkan-runtime/src/device.rs     | 37 +++++++++--
+ crates/metal2vulkan-runtime/src/pass.rs       | 22 ++++---
+ crates/metal2vulkan-runtime/src/pipeline.rs   |  6 +-
+ .../src/render_encoder.rs                     |  9 +--
+ .../metal2vulkan-runtime/src/render_pass.rs   | 57 +++++++++++++----
+ .../metal2vulkan-runtime/src/tests/arrays.rs  |  5 +-
+ crates/metal2vulkan/src/ash_interop/query.rs  |  2 +
+ crates/metal2vulkan/src/device/khronos.rs     |  8 +++
+ crates/metal2vulkan/src/device/profile.rs     |  5 ++
+ .../metal2vulkan/src/pipeline/color_writes.rs | 11 +++-
+ .../src/pipeline/color_writes/tests.rs        | 64 +++++++++++++++++++
+ crates/metal2vulkan/src/pipeline/link.rs      | 18 ++++++
+ crates/metal2vulkan/src/pipeline/mod.rs       |  6 +-
+ .../tests/engine_extended_range/targets.rs    | 33 ++++++++--
+ 16 files changed, 266 insertions(+), 71 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/arrays.rs b/crates/metal2vulkan-runtime/src/arrays.rs
+index 249fddef73a832d80581829e10f49e97e677b64e..31f6f2076b25f3ddd9b40992dda3e708ae9dd785 100644
+--- a/crates/metal2vulkan-runtime/src/arrays.rs
++++ b/crates/metal2vulkan-runtime/src/arrays.rs
+@@ -81,7 +81,7 @@ use crate::Device;
+ use ash::vk;
+ use metal2vulkan::device::KERNEL_BUFFER_BINDINGS;
+ use metal2vulkan::pipeline::{
+-    INPUT_ATTACHMENT_SET, IN_PLACE_COLORS, OCCUPANCY_BINDING, OCCUPANCY_SAMPLED_WORD_BASE,
++    INPUT_ATTACHMENT_SET, OCCUPANCY_BINDING, OCCUPANCY_SAMPLED_WORD_BASE,
+     OCCUPANCY_SECOND_PLANE_WORD_BASE, OCCUPANCY_STORAGE_TEXEL_WORD_BASE,
+     OCCUPANCY_STORAGE_WORD_BASE, OCCUPANCY_UNIFORM_TEXEL_WORD_BASE, OCCUPANCY_WORDS,
+     SECOND_PLANE_SET,
+@@ -821,17 +821,19 @@ pub(crate) type Written = (vk::DescriptorSet, u32, u32, bool);
+ impl Arrays {
+     /// Makes set 1 and writes every element its default. Set 0's layout holds `buffers` bindings
+     /// of a kernel's buffers ([`buffer_bindings`]); none, empty. With `planes`, it makes set 2's
+-    /// layout, the second-plane array's, and no set of it. With `inputs`, it makes set 3's layout,
+-    /// the input attachments', and an empty set 2 layout where it makes no set 2 layout.
++    /// layout, the second-plane array's, and no set of it. With `inputs` above 0, it makes set 3's
++    /// layout of that many input attachments ([`with_inputs_layout`]), and an empty set 2 layout
++    /// where it makes no set 2 layout.
+     ///
+     /// # Safety
+     ///
+     /// `device` is live with the floor's update-after-bind features. Supply `null_fallback`
+-    /// when native null descriptors are disabled. With `planes` its limits hold set 2.
++    /// when native null descriptors are disabled. With `planes` its limits hold set 2, and its
++    /// limits hold `inputs` input attachments.
+     pub(crate) unsafe fn new(
+         device: &ash::Device,
+         counters: &Counters,
+-        (buffers, planes, inputs): (u32, bool, bool),
++        (buffers, planes, inputs): (u32, bool, u32),
+         null_fallback: Option<(&vk::PhysicalDeviceMemoryProperties, u32)>,
+     ) -> Result<Arrays, Error> {
+         let mut made = Made::default();
+@@ -1672,7 +1674,7 @@ impl Made {
+         &mut self,
+         device: &ash::Device,
+         counters: &Counters,
+-        (buffers, planes, inputs): (u32, bool, bool),
++        (buffers, planes, inputs): (u32, bool, u32),
+         null_fallback: Option<(&vk::PhysicalDeviceMemoryProperties, u32)>,
+     ) -> Result<Arrays, Error> {
+         let bindings = buffer_bindings(buffers);
+@@ -1710,10 +1712,10 @@ impl Made {
+             }?;
+         }
+         // Set 3's layout and, where the device made no set 2 layout, an empty one for set 2.
+-        if inputs {
++        if inputs > 0 {
+             // SAFETY: the device is live.
+             let made = unsafe {
+-                with_inputs_layout(|info| {
++                with_inputs_layout(inputs, |info| {
+                     supported(device, info, INPUT_ATTACHMENT_SET)?;
+                     device
+                         .create_descriptor_set_layout(info, None)
+@@ -1978,20 +1980,25 @@ pub(crate) fn with_planes_layout<R>(f: impl FnOnce(&vk::DescriptorSetLayoutCreat
+ }
+ 
+ /// Runs `f` with set 3's layout, the input attachments' ([`INPUT_ATTACHMENT_SET`]): binding `c`
+-/// the input attachment of colour attachment `c`, for each `c` below [`IN_PLACE_COLORS`], at the
+-/// fragment stage, partially bound, so a pass writes those of its colours that are their own
+-/// inputs alone (`crate::render_pass`). Input attachments are not updated after bind: a pass
+-/// writes its set before its first draw that reads it, and its command buffer keeps the set until
+-/// it retires (`crate::bound`).
+-pub(crate) fn with_inputs_layout<R>(f: impl FnOnce(&vk::DescriptorSetLayoutCreateInfo) -> R) -> R {
+-    let bindings: [_; IN_PLACE_COLORS as usize] = std::array::from_fn(|binding| {
+-        vk::DescriptorSetLayoutBinding::default()
+-            .binding(binding as u32)
+-            .descriptor_type(vk::DescriptorType::INPUT_ATTACHMENT)
+-            .descriptor_count(1)
+-            .stage_flags(vk::ShaderStageFlags::FRAGMENT)
+-    });
+-    let flags = [vk::DescriptorBindingFlags::PARTIALLY_BOUND; IN_PLACE_COLORS as usize];
++/// the input attachment of colour attachment `c`, for each `c` below `bound` (the device's
++/// `Core::input_bound`), at the fragment stage, partially bound, so a pass writes those of its
++/// colours that are their own inputs alone (`crate::render_pass`). Input attachments are not
++/// updated after bind: a pass writes its set before its first draw that reads it, and its command
++/// buffer keeps the set until it retires (`crate::bound`).
++pub(crate) fn with_inputs_layout<R>(
++    bound: u32,
++    f: impl FnOnce(&vk::DescriptorSetLayoutCreateInfo) -> R,
++) -> R {
++    let bindings: Vec<_> = (0..bound)
++        .map(|binding| {
++            vk::DescriptorSetLayoutBinding::default()
++                .binding(binding)
++                .descriptor_type(vk::DescriptorType::INPUT_ATTACHMENT)
++                .descriptor_count(1)
++                .stage_flags(vk::ShaderStageFlags::FRAGMENT)
++        })
++        .collect();
++    let flags = vec![vk::DescriptorBindingFlags::PARTIALLY_BOUND; bound as usize];
+     let mut binding_flags =
+         vk::DescriptorSetLayoutBindingFlagsCreateInfo::default().binding_flags(&flags);
+     let info = vk::DescriptorSetLayoutCreateInfo::default()
+diff --git a/crates/metal2vulkan-runtime/src/bound.rs b/crates/metal2vulkan-runtime/src/bound.rs
+index 0bef2ca46308f45887d1c138178721e1e9ba42ec..f8e58d64da08bdd02fd8bed86022868ac5b7b657 100644
+--- a/crates/metal2vulkan-runtime/src/bound.rs
++++ b/crates/metal2vulkan-runtime/src/bound.rs
+@@ -66,7 +66,6 @@ use crate::device::{lock, Core};
+ use crate::error::Error;
+ use ash::vk;
+ use metal2vulkan::device::KERNEL_BUFFER_BINDINGS;
+-use metal2vulkan::pipeline::IN_PLACE_COLORS;
+ use std::sync::{Arc, Mutex, PoisonError};
+ 
+ /// The sets of a pool.
+@@ -119,7 +118,7 @@ impl Kind {
+             ),
+             Kind::Inputs => (
+                 &[vk::DescriptorType::INPUT_ATTACHMENT],
+-                IN_PLACE_COLORS,
++                core.input_bound,
+                 (core.arrays.inputs_layout()).expect("a device that takes input sets has set 3"),
+             ),
+         }
+diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
+index 0249c6c56b593d03d8cc0bb2c98219a9d466348a..d93d1cd30873581cf4e3b7a2a6526b98b41ae31a 100644
+--- a/crates/metal2vulkan-runtime/src/device.rs
++++ b/crates/metal2vulkan-runtime/src/device.rs
+@@ -302,6 +302,10 @@ pub(crate) struct Core {
+     /// loop's enable, which every render pipeline takes as dynamic state, to the colour aspect
+     /// where it reads one through the loop (`crate::render_encoder`).
+     pub(crate) feedback_loop: bool,
++    /// Set 3's input attachments (`metal2vulkan::pipeline::input_attachment_bound` of the device's
++    /// limits): the attachments below it a pass of the own inputs form takes as their own inputs,
++    /// Metal's colours below `IN_PLACE_COLORS` and second planes below it.
++    pub(crate) input_bound: u32,
+     /// `VK_EXT_attachment_feedback_loop_dynamic_state`'s command, where device creation enabled the
+     /// attachment feedback loop ([`feedback_loop`](Self::feedback_loop)): each draw sets the loop's
+     /// enable through it where it changes (`crate::command::Building::loop_needed`).
+@@ -1036,6 +1040,16 @@ impl Device {
+         let max_allocations = properties.properties.limits.max_memory_allocation_count;
+         let granularity = properties.properties.limits.buffer_image_granularity;
+         let atom = properties.properties.limits.non_coherent_atom_size;
++        let input_bound = metal2vulkan::pipeline::input_attachment_bound(
++            properties
++                .properties
++                .limits
++                .max_per_stage_descriptor_input_attachments,
++            properties
++                .properties
++                .limits
++                .max_descriptor_set_input_attachments,
++        );
+         let render_passes = crate::render_pass::RenderPasses::new();
+         let counters = Counters::new();
+         let caches = Caches::new(
+@@ -1061,10 +1075,14 @@ impl Device {
+         let planes = profile.second_planes();
+         // A device without the attachment feedback loop reads a colour attachment at the
+         // fragment's own pixel through its input attachment, set 3 (`crate::render_pass`).
+-        let inputs = !capabilities.feedback_loop;
++        // Set 3 holds `input_bound` input attachments, which the device's limits hold.
++        let inputs = match capabilities.feedback_loop {
++            true => 0,
++            false => input_bound,
++        };
+         // SAFETY: the device was made from `raw` with `capabilities.features`, the family is its
+-        // queue's family, its push limit holds the window, and its limits the second-plane array
+-        // where `planes`.
++        // queue's family, its push limit holds the window, its limits the second-plane array
++        // where `planes`, and `inputs` input attachments.
+         let made = unsafe {
+             objects(
+                 &device,
+@@ -1262,6 +1280,7 @@ impl Device {
+             ticks,
+             calibrated,
+             feedback_loop: capabilities.feedback_loop,
++            input_bound,
+             loop_enable,
+             tile_image_color_read: capabilities.tile_image_color_read,
+             unified_layouts: capabilities.unified_layouts,
+@@ -2166,7 +2185,8 @@ unsafe fn consumer_features(
+ }
+ 
+ /// The memory types the floor chooses on a new device, the completion thread's semaphores, set 1's
+-/// arrays (with set 2's layout where `planes`, and set 3's where `inputs`) and the pipeline
++/// arrays (with set 2's layout where `planes`, and set 3's of `inputs` input attachments where
++/// `inputs` is above 0) and the pipeline
+ /// layouts: the one of every pipeline, whose one push range is `window` bytes and whose set 0
+ /// holds `buffers` bindings of a kernel's buffers (`crate::arrays::buffer_bindings`); where the
+ /// device holds set 2's layout, the same sets and push range with set 2 after them, of the
+@@ -2182,7 +2202,7 @@ unsafe fn objects(
+     device: &ash::Device,
+     capabilities: &floor::Capabilities,
+     counters: &Counters,
+-    (window, buffers, planes, inputs): (u32, u32, bool, bool),
++    (window, buffers, planes, input_count): (u32, u32, bool, u32),
+ ) -> Result<(floor::MemoryTypes, Done, Arrays, Layouts), Error> {
+     // SAFETY: the caller's contract.
+     let memory_types =
+@@ -2193,7 +2213,12 @@ unsafe fn objects(
+         let null_fallback = (capabilities.features.robustness2.null_descriptor != vk::TRUE)
+             .then_some((&capabilities.memory, capabilities.queue_family));
+         let arrays = match unsafe {
+-            Arrays::new(device, counters, (buffers, planes, inputs), null_fallback)
++            Arrays::new(
++                device,
++                counters,
++                (buffers, planes, input_count),
++                null_fallback,
++            )
+         } {
+             Ok(arrays) => arrays,
+             Err(error) => {
+diff --git a/crates/metal2vulkan-runtime/src/pass.rs b/crates/metal2vulkan-runtime/src/pass.rs
+index fa3e2437f468cb9686892660999558b603c6d713..0cc1a31bc8420ae5653298db459d862f22bf2651 100644
+--- a/crates/metal2vulkan-runtime/src/pass.rs
++++ b/crates/metal2vulkan-runtime/src/pass.rs
+@@ -1250,7 +1250,8 @@ impl Pass {
+             y.floats = Some(floats);
+         }
+         self.formats = Formats::of(&self.colors, &self.planes);
+-        self.input_layouts(device.core().feedback_loop);
++        let core = device.core();
++        self.input_layouts((core.feedback_loop, core.input_bound));
+         Ok(())
+     }
+ 
+@@ -1768,27 +1769,28 @@ impl Pass {
+             pass.samples,
+             pass.depth.is_some(),
+         )?;
+-        pass.input_layouts(core.feedback_loop);
++        pass.input_layouts((core.feedback_loop, core.input_bound));
+         Ok(pass)
+     }
+ 
+-    /// Without the loop (`feedback_loop` false), each colour attachment below the bound whose view
+-    /// takes the input attachment usage renders in the general layout, the one a colour and input
+-    /// attachment of one subpass takes, as its subpass's own input attachment in a pass of the own
+-    /// inputs form, and the same in one of the no inputs form (`crate::render_pass`).
+-    fn input_layouts(&mut self, feedback_loop: bool) {
++    /// Without the loop (`feedback_loop` false), each colour attachment below `IN_PLACE_COLORS`, and
++    /// each second plane below `bound` (`Core::input_bound`), whose view takes the input attachment
++    /// usage renders in the general layout, the one a colour and input attachment of one subpass
++    /// takes, as its subpass's own input attachment in a pass of the own inputs form, and the same
++    /// in one of the no inputs form (`crate::render_pass`).
++    fn input_layouts(&mut self, (feedback_loop, bound): (bool, u32)) {
+         if feedback_loop {
+             return;
+         }
+-        let bound = metal2vulkan::pipeline::IN_PLACE_COLORS as usize;
+-        for t in self.colors.iter_mut().take(bound).flatten() {
++        let colors = metal2vulkan::pipeline::IN_PLACE_COLORS as usize;
++        for t in self.colors.iter_mut().take(colors).flatten() {
+             if crate::render_pass::own_input(t) {
+                 t.layout = vk::ImageLayout::GENERAL;
+             }
+         }
+         let metal = self.colors.len();
+         for (j, t) in self.planes.iter_mut().enumerate() {
+-            if metal + j < bound && crate::render_pass::own_input(t) {
++            if metal + j < bound as usize && crate::render_pass::own_input(t) {
+                 t.layout = vk::ImageLayout::GENERAL;
+             }
+         }
+diff --git a/crates/metal2vulkan-runtime/src/pipeline.rs b/crates/metal2vulkan-runtime/src/pipeline.rs
+index 13239a96132576cfa54564882b834f1997646b78..c6fd9d9c861fe91ab4b615c0d93b9e89a8d4c876 100644
+--- a/crates/metal2vulkan-runtime/src/pipeline.rs
++++ b/crates/metal2vulkan-runtime/src/pipeline.rs
+@@ -87,7 +87,7 @@ use metal2vulkan::pipeline::{
+     KernelVariant, LinkedFunctions, LoweringInputs, NumberedSampler, PrecisionNote, PushField,
+     PushLoc, RuntimeFact, SamplerRef, SlotClass, SlotInterface, SlotRef, SpecKey, Stage,
+     StageEntries, StageSource, TextureAccess, TextureSlot, GRID_TILE_THREADS, INPUT_ATTACHMENT_SET,
+-    IN_PLACE_COLORS, SECOND_PLANE_SET,
++    SECOND_PLANE_SET,
+ };
+ use metal2vulkan::Budget;
+ use std::collections::BTreeSet;
+@@ -2375,7 +2375,9 @@ pub(crate) fn of_the_device(set: &DescriptorSetLayout, occupancy: bool) -> bool
+         INPUT_ATTACHMENT_SET => set.bindings.iter().all(|binding| {
+             let ty: vk::DescriptorType = binding.ty.into();
+             binding.source == BindingSource::InputAttachment(binding.binding)
+-                && binding.binding < IN_PLACE_COLORS
++                // The translator's profile is the device's, whose bound it keeps below
++                // (`pipeline::input_attachment_bound`); none holds more than this.
++                && binding.binding < metal2vulkan::pipeline::IN_PLACE_PLANES
+                 && (ty, binding.count) == (vk::DescriptorType::INPUT_ATTACHMENT, 1)
+         }),
+         _ => set.bindings.is_empty(),
+diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
+index efd2b98b6718e8f68ea3d1aca6b94d4dddd0bd43..e3e66ca649698f47f052d6143a8d683b7f9335fc 100644
+--- a/crates/metal2vulkan-runtime/src/render_encoder.rs
++++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
+@@ -3163,9 +3163,10 @@ impl RenderCommandEncoder {
+             .expect("an encoder holds its command buffer's recording until it ends");
+         if self.inputs.is_none() {
+             let set = building.input_set(core)?;
+-            // Binding `c` the view of colour `c` (including second planes below `IN_PLACE_COLORS`)
+-            // where the pass renders it as its own input, in the general layout it renders it in;
+-            // the others stay unwritten, as no read takes them (a partially bound binding).
++            // Binding `c` the view of colour `c` (below `IN_PLACE_COLORS`, and second planes below
++            // the device's `input_bound`) where the pass renders it as its own input, in the
++            // general layout it renders it in; the others stay unwritten, as no read takes them
++            // (a partially bound binding).
+             let mut infos: Vec<(u32, [vk::DescriptorImageInfo; 1])> = (self.pass.colors.iter())
+                 .take(IN_PLACE_COLORS as usize)
+                 .enumerate()
+@@ -3179,7 +3180,7 @@ impl RenderCommandEncoder {
+                 .collect();
+             let metal = self.pass.colors.len();
+             for (j, t) in self.pass.planes.iter().enumerate() {
+-                if metal + j >= IN_PLACE_COLORS as usize {
++                if metal + j >= core.input_bound as usize {
+                     break;
+                 }
+                 if crate::render_pass::own_input(t) {
+diff --git a/crates/metal2vulkan-runtime/src/render_pass.rs b/crates/metal2vulkan-runtime/src/render_pass.rs
+index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12a06230ab 100644
+--- a/crates/metal2vulkan-runtime/src/render_pass.rs
++++ b/crates/metal2vulkan-runtime/src/render_pass.rs
+@@ -151,8 +151,18 @@ pub(crate) struct Shape {
+ impl Shape {
+     /// The object a pipeline of `form` is made against, of the own inputs form where `inputs`,
+     /// else of the no inputs form: its attachments loaded and stored, the colours of the own
+-    /// inputs form in the general layout, and the rest in the attachment layout.
++    /// inputs form in the general layout, and the rest in the attachment layout, on a device of
++    /// Vulkan's least input attachments ([`IN_PLACE_COLORS`]).
++    #[cfg(test)]
+     pub(crate) fn of(form: &Form, inputs: bool) -> Shape {
++        Shape::bounded(form, inputs, IN_PLACE_COLORS)
++    }
++
++    /// The object a pipeline of `form` is made against, of the own inputs form where `inputs`,
++    /// else of the no inputs form: its attachments loaded and stored, the colours of the own
++    /// inputs form in the general layout, and the rest in the attachment layout. Its input
++    /// attachments are [`input_refs`]'s, below `bound` (`Core::input_bound`).
++    pub(crate) fn bounded(form: &Form, inputs: bool, bound: u32) -> Shape {
+         let mut attachments = Vec::new();
+         let ops = (vk::AttachmentLoadOp::LOAD, vk::AttachmentStoreOp::STORE);
+         let layout = match inputs {
+@@ -167,7 +177,8 @@ impl Shape {
+                 })
+             })
+             .collect();
+-        let inputs = inputs.then(|| colors[..colors.len().min(IN_PLACE_COLORS as usize)].to_vec());
++        let metal = colors.len() - form.planes;
++        let inputs = inputs.then(|| input_refs(&colors, metal, bound));
+         let format = match form.depth {
+             vk::Format::UNDEFINED => form.stencil,
+             depth => depth,
+@@ -634,7 +645,7 @@ impl RenderPasses {
+             return Ok(held);
+         }
+         compat.retain(|c| c.object.strong_count() > 0);
+-        let made = Shape::of(form, inputs).make(core)?;
++        let made = Shape::bounded(form, inputs, core.input_bound).make(core)?;
+         compat.push(Compat {
+             form: form.clone(),
+             inputs,
+@@ -730,18 +741,36 @@ pub(crate) fn own_input(t: &Target) -> bool {
+         && t.attachment.input()
+ }
+ 
+-/// Whether `pass` renders through the own inputs form: each colour attachment (including any
+-/// second plane) below [`IN_PLACE_COLORS`] is its own input ([`own_input`]).
+-pub(crate) fn own_inputs(pass: &Pass) -> bool {
+-    let bound = IN_PLACE_COLORS as usize;
++/// Whether `pass` renders through the own inputs form: each colour attachment below
++/// [`IN_PLACE_COLORS`] and each second plane below `bound` (`Core::input_bound`) is its own input
++/// ([`own_input`]).
++pub(crate) fn own_inputs(pass: &Pass, bound: u32) -> bool {
+     let metal = pass.colors.len();
+-    let colors_ok = (pass.colors.iter().take(bound)).flatten().all(own_input);
++    let colors_ok = (pass.colors.iter().take(IN_PLACE_COLORS as usize))
++        .flatten()
++        .all(own_input);
+     let planes_ok = (pass.planes.iter().enumerate())
+-        .take_while(|&(j, _)| metal + j < bound)
++        .take_while(|&(j, _)| metal + j < bound as usize)
+         .all(|(_, t)| own_input(t));
+     colors_ok && planes_ok
+ }
+ 
++/// The input attachments of a subpass of the own inputs form whose colour attachments (by index,
++/// `metal` Metal colours then their second planes) are `colors`: Metal's colours below
++/// [`IN_PLACE_COLORS`] and second planes below `bound` (`Core::input_bound`), each at the input
++/// attachment index of its own attachment index, and none (`VK_ATTACHMENT_UNUSED`) between them.
++pub(crate) fn input_refs(colors: &[Option<u32>], metal: usize, bound: u32) -> Vec<Option<u32>> {
++    let end = colors.len().min(bound as usize);
++    (colors[..end].iter().enumerate())
++        .map(
++            |(i, &at)| match i < IN_PLACE_COLORS as usize || i >= metal {
++                true => at,
++                false => None,
++            },
++        )
++        .collect()
++}
++
+ /// What a pass's begins name: its render pass object, and the twin that loads every attachment,
+ /// made at the encoder's first early end of the rendering; its framebuffer; its clear values, by
+ /// attachment; and its form. A command buffer keeps what it holds until it retires
+@@ -1033,7 +1062,7 @@ fn resolved(r: &crate::pass::Resolve) -> Laid<'_> {
+ pub(crate) fn can_defer_own_inputs(core: &Core, pass: &Pass, desc: &RenderPassDescriptor) -> bool {
+     core.adreno_two_subpasses
+         && !desc.prefer_own_inputs
+-        && own_inputs(pass)
++        && own_inputs(pass, core.input_bound)
+         && pass.samples == vk::SampleCountFlags::TYPE_1
+         && !pass.resolving
+         && pass.colors.iter().flatten().count() >= 1
+@@ -1049,7 +1078,7 @@ pub(crate) fn begun(
+     pass: &Pass,
+     desc: &RenderPassDescriptor,
+ ) -> Result<Begun, Error> {
+-    begun_form(core, pass, Some(desc), own_inputs(pass))
++    begun_form(core, pass, Some(desc), own_inputs(pass, core.input_bound))
+ }
+ 
+ /// What a pass's begins name, in the explicit `inputs` form (`own_inputs` when true, `no_inputs`
+@@ -1144,9 +1173,9 @@ fn begun_form(
+             stencil_resolve.map_or(vk::ResolveModeFlags::NONE, |r| r.mode),
+         )
+     });
+-    // Of the own inputs form, each colour attachment (and second plane) below the bound is its own input.
+-    let bound = colors.len().min(IN_PLACE_COLORS as usize);
+-    let input_refs = inputs.then(|| colors[..bound].to_vec());
++    // Of the own inputs form, each colour attachment and second plane below its bound is its own
++    // input, as in the object its pipelines are made against (`Shape::of`).
++    let input_refs = inputs.then(|| input_refs(&colors, pass.colors.len(), core.input_bound));
+     let mut kept = lock(&passes.kept);
+     let shape = Shape {
+         attachments: laid.iter().map(|l| l.described).collect(),
+diff --git a/crates/metal2vulkan-runtime/src/tests/arrays.rs b/crates/metal2vulkan-runtime/src/tests/arrays.rs
+index cce20e8049a9182f783ce430f666bc28b33f57ae..052635182dc02f58e0c94b62fc93f5a329694751 100644
+--- a/crates/metal2vulkan-runtime/src/tests/arrays.rs
++++ b/crates/metal2vulkan-runtime/src/tests/arrays.rs
+@@ -497,7 +497,10 @@ mod on_device {
+                 false => 0,
+             };
+             let planes = core.translator.profile().second_planes();
+-            let inputs = !core.feedback_loop;
++            let inputs = match core.feedback_loop {
++                true => 0,
++                false => core.input_bound,
++            };
+             let made = (buffers, planes, inputs);
+             let memory = unsafe {
+                 core.instance
+diff --git a/crates/metal2vulkan/src/ash_interop/query.rs b/crates/metal2vulkan/src/ash_interop/query.rs
+index 1dac879ffca484800264bd2a69c1f4a651c985ec..8653d5ba9d978d14419774b251c2da6ff7d79047 100644
+--- a/crates/metal2vulkan/src/ash_interop/query.rs
++++ b/crates/metal2vulkan/src/ash_interop/query.rs
+@@ -1091,6 +1091,8 @@ fn limits(l: &avk::PhysicalDeviceLimits, p: &PropertyChain, chained: &Properties
+         max_per_stage_descriptor_sampled_images: l.max_per_stage_descriptor_sampled_images,
+         max_per_stage_descriptor_storage_images: l.max_per_stage_descriptor_storage_images,
+         max_per_stage_resources: l.max_per_stage_resources,
++        max_per_stage_descriptor_input_attachments: l.max_per_stage_descriptor_input_attachments,
++        max_descriptor_set_input_attachments: l.max_descriptor_set_input_attachments,
+         max_descriptor_set_samplers: l.max_descriptor_set_samplers,
+         max_descriptor_set_uniform_buffers: l.max_descriptor_set_uniform_buffers,
+         max_descriptor_set_storage_buffers: l.max_descriptor_set_storage_buffers,
+diff --git a/crates/metal2vulkan/src/device/khronos.rs b/crates/metal2vulkan/src/device/khronos.rs
+index f52f56329463231c9e19d788acf6f876c4b40e2e..067cc775c83fc477db00a540af4419288555bfd9 100644
+--- a/crates/metal2vulkan/src/device/khronos.rs
++++ b/crates/metal2vulkan/src/device/khronos.rs
+@@ -713,6 +713,14 @@ fn limits(p: &Props<'_>, api: ApiVersion, extensions: &BTreeSet<String>) -> Resu
+         max_per_stage_descriptor_sampled_images: p.u32("maxPerStageDescriptorSampledImages")?,
+         max_per_stage_descriptor_storage_images: p.u32("maxPerStageDescriptorStorageImages")?,
+         max_per_stage_resources: p.u32("maxPerStageResources")?,
++        max_per_stage_descriptor_input_attachments: u32::try_from(
++            p.u64_or("maxPerStageDescriptorInputAttachments", 4)?,
++        )
++        .unwrap_or(u32::MAX),
++        max_descriptor_set_input_attachments: u32::try_from(
++            p.u64_or("maxDescriptorSetInputAttachments", 4)?,
++        )
++        .unwrap_or(u32::MAX),
+         max_descriptor_set_samplers: p.u32("maxDescriptorSetSamplers")?,
+         max_descriptor_set_uniform_buffers: p.u32("maxDescriptorSetUniformBuffers")?,
+         max_descriptor_set_storage_buffers: p.u32("maxDescriptorSetStorageBuffers")?,
+diff --git a/crates/metal2vulkan/src/device/profile.rs b/crates/metal2vulkan/src/device/profile.rs
+index 094f06e7c968d1d57c68d2b9241786756a5116f5..0dd17e1311890d11f4625025b86ae3b49898cd85 100644
+--- a/crates/metal2vulkan/src/device/profile.rs
++++ b/crates/metal2vulkan/src/device/profile.rs
+@@ -731,6 +731,11 @@ pub struct Limits {
+     pub max_per_stage_descriptor_sampled_images: u32,
+     pub max_per_stage_descriptor_storage_images: u32,
+     pub max_per_stage_resources: u32,
++    /// `maxPerStageDescriptorInputAttachments` and `maxDescriptorSetInputAttachments`: set 3's
++    /// size (`pipeline::input_attachment_bound`). A profile that names neither holds Vulkan's
++    /// least, 4.
++    pub max_per_stage_descriptor_input_attachments: u32,
++    pub max_descriptor_set_input_attachments: u32,
+     pub max_descriptor_set_samplers: u32,
+     pub max_descriptor_set_uniform_buffers: u32,
+     pub max_descriptor_set_storage_buffers: u32,
+diff --git a/crates/metal2vulkan/src/pipeline/color_writes.rs b/crates/metal2vulkan/src/pipeline/color_writes.rs
+index 7df8faaa6a70c6e68c04f4198e0c3025f154d130..320cbf479e74c68ced5139422ba83291b827a51b 100644
+--- a/crates/metal2vulkan/src/pipeline/color_writes.rs
++++ b/crates/metal2vulkan/src/pipeline/color_writes.rs
+@@ -584,8 +584,8 @@ pub(crate) fn word_colors(
+ /// alpha where `alpha_to_coverage`) on `p` that its render pass object takes as input attachments
+ /// of their own index, with the numeric class each one's image reads as
+ /// (`LoweringInputs::input_attachments`): those below `IN_PLACE_COLORS` whose image is of its
+-/// pixel format's own class (or `RGB10A8_2P_XR10`'s colour plane and its alpha plane below
+-/// `IN_PLACE_COLORS`), so no word attachment ([`word_colors`]), no extended-range or bfloat
++/// pixel format's own class (or `RGB10A8_2P_XR10`'s colour plane, and its alpha plane below
++/// `p`'s `input_attachment_bound`), so no word attachment ([`word_colors`]), no extended-range or bfloat
+ /// format (held raw in an integer format), and no format of YCbCr codes.
+ pub(crate) fn input_attachments(
+     colors: &[Option<ColorAttachmentDescriptor>],
+@@ -610,8 +610,13 @@ pub(crate) fn input_attachments(
+             .collect();
+     let formats: Vec<Option<metal::PixelFormat>> =
+         colors.iter().map(|c| c.map(|c| c.pixel_format)).collect();
++    let l = &p.fields().limits;
++    let planes = crate::pipeline::input_attachment_bound(
++        l.max_per_stage_descriptor_input_attachments,
++        l.max_descriptor_set_input_attachments,
++    );
+     for (_, place) in metal::format::second_plane_attachments(&formats) {
+-        if (place as usize) < bound {
++        if place < planes {
+             out.insert(place, crate::pipeline::sym::SampledType::Float);
+         }
+     }
+diff --git a/crates/metal2vulkan/src/pipeline/color_writes/tests.rs b/crates/metal2vulkan/src/pipeline/color_writes/tests.rs
+index de5f5972f9242eec496ad56bf47be72039d1313e..5708e60d81cb9cfb9caafad4a16dfd0412af5cce 100644
+--- a/crates/metal2vulkan/src/pipeline/color_writes/tests.rs
++++ b/crates/metal2vulkan/src/pipeline/color_writes/tests.rs
+@@ -68,6 +68,70 @@ fn a_blended_32_bit_float_channel_is_the_devices() {
+     );
+ }
+ 
++/// WebKit's backdrop pass on iOS 18, `[RGB10A8_2P_XR10 (blended source-over),
++/// RGB10A8_2P_XR10 (no writes), R32Float]`, whose fragment function reads color 1 with its alpha:
++/// the second planes are attachments 3 and 4. On every committed profile the colours below
++/// `IN_PLACE_COLORS` and the first plane are input attachments; the second plane is one where the
++/// device's input-attachment limits hold `IN_PLACE_PLANES` (attachment 4 below its bound), and
++/// none past the bound ever is.
++#[test]
++fn a_second_plane_is_an_input_attachment_below_the_devices_bound() {
++    let mut wide = 0;
++    let mut least = 0;
++    for (stem, dev) in crate::metal::format::tests::committed_devices() {
++        let p = dev.profile();
++        let l = &p.fields().limits;
++        let bound = crate::pipeline::input_attachment_bound(
++            l.max_per_stage_descriptor_input_attachments,
++            l.max_descriptor_set_input_attachments,
++        );
++        let colors = [
++            Some(attachment(PixelFormat::RGB10A82PXR10, Some(true))),
++            Some(attachment(PixelFormat::RGB10A82PXR10, None)),
++            Some(attachment(PixelFormat::R32Float, None)),
++        ];
++        let inputs = input_attachments(&colors, false, p);
++        assert!(
++            inputs.contains_key(&3),
++            "{stem}: color 0's alpha plane: {inputs:?}"
++        );
++        assert_eq!(
++            inputs.contains_key(&4),
++            bound > 4,
++            "{stem}: color 1's alpha plane, bound {bound}"
++        );
++        assert!(
++            inputs.keys().all(|&a| a < bound),
++            "{stem}: {inputs:?} past {bound}"
++        );
++        match bound {
++            crate::pipeline::IN_PLACE_PLANES => wide += 1,
++            _ => least += 1,
++        }
++    }
++    assert!(
++        wide > 0,
++        "no committed profile holds IN_PLACE_PLANES input attachments"
++    );
++    assert!(
++        least > 0,
++        "no committed profile holds Vulkan's least input attachments alone"
++    );
++}
++
++/// The bound of set 3: [`IN_PLACE_PLANES`](crate::pipeline::IN_PLACE_PLANES) where both limits hold
++/// it, else [`IN_PLACE_COLORS`](crate::pipeline::IN_PLACE_COLORS).
++#[test]
++fn the_input_attachment_bound_needs_both_limits() {
++    use crate::pipeline::{input_attachment_bound as bound, IN_PLACE_COLORS, IN_PLACE_PLANES};
++    assert_eq!(bound(4, 4), IN_PLACE_COLORS);
++    assert_eq!(bound(8, 8), IN_PLACE_PLANES);
++    assert_eq!(bound(1_000_000, 1_000_000), IN_PLACE_PLANES);
++    assert_eq!(bound(8, 7), IN_PLACE_COLORS);
++    assert_eq!(bound(7, 8), IN_PLACE_COLORS);
++    assert_eq!(bound(0, 0), IN_PLACE_COLORS);
++}
++
+ /// A fragment function's map is the same over a sweep of blend states of an `RGBA8Unorm`
+ /// attachment -- no blend, one and zero, source-over -- on every committed profile: Metal's unorm
+ /// rule, which the attachment takes where it stores the output as written, writes the device's
+diff --git a/crates/metal2vulkan/src/pipeline/link.rs b/crates/metal2vulkan/src/pipeline/link.rs
+index 9c4bafa2a55256f1ba01b57495163c66ad2f35a8..e343547882d4844da2322249fdbe9e00b266d24f 100644
+--- a/crates/metal2vulkan/src/pipeline/link.rs
++++ b/crates/metal2vulkan/src/pipeline/link.rs
+@@ -983,6 +983,24 @@ pub const INPUT_ATTACHMENT_SET: u32 = 3;
+ /// holds them and no limit decides it; a colour past them is read as without the input.
+ pub const IN_PLACE_COLORS: u32 = 4;
+ 
++/// The input attachments of set 3 where a device holds more than Vulkan's least: the second
++/// planes a render pass object places past its colours (`metal::format::second_plane_attachments`)
++/// take input attachments of their own index below it, so a pass of three colours, two of them
++/// `RGB10A8_2P_XR10`, reads the second's alpha plane (attachment 4) in place. Metal's colours stay
++/// below [`IN_PLACE_COLORS`]. Eight is what [`IN_PLACE_COLOR_SHIFT`]'s three bits name.
++pub const IN_PLACE_PLANES: u32 = 8;
++
++/// The input attachments of set 3 on a device whose `maxPerStageDescriptorInputAttachments` is
++/// `per_stage` and `maxDescriptorSetInputAttachments` `per_set`: [`IN_PLACE_PLANES`] where both
++/// hold them, else [`IN_PLACE_COLORS`], which every device holds. A second plane at or past it is
++/// read as without the input; a colour at or past [`IN_PLACE_COLORS`] always is.
++pub const fn input_attachment_bound(per_stage: u32, per_set: u32) -> u32 {
++    match per_stage >= IN_PLACE_PLANES && per_set >= IN_PLACE_PLANES {
++        true => IN_PLACE_PLANES,
++        false => IN_PLACE_COLORS,
++    }
++}
++
+ /// Bit 31 of a word a consumer pushes for an in-place read (`StageInterface::in_place_colors`,
+ /// `StageInterface::in_place_textures`): set, the read takes the input attachment of its colour
+ /// (`docs/RESOURCE-ID.md`, "In-place reads"); clear, the element the word names, as without it.
+diff --git a/crates/metal2vulkan/src/pipeline/mod.rs b/crates/metal2vulkan/src/pipeline/mod.rs
+index d81f194174d5ead94595f87c477c72a54be94499..c4933e258c8e9a16d7a7b0571201c3480e90d9ca 100644
+--- a/crates/metal2vulkan/src/pipeline/mod.rs
++++ b/crates/metal2vulkan/src/pipeline/mod.rs
+@@ -131,9 +131,9 @@ pub use layout::{
+     BindingSource, DescriptorBinding, DescriptorSetLayout, PipelineLayout, PushConstantRange,
+ };
+ pub use link::{
+-    heap_sampler_capacity, heap_unused_while_pending, in_place_word, INPUT_ATTACHMENT_SET,
+-    IN_PLACE, IN_PLACE_COLORS, IN_PLACE_COLOR_SHIFT, OCCUPANCY_BINDING,
+-    OCCUPANCY_SAMPLED_WORD_BASE, OCCUPANCY_SECOND_PLANE_WORD_BASE,
++    heap_sampler_capacity, heap_unused_while_pending, in_place_word, input_attachment_bound,
++    INPUT_ATTACHMENT_SET, IN_PLACE, IN_PLACE_COLORS, IN_PLACE_COLOR_SHIFT, IN_PLACE_PLANES,
++    OCCUPANCY_BINDING, OCCUPANCY_SAMPLED_WORD_BASE, OCCUPANCY_SECOND_PLANE_WORD_BASE,
+     OCCUPANCY_STORAGE_TEXEL_WORD_BASE, OCCUPANCY_STORAGE_WORD_BASE,
+     OCCUPANCY_UNIFORM_TEXEL_WORD_BASE, OCCUPANCY_WORDS, SECOND_PLANE_SET,
+ };
+diff --git a/crates/metal2vulkan/src/tests/engine_extended_range/targets.rs b/crates/metal2vulkan/src/tests/engine_extended_range/targets.rs
+index 85035e4d6641593d79547552c620a37005e751f6..7fa1b93a7b743a90304c149075778569b6add86f 100644
+--- a/crates/metal2vulkan/src/tests/engine_extended_range/targets.rs
++++ b/crates/metal2vulkan/src/tests/engine_extended_range/targets.rs
+@@ -1350,7 +1350,10 @@ fn uncovered_two_plane_and_bgr10_blends_use_in_place_input_attachments() {
+     }
+ 
+     // 2. When 4 color attachments push the alpha plane to attachment 4 (`>= IN_PLACE_COLORS`),
+-    //    blends that read destination alpha MUST refuse, while blends that only read RGB succeed.
++    //    blends that read destination alpha MUST refuse on a device of Vulkan's least input
++    //    attachments (the map past `IN_PLACE_COLORS` dropped), and read the plane's input
++    //    attachment 4 on one whose limits hold `IN_PLACE_PLANES` (lavapipe's); blends that only
++    //    read RGB succeed.
+     {
+         let mut r = RenderLinkInputs::new();
+         r.color_attachments[0] = Some(ColorAttachmentDescriptor::new(PixelFormat::RGB10A82PXR10));
+@@ -1371,8 +1374,26 @@ fn uncovered_two_plane_and_bgr10_blends_use_in_place_input_attachments() {
+             false,
+             &ordered,
+         );
+-        let e = compile_with(&bc, "rt6_fill_rgba16float", &ordered, &inputs)
+-            .expect_err("alpha plane past IN_PLACE_COLORS must refuse destination-over");
++        assert!(
++            inputs.input_attachments.contains_key(&4),
++            "lavapipe holds IN_PLACE_PLANES input attachments: {:?}",
++            inputs.input_attachments
++        );
++        let f = compile_with(&bc, "rt6_fill_rgba16float", &ordered, &inputs)
++            .expect("plane-4 destination-over within the device's input attachments");
++        assert!(
++            f.interface
++                .descriptors
++                .iter()
++                .any(|desc| desc.slot.kind == ResourceKind::InputAttachment(4)),
++            "plane-4 destination-over reads the alpha plane's input attachment"
++        );
++        let mut least = inputs.clone();
++        least
++            .input_attachments
++            .retain(|&a, _| a < crate::pipeline::IN_PLACE_COLORS);
++        let e = compile_with(&bc, "rt6_fill_rgba16float", &ordered, &least)
++            .expect_err("alpha plane past Vulkan's least input attachments must refuse");
+         assert!(
+             matches!(&e, Error::Unsupported(u)
+                 if u.cause == Some(Cause::Format(FormatCause::TwoPlaneBlend))),
+@@ -1557,7 +1578,8 @@ fn uncovered_two_plane_and_bgr10_blends_use_in_place_input_attachments() {
+         );
+     }
+ 
+-    // Alpha plane past IN_PLACE_COLORS on unordered profile: source-in refuses.
++    // Alpha plane past IN_PLACE_COLORS on unordered profile, on a device of Vulkan's least input
++    // attachments (the map past `IN_PLACE_COLORS` dropped): source-in refuses.
+     {
+         let mut r = RenderLinkInputs::new();
+         let mut c0 = ColorAttachmentDescriptor::new(PixelFormat::RGB10A82PXR10);
+@@ -1576,6 +1598,9 @@ fn uncovered_two_plane_and_bgr10_blends_use_in_place_input_attachments() {
+             false,
+             &unordered,
+         );
++        inputs
++            .input_attachments
++            .retain(|&a, _| a < crate::pipeline::IN_PLACE_COLORS);
+         let e = compile_with(&bc, "rt6_fill_rgba16float", &unordered, &inputs)
+             .expect_err("unordered alpha plane past IN_PLACE_COLORS must refuse source-in");
+         assert!(
