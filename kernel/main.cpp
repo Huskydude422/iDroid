@@ -207,6 +207,7 @@ int main(int argc, char** argv) {
   threads::qos_nice_init();
   if (scratch) path::set_shm_parent(scratch);
   path::set_root(root);
+  commpage::set_cpu_family(identity::get().cpu_family);
   if (display) {
     if (!identity::configure_display(display)) usage();
     // 和 --panel 共用显示时序更新，避免缩放后仍上报固件的原始尺寸。

@@ -47,6 +47,9 @@ type firmwareSet struct {
 const (
 	phoneDevice = "iPhone14,7"
 	macDevice   = "MacBookAir10,1"
+	// iPhone XR (N841AP, A12): iOS 18.7.12 (22H390), laid out as the phone's, OS cryptex and
+	// all. Members and sizes from the IPSW's BuildManifest and ZIP directory.
+	xrDevice = "iPhone11,8"
 )
 
 // The firmwares install knows, by device. Device.java lists the same IPSW members.
@@ -57,6 +60,7 @@ var firmwares = map[string]firmwareSet{
 	macDevice: {25595954706, "141-12228-174.dmg.aea", 11274289152, "141-12293-176.dmg.aea", 2415919104, "141-12233-179.dmg", 54525952, "DeviceTree.j313ap.im4p", 43208},
 	// iPad mini (6th generation), Wi-Fi: iPadOS 27.2.1 (24B156), laid out as the phone's.
 	"iPad14,1": {11076975641, "141-10472-224.dmg.aea", 8053063680, "141-09336-234.dmg.aea", 2415919104, "", 0, "DeviceTree.j310ap.im4p", 40079},
+	xrDevice:   {8683812309, "094-31934-046.dmg.aea", 6576668672, "094-32062-046.dmg.aea", 1677721600, "", 0, "DeviceTree.n841ap.im4p", 37026},
 }
 
 // members are what install reads of the firmware's IPSW, the device tree first; the

@@ -270,6 +270,24 @@ func padAdded() map[string][]kv {
 	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
 }
 
+// What differs on an iPhone XR (iPhone11,8, board N841AP: the A12, T8020): what iBoot would
+// fill in of its own, and an LCD at @2x (828 x 1792, 414 x 896 points). Its fuse state is the
+// phone's, for the phone's reason.
+var xrFills = map[string][]byte{
+	"serial-number":           []byte("F2LXJ0NNN841\x00"),
+	"mlb-serial-number":       []byte("C07N84100000000AB\x00"),
+	"region-info":             []byte("LL/A\x00"),
+	"model-number":            []byte("MRY42\x00"),
+	"regulatory-model-number": []byte("A1984\x00"),
+	"chip-id":                 u32(0x8020),
+	"board-id":                u32(0x0C),
+}
+
+func xrAdded() map[string][]kv {
+	chosen := append([]kv{}, phoneAdded["chosen"]...)
+	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
+}
+
 var deviceFills map[string][]byte
 var deviceAdded map[string][]kv
 
@@ -384,6 +402,9 @@ func buildRegistry(dt *dtNode, camera bool) *regNode {
 	}
 	if strings.HasPrefix(cstr(m), "iPad") {
 		deviceFills, deviceAdded = padFills, padAdded()
+	}
+	if cstr(m) == "iPhone11,8" {
+		deviceFills, deviceAdded = xrFills, xrAdded()
 	}
 	tree := dtToNodes(dt, id)
 	// Only services the kernel implements (or that are harmless when present) are published:

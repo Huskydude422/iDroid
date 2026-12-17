@@ -31,6 +31,19 @@ DEVICES = {
             "141-10327-223.dmg.aea": 8388608000,
         },
     },
+    "iPhone11,8": {
+        "name": "iPhone XR (iOS 18.7.12 / 22H390, experimental)",
+        "url": (
+            "https://updates.cdn-apple.com/2026WinterFCS/"
+            "7b3a838f-2dfe-483b-836e-1664594ec9a2/"
+            "iPhone11,8_18.7.12_22H390_Restore.ipsw"
+        ),
+        "members": {
+            "Firmware/all_flash/DeviceTree.n841ap.im4p": 37041,
+            "094-32062-046.dmg.aea": 1677721600,
+            "094-31934-046.dmg.aea": 6576668672,
+        },
+    },
     "Watch7,1": {
         "name": "Apple Watch Series 9 (watchOS 27.2 / 24S118)",
         "url": (

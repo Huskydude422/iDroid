@@ -4,6 +4,7 @@
 # Builds the guest audio driver (guest/audio: a CoreAudio server plug-in, arm64e) into
 # build/guest-audio/iDroidAudio.driver (iOS SDK) and build/guest-audio-mac/iDroidAudio.driver
 # (macOS SDK, Contents/MacOS bundle layout), as they go into the root's /Library/Audio/Plug-Ins/HAL.
+# IOS_MIN=18.0 builds the iOS one for an iPhone XR's iOS 18 as well (default 27.0).
 set -e
 cd "$(dirname "$0")/.."
 O=build/guest-audio/iDroidAudio.driver
@@ -22,7 +23,7 @@ if [ ! -f "$IOS_HEADERS/AudioServerPlugIn.h" ]; then
   done
   set -- -idirafter "$EXTRA"
 fi
-xcrun -sdk iphoneos clang "$@" -arch arm64e -miphoneos-version-min=27.0 -O1 -g -Wall -Wno-unused-parameter -bundle \
+xcrun -sdk iphoneos clang "$@" -arch arm64e -miphoneos-version-min="${IOS_MIN:-27.0}" -O1 -g -Wall -Wno-unused-parameter -bundle \
   -framework CoreFoundation -framework CoreAudio -lobjc guest/audio/idroid_audio.c -o "$O/iDroidAudio"
 rm -rf "$O/iDroidAudio.dSYM"
 # dyld loads nothing unsigned; any signature does (ad hoc, in the binary).

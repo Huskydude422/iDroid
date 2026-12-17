@@ -40,6 +40,7 @@ uint64_t cntvct() {
 
 const uint64_t host_rate = host_frequency();
 const uint64_t boot_counter = cntvct();
+uint32_t g_cpu_family = 0xda33d83d;  // CPUFAMILY_ARM_BLIZZARD_AVALANCHE (A15)
 
 // _COMM_PAGE_CPU_QUIESCENT_COUNTER: how many times every CPU has been through the kernel.
 // dispatch_once and os_once keep its value in a token whose work is done, and a later call
@@ -130,6 +131,8 @@ void quiescent_tick() {
     quiescent::publish(counter, g_shared->pace, step, cntvct);
 }
 
+void set_cpu_family(uint32_t family) { g_cpu_family = family; }
+
 void install() {
   const int fd = static_cast<int>(syscall(SYS_memfd_create, "ikernel-commpage", 1 /*MFD_CLOEXEC*/));
   void* shared = fd >= 0 && ftruncate(fd, kSharedSize) == 0
@@ -168,7 +171,7 @@ void install() {
     put<uint8_t>(p, 0x036, static_cast<uint8_t>(ncpu));
     put<uint8_t>(p, 0x037, 14);                        // kernel page shift
     put<uint64_t>(p, 0x038, mem);
-    put<uint32_t>(p, 0x080, 0xda33d83d);               // CPUFAMILY_ARM_BLIZZARD_AVALANCHE (A15)
+    put<uint32_t>(p, 0x080, g_cpu_family);             // the root's chip's (A15 by default)
     put<uint32_t>(p, 0x084, 0);                        // dev firmware: no
   }
   // The A15 timebase is also used by Swift when it converts task deadlines to ticks.

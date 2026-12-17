@@ -29,10 +29,13 @@ void apply(const char* k, const char* v) {
   else if (!strcmp(k, "hostname")) set(g_id.hostname, sizeof g_id.hostname, v);
   else if (!strcmp(k, "os_build")) set(g_id.os_build, sizeof g_id.os_build, v);
   else if (!strcmp(k, "os_version")) set(g_id.os_version, sizeof g_id.os_version, v);
+  else if (!strcmp(k, "os_release")) set(g_id.os_release, sizeof g_id.os_release, v);
   else if (!strcmp(k, "kern_version")) set(g_id.kern_version, sizeof g_id.kern_version, v);
+  else if (!strcmp(k, "cpu_family")) g_id.cpu_family = static_cast<uint32_t>(strtoul(v, nullptr, 0));
   else if (!strcmp(k, "panel_width")) g_id.panel_width = static_cast<uint32_t>(atoi(v));
   else if (!strcmp(k, "panel_height")) g_id.panel_height = static_cast<uint32_t>(atoi(v));
   else if (!strcmp(k, "panel_ppi")) g_id.panel_ppi = static_cast<uint32_t>(atoi(v));
+  else if (!strcmp(k, "display_scale") && (atoi(v) == 2 || atoi(v) == 3)) g_scale = static_cast<unsigned>(atoi(v));
 }
 
 }  // namespace
@@ -65,7 +68,10 @@ const Identity& get() {
   return g_id;
 }
 
-unsigned display_scale() { return g_scale; }
+unsigned display_scale() {
+  get();  // the identity's scale, before any display of this boot's replaces it
+  return g_scale;
+}
 
 bool configure_display(const char* spec) {
   if (!phone()) return false;

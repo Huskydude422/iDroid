@@ -72,7 +72,7 @@ jobs:
             scripts/build-location.sh \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
-          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "key=ios-xcode-${XCODE_VERSION}-ios18-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: kept
         with:
@@ -83,13 +83,22 @@ jobs:
   ios:
     needs: ios-kept
     if: needs.ios-kept.outputs.hit != 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
+    # The project's own Mac; a fork has none of it, and takes the repository variable
+    # MAC_RUNNER or GitHub's hosted macOS (free for a public repository).
+    runs-on: ${{ github.repository == 'tiann/iDroid' && 'xcode-27' || vars.MAC_RUNNER || 'macos-latest' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      # XCODE_VERSION's Xcode where the runner has it; otherwise (a hosted image) its newest.
       - name: Xcode
         run: |
           DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+            echo "::warning::no Xcode ${XCODE_VERSION} on this runner: ${NEWEST:-the default} instead"
+            DEVELOPER_DIR=${NEWEST:+$NEWEST/Contents/Developer}
+            [ -n "$DEVELOPER_DIR" ] || DEVELOPER_DIR=$(xcode-select -p)
+          fi
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk iphoneos --show-sdk-version
 
@@ -102,20 +111,27 @@ jobs:
             build/gpu/bundle/reims-graphics.bundle
             build/gpu/bundle-watch/reims-graphics.bundle
             build/gpu/bundle-mac/reims-graphics.bundle
-          key: bundle-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
+          key: bundle-xcode-${{ env.XCODE_VERSION }}-ios18-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
 
+      # Built for iOS 18 as well (docs/iphone-xr.md: dyld refuses a program made for a newer
+      # system than its own), and still run on 27. One that does not build so is built for 27.
       - name: Camera provider, speaker driver, IPA installer, DNS bridge and location daemon
         run: |
           scripts/build-camera.sh
-          scripts/build-audio.sh
-          scripts/build-installer.sh
-          scripts/build-dns.sh
-          scripts/build-location.sh
+          for s in audio installer dns location; do
+            IOS_MIN=18.0 scripts/build-$s.sh || {
+              echo "::warning::build-$s.sh failed for iOS 18: built for 27 (not for the iPhone XR)"
+              IOS_MIN=27.0 scripts/build-$s.sh
+            }
+          done
       - name: Metal bundles
         if: steps.bundle.outputs.cache-hit != 'true'
         run: |
           scripts/gpu-sources.sh reims-vgpu
-          JOBS=$(sysctl -n hw.ncpu) scripts/build-gpu.sh bundle
+          JOBS=$(sysctl -n hw.ncpu) IOS_MIN=18.0 scripts/build-gpu.sh bundle || {
+            echo "::warning::the Metal bundles failed for iOS 18: built for 27 (no GPU for the iPhone XR)"
+            JOBS=$(sysctl -n hw.ncpu) IOS_MIN=27.0 scripts/build-gpu.sh bundle
+          }
 
       # One archive, which keeps the files' modes as they are: an artifact's files lose them.
       - name: Pack

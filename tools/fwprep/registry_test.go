@@ -269,6 +269,17 @@ func TestFuseStateIsThePhonesAlone(t *testing.T) {
 	if v, ok := get(chosen("iPhone14,7"), "display-scale"); !ok || !bytes.Equal([]byte(v.(vData)), u32(3)) {
 		t.Errorf("phone, after an iPad's registry: display-scale = %v, want 3", v)
 	}
+	// An iPhone XR is a phone (the demoted fuse state) at @2x.
+	xr := chosen("iPhone11,8")
+	if v, ok := get(xr, "effective-production-status-ap"); !ok || !bytes.Equal([]byte(v.(vData)), u32(0)) {
+		t.Errorf("XR: effective-production-status-ap = %v, want the demoted state", v)
+	}
+	if v, ok := get(xr, "display-scale"); !ok || !bytes.Equal([]byte(v.(vData)), u32(2)) {
+		t.Errorf("XR: display-scale = %v, want 2", v)
+	}
+	if v, ok := get(chosen("iPhone14,7"), "display-scale"); !ok || !bytes.Equal([]byte(v.(vData)), u32(3)) {
+		t.Errorf("phone, after an XR's registry: display-scale = %v, want 3", v)
+	}
 }
 
 // The motion sensors' services are the phone's: nothing feeds a watch's.

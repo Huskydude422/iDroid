@@ -26,6 +26,31 @@ var panels = map[string][3]int{
 	"MacBookAir10,1": {2560, 1600, 227}, // MacBook Air 13" M1
 	// iPad mini (6th generation)
 	"iPad14,1": {1488, 2266, 326}, "iPad14,2": {1488, 2266, 326},
+	"iPhone11,8": {828, 1792, 326}, // iPhone XR, at @2x (414 x 896 points)
+}
+
+// What else differs on a phone that is not the iPhone 14: the points' scale, and its chip's
+// CPU family (XNU's public mach/machine.h: CPUFAMILY_ARM_VORTEX_TEMPEST for the A12).
+var phoneChips = map[string]struct {
+	scale  int
+	family uint32
+	soc    string // the kernel's RELEASE_ARM64_ suffix
+}{
+	"iPhone11,8": {2, 0x07d34b9f, "T8020"},
+}
+
+// darwinRelease is the Darwin version an iOS version runs on, for kern.osrelease and
+// kern.version: iOS 18.x is Darwin 24.x (18.6 and later are 24.6.0). "" for any other, which
+// keeps ikernel's own (the phone's).
+func darwinRelease(ios string) string {
+	var major, minor int
+	if n, _ := fmt.Sscanf(ios, "%d.%d", &major, &minor); n < 1 {
+		return ""
+	}
+	if major == 18 {
+		return fmt.Sprintf("24.%d.0", min(minor, 6))
+	}
+	return ""
 }
 
 // writeIdentity writes or removes the identity beside the registry in dir, which is
@@ -59,6 +84,15 @@ func writeIdentity(dir string, dt *dtNode) error {
 	if b, err := os.ReadFile(filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist")); err == nil {
 		if _, err := plist.Unmarshal(b, &sv); err == nil {
 			lines = append(lines, "os_version="+sv.ProductVersion, "os_build="+sv.ProductBuildVersion)
+		}
+	}
+	if chip, ok := phoneChips[model]; ok {
+		lines = append(lines, fmt.Sprintf("display_scale=%d", chip.scale), fmt.Sprintf("cpu_family=%#x", chip.family))
+		if rel := darwinRelease(sv.ProductVersion); rel != "" {
+			// The release is the system's; the build stamp is not this firmware's own (that is
+			// in its kernelcache, which is not installed), only its form and its chip.
+			lines = append(lines, "os_release="+rel, fmt.Sprintf(
+				"kern_version=Darwin Kernel Version %s: Thu Jan  1 00:00:00 PST 2026; root:xnu/RELEASE_ARM64_%s", rel, chip.soc))
 		}
 	}
 	if p, ok := panels[model]; ok {

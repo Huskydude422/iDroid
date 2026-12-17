@@ -21,6 +21,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+
+	"github.com/blacktop/go-plist"
 )
 
 // The shared cache, prepared for a host that maps it itself. ikernel maps the cache at its
@@ -669,6 +671,41 @@ var patchesByCache = map[string][]codePatch{
 	"c208f2eb29b03d9eba5645fd90e37b16": macCodePatches,
 }
 
+// The patches of the systems that have their own, by the build in the SystemVersion.plist
+// above the cache, for a cache whose UUID is not yet known here. codePatches are addresses in
+// 24B156's cache, so a system of another build gets its own list, even an empty one, rather
+// than fail on them. iOS 18.7.12 (22H390, iPhone11,8) has none yet: its window server is left
+// on Metal (no GPU means no picture there until its two patches are found in its QuartzCore).
+var patchesByBuild = map[string][]codePatch{
+	"22H390": nil,
+}
+
+// systemBuild is the ProductBuildVersion of the system whose cache is in dir: the nearest
+// System/Library/CoreServices/SystemVersion.plist above it (the OS cryptex's own, or the
+// root's), or "" when there is none.
+func systemBuild(dir string) string {
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for i := 0; i < 10; i++ {
+		b, err := os.ReadFile(filepath.Join(d, "System/Library/CoreServices/SystemVersion.plist"))
+		if err == nil {
+			var sv struct{ ProductBuildVersion string }
+			if _, err := plist.Unmarshal(b, &sv); err == nil {
+				return sv.ProductBuildVersion
+			}
+			return ""
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	return ""
+}
+
 // Caches whose own patches are CPU-only GPU disables that ikernel restores when a GPU is
 // present (via idroid-restore / idroid-restore-apps).
 var restoreForGPUByCache = map[string]bool{
@@ -703,6 +740,11 @@ func selectCodePatches(dir string) {
 			if p.phone && p.alsoPad {
 				activePatches = append(activePatches, p)
 			}
+		}
+	}
+	if id != phoneCacheUUID && id != padCacheUUID {
+		if p, ok := patchesByBuild[systemBuild(dir)]; ok {
+			activePatches = p
 		}
 	}
 	if p, ok := patchesByCache[id]; ok {

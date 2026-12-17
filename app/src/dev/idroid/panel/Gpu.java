@@ -198,7 +198,7 @@ final class Gpu {
                 if (listens(p, log, from, SOCKET)) {
                     Log.i(TAG, "the GPU's host is up (" + a.name() + ", " + a.probe + ")");
                     remember(c, home, a.driver);
-                    if (device == Device.PHONE || device == Device.PAD) {
+                    if (device.ios()) {
                         try {
                             File root = new File(home, "root");
                             if (device == Device.PHONE && (a.probe == Probe.SERVICES || a.probe == Probe.APPS))
@@ -355,7 +355,7 @@ final class Gpu {
             order.add(new Attempt(Driver.SYSTEM, true, true, device == Device.MAC ? Probe.YES : Probe.APPS));
         // Keep the iPad's app-capable attempts first. Without Metal the default
         // Mercury wallpaper stays black even when the CPU draws the Home Screen.
-        if (device == Device.PAD)
+        if (device == Device.PAD || device == Device.XR)
             order.add(new Attempt(Driver.SYSTEM, true, false, Probe.SERVICES));
         return order;
     }

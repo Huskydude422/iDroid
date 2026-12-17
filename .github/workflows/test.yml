@@ -416,13 +416,21 @@ jobs:
   guest-build:
     needs: [plan, guest-kept]
     if: needs.plan.outputs.guest == 'true' && needs.guest-kept.outputs.hit != 'true'
-    runs-on: xcode-27
-    timeout-minutes: 20
+    # The project's own Mac; a fork takes MAC_RUNNER or GitHub's hosted macOS (apk.yml's `ios`).
+    runs-on: ${{ github.repository == 'tiann/iDroid' && 'xcode-27' || vars.MAC_RUNNER || 'macos-latest' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - name: Xcode
         run: |
-          echo "DEVELOPER_DIR=/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+            echo "::warning::no Xcode ${XCODE_VERSION} on this runner: ${NEWEST:-the default} instead"
+            DEVELOPER_DIR=${NEWEST:+$NEWEST/Contents/Developer}
+            [ -n "$DEVELOPER_DIR" ] || DEVELOPER_DIR=$(xcode-select -p)
+          fi
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
       - name: Installer transaction tests (macOS)
         run: |
           mkdir -p build/host

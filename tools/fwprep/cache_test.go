@@ -639,6 +639,49 @@ func TestPhoneAndPadDisplayPatches(t *testing.T) {
 	}
 }
 
+// A cache of a system whose build has a list of its own (the XR's iOS 18) gets that list, not
+// codePatches, which are 24B156's addresses; the phone's cache keeps its own whatever the build.
+func TestPatchesByBuild(t *testing.T) {
+	old := activePatches
+	defer func() { activePatches = old }()
+	for _, c := range []struct {
+		uuid, build string
+		generic     bool
+	}{
+		{"00000000000000000000000000000000", "22H390", false},
+		{"00000000000000000000000000000000", "", true},
+		{phoneCacheUUID, "22H390", true},
+	} {
+		root := t.TempDir()
+		dir := filepath.Join(root, "System/Cryptexes/OS", iosCacheDir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if c.build != "" {
+			sv := filepath.Join(root, "System/Cryptexes/OS/System/Library/CoreServices")
+			if err := os.MkdirAll(sv, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			b := []byte(`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>` +
+				`<key>ProductBuildVersion</key><string>` + c.build + `</string></dict></plist>`)
+			if err := os.WriteFile(filepath.Join(sv, "SystemVersion.plist"), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		header := make([]byte, 0x68)
+		id, _ := hex.DecodeString(c.uuid)
+		copy(header[0x58:], id)
+		if err := os.WriteFile(filepath.Join(dir, "dyld_shared_cache_arm64e"), header, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		selectCodePatches(dir)
+		generic := slices.ContainsFunc(activePatches, func(p codePatch) bool { return p.addr == 0x184301BB4 })
+		if generic != c.generic {
+			t.Errorf("cache %s, build %q: 24B156's patches selected %t, want %t", c.uuid, c.build, generic, c.generic)
+		}
+	}
+}
+
 func TestCPUOverlay(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "dyld_shared_cache_arm64e")

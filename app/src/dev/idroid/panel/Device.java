@@ -46,6 +46,21 @@ enum Device {
             new long[] {40094L, 2415919104L, 8053063680L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
             50_000_000_000L, 1488f / 2266f, 1488),
+    /**
+     * iPhone XR (N841AP, A12) on iOS 18.7.12 (22H390). Its firmware is laid out as the phone's,
+     * OS cryptex and all; members and sizes are from the IPSW's BuildManifest and ZIP directory.
+     * Experimental: its shared cache has none of the phone's code patches yet.
+     */
+    XR("iPhone11,8", "iPhone XR", "iPhone", "iOS", "18.7.12", "22H390", "xr",
+            "https://updates.cdn-apple.com/2026WinterFCS/7b3a838f-2dfe-483b-836e-1664594ec9a2/"
+                    + "iPhone11,8_18.7.12_22H390_Restore.ipsw",
+            8683812309L,
+            new String[] {"Firmware/all_flash/DeviceTree.n841ap.im4p", "094-32062-046.dmg.aea", "094-31934-046.dmg.aea"},
+            // The ZIP stores 37041 bytes for the tree. fwprep checks its 37026 bytes after inflation.
+            new long[] {37041L, 1677721600L, 6576668672L},
+            // The phone's weights, scaled by the sizes of the two images.
+            new long[] {11_360_000_000L, 4_440_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            40_000_000_000L, 828f / 1792f, 828),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
     MAC("MacBookAir10,1", "MacBook Air", "Mac", "macOS", "27.2.1", "26B131", "mac",
             "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"
@@ -114,7 +129,7 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD;
+        return this == PHONE || this == PAD || this == XR;
     }
 
     /** The device tree's file name (the download keeps the base name). */
@@ -135,7 +150,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, PAD, MAC, WATCH};
+        return new Device[] {PHONE, XR, PAD, MAC, WATCH};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */

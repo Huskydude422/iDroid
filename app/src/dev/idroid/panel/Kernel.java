@@ -25,6 +25,7 @@ final class Kernel {
     private static final long PANEL_GONE_MS = 5000;  // for a killed system's panel link to close
     static final String DEFAULT_SERIAL = "F2LXJ0NN0D27";
     private static final String DEFAULT_PAD_SERIAL = "F2LXJ0NN0J31";
+    private static final String DEFAULT_XR_SERIAL = "F2LXJ0NNN841";
     private static final String DEFAULT_MAC_SERIAL = "C02MAC00IDRD";
     static final int MAX_SERIAL_LENGTH = 32;
     private static final String SERIAL_FIRST = "CDFGHJKMNP";
@@ -687,6 +688,7 @@ final class Kernel {
     static String defaultSerial(Context c) {
         Device d = Device.current(c);
         if (d == Device.PAD) return DEFAULT_PAD_SERIAL;
+        if (d == Device.XR) return DEFAULT_XR_SERIAL;
         if (d == Device.MAC) return DEFAULT_MAC_SERIAL;
         return DEFAULT_SERIAL;
     }

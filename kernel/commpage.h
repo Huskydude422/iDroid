@@ -6,6 +6,9 @@
 namespace idroid::commpage {
 // Maps and fills both commpages. Call after vm::reserve_all().
 void install();
+// The CPU family the commpages say (identity.h's cpu_family; the A15's until set). Set once
+// at start, before the first guest program, so every forked process says the same.
+void set_cpu_family(uint32_t family);
 // mach_timebase_info: ticks * numer / denom = nanoseconds.
 inline constexpr uint64_t kTimebaseNumer = 125, kTimebaseDenom = 3;
 inline constexpr uint64_t kFrequency = 24000000;

@@ -16,13 +16,18 @@ struct Identity {
   char hostname[32] = "iPhone";
   char os_build[32] = "24B156";         // kern.osversion
   char os_version[32] = "27.2.1";       // kern.osproductversion
+  char os_release[32] = "27.2.0";       // kern.osrelease (Darwin's version)
   char kern_version[192] =
       "Darwin Kernel Version 27.2.0: Tue Oct 13 21:26:30 PDT 2026; root:xnu-13432.42.3~28/RELEASE_ARM64_T8110";
+  // hw.cpufamily and the commpage's: CPUFAMILY_ARM_BLIZZARD_AVALANCHE (A15), from XNU's
+  // public mach/machine.h. An A12 root says CPUFAMILY_ARM_VORTEX_TEMPEST (0x07d34b9f).
+  uint32_t cpu_family = 0xda33d83d;
   uint32_t panel_width = 1170, panel_height = 2532, panel_ppi = 460;
 };
 
 // Optional phone display for this boot. The dimensions are backing pixels.
 bool configure_display(const char* spec);
+// The points' scale: the identity's display_scale (an iPhone XR's 2), else 3, or this boot's display's.
 unsigned display_scale();
 
 // Read once a process, from the root set at start.
