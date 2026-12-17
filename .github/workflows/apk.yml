@@ -85,7 +85,7 @@ jobs:
     if: needs.ios-kept.outputs.hit != 'true'
     # The project's own Mac; a fork has none of it, and takes the repository variable
     # MAC_RUNNER or GitHub's hosted macOS (free for a public repository).
-    runs-on: ${{ github.repository == 'tiann/iDroid' && 'xcode-27' || vars.MAC_RUNNER || 'macos-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

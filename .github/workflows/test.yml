@@ -417,7 +417,7 @@ jobs:
     needs: [plan, guest-kept]
     if: needs.plan.outputs.guest == 'true' && needs.guest-kept.outputs.hit != 'true'
     # The project's own Mac; a fork takes MAC_RUNNER or GitHub's hosted macOS (apk.yml's `ios`).
-    runs-on: ${{ github.repository == 'tiann/iDroid' && 'xcode-27' || vars.MAC_RUNNER || 'macos-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

@@ -45,9 +45,11 @@ which is not installed).
 
 ## GitHub Actions on a fork
 
-The Mac jobs (`apk.yml`'s `ios`, `test.yml`'s `guest-build`) run on the project's own Mac in
-tiann/iDroid. A fork runs them on GitHub's hosted `macos-latest`, or on the runner named by the
-repository variable `MAC_RUNNER`, with its newest Xcode where it has no `XCODE_VERSION`. The
+The Mac jobs (`apk.yml`'s `ios`, `test.yml`'s `guest-build`) run on GitHub's hosted
+`xcode-27` image (Apple Silicon only; a busy pool can leave a job unstarted, and a re-run is the
+answer), or on the runner named by the repository variable `MAC_RUNNER`, with its newest Xcode
+where it has no `XCODE_VERSION`. The guest tests need the iOS 27 SDK: an older Xcode does not
+build them. The
 iOS-side programs and the Metal bundle are built for iOS 18 there; one that does not build so is
 built for 27, with a warning in the run (it then does not load on the XR). Without the
 `ANDROID_KEYSTORE` secret the APK is signed with a key made for the run.
