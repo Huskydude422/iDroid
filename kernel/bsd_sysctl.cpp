@@ -334,6 +334,43 @@ Sys read_proc_cputype(int32_t target, uint64_t oldp, uint64_t oldlenp, uint64_t 
   return read_value(cpu_type, oldp, oldlenp);
 }
 
+// kern.grade_cputype: newp holds a cpu_type_t and a cpu_subtype_t (Mach-O header values,
+// mach/machine.h), oldp gets an int: how well this CPU runs that code, 0 if not at all. As
+// in XNU, a higher grade is a better slice. MobileInstallation and LaunchServices ask it
+// for every app's executable (MIMachOFileMatchesMyArchitecture); with no grade, every app is
+// marked incompatible and SpringBoard refuses to launch it ("Needs to Be Updated").
+// This CPU is arm64e (hw.cpusubtype 2): arm64e code is best, then arm64 v8, then arm64;
+// 32-bit ARM and arm64_32 do not run.
+constexpr char kGradeCpuTypeName[] = "kern.grade_cputype";
+constexpr int kGradeCpuTypeOid = 0x1ffa;
+
+int grade_cputype(uint32_t type, uint32_t subtype) {
+  constexpr uint32_t kCpuTypeArm64 = 0x0100000C, kSubtypeMask = 0xFF000000;
+  if (type != kCpuTypeArm64) return 0;
+  switch (subtype & ~kSubtypeMask) {
+    case 2: return 3;  // CPU_SUBTYPE_ARM64E (with or without the pointer-auth ABI bits)
+    case 1: return 2;  // CPU_SUBTYPE_ARM64_V8
+    case 0: return 1;  // CPU_SUBTYPE_ARM64_ALL
+    default: return 0;
+  }
+}
+
+Sys grade_cputype_value(uint64_t oldp, uint64_t oldlenp, uint64_t newp, uint64_t newlen) {
+  uint32_t in[2];
+  if (!newp || newlen != sizeof in) return Sys::fail(d::EINVAL_);
+  if (!copy_in(in, newp, sizeof in)) return Sys::fail(d::EFAULT_);
+  const int32_t grade = grade_cputype(in[0], in[1]);
+  uint64_t len = sizeof grade;
+  if (!oldlenp) return oldp ? Sys::fail(d::EFAULT_) : Sys::ok();
+  if (oldp) {
+    uint64_t cap = 0;
+    if (!copy_in(&cap, oldlenp, sizeof cap)) return Sys::fail(d::EFAULT_);
+    if (cap < len) return Sys::fail(d::ENOMEM_);
+    if (!copy_out(oldp, &grade, sizeof grade)) return Sys::fail(d::EFAULT_);
+  }
+  return copy_out(oldlenp, &len, sizeof len) ? Sys::ok() : Sys::fail(d::EFAULT_);
+}
+
 constexpr char kMotionName[] = "net.idroid.motion";
 constexpr int kMotionOid = 0x1ffb;
 
@@ -573,6 +610,8 @@ Sys sysctl(Ctx&, const uint64_t* a) {
     }
     if (nl == sizeof(kMotionName) - 1 && !memcmp(nm, kMotionName, nl))
       return reply_oid(&kMotionOid, sizeof kMotionOid);
+    if (nl == sizeof(kGradeCpuTypeName) - 1 && !memcmp(nm, kGradeCpuTypeName, nl))
+      return reply_oid(&kGradeCpuTypeOid, sizeof kGradeCpuTypeOid);
     if (nl == sizeof(kLocationName) - 1 && !memcmp(nm, kLocationName, nl)) {
       int oid = kLocationOid;
       return reply_oid(&oid, sizeof oid);
@@ -611,6 +650,7 @@ Sys sysctl(Ctx&, const uint64_t* a) {
   if ((n == 1 || n == 2) && name[0] == kProcCpuType)
     return read_proc_cputype(n == 2 ? name[1] : proc::self_pid(), a[2], a[3], a[4]);
   if (n == 1 && name[0] == kMotionOid) return motion_value(a);
+  if (n == 1 && name[0] == kGradeCpuTypeOid) return grade_cputype_value(a[2], a[3], a[4], a[5]);
   if (n == 1 && name[0] == kLocationOid) return location_value(a, false);
   if (n == 1 && name[0] == kLocationWaitOid) return location_value(a, true);
   if (n == 1 && name[0] >= kDynBase && name[0] < kDynBase + g_ndyn) {
@@ -654,6 +694,8 @@ Sys sysctlbyname(Ctx&, const uint64_t* a) {
   if (a[1] == sizeof(kProcCpuTypeName) - 1 && !memcmp(nm, kProcCpuTypeName, a[1]))
     return read_proc_cputype(proc::self_pid(), a[2], a[3], a[4]);
   if (a[1] == sizeof(kMotionName) - 1 && !memcmp(nm, kMotionName, a[1])) return motion_value(a);
+  if (a[1] == sizeof(kGradeCpuTypeName) - 1 && !memcmp(nm, kGradeCpuTypeName, a[1]))
+    return grade_cputype_value(a[2], a[3], a[4], a[5]);
   if (a[1] == sizeof(kLocationName) - 1 && !memcmp(nm, kLocationName, a[1]))
     return location_value(a, false);
   if (a[1] == sizeof(kLocationWaitName) - 1 && !memcmp(nm, kLocationWaitName, a[1]))

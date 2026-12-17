@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Wed, 16 Dec 2026 23:25:50 -0500
+Subject: [PATCH] bundle: read a thin Mach-O of an Apple GPU as a Metal archive
+
+A firmware made for one device carries a framework's binary archive as that
+GPU's slice alone, a 64-bit Mach-O of CPU type 0x01000013 with no fat header:
+an iPhone XR's iOS 18.7.12 (22H390) has CameraUI's ShutterLiquid.metallib so.
+The reader knew only fat archives, whole .metallibs and its own format, so
+newBinaryArchiveWithDescriptor: answered nil for it, and CameraUI, which puts
+the archive into an array, ended Camera on launch with "attempt to insert nil
+object". Read it as the fat archive of that one slice: as no slice is this
+device's, an archive of no keys, and the pipelines compile from their library.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ guest/bundle/src/RgfxBinaryArchiveFile.cpp | 22 ++++++++++++++++++++--
+ guest/bundle/tests/serializer_tests.cpp    | 12 ++++++++++++
+ 2 files changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/guest/bundle/src/RgfxBinaryArchiveFile.cpp b/guest/bundle/src/RgfxBinaryArchiveFile.cpp
+index 63001abbb466acab86435f4d7fa31fde99894905..346973172278f47376fbc6ba497bea8f15b881cc 100644
+--- a/guest/bundle/src/RgfxBinaryArchiveFile.cpp
++++ b/guest/bundle/src/RgfxBinaryArchiveFile.cpp
+@@ -67,6 +67,23 @@ bool metalArchive(const uint8_t *bytes, size_t length)
+ 	return true;
+ }
+ 
++// Whether the bytes are a thin 64-bit Mach-O of an Apple GPU (MH_MAGIC_64, CPU type 0x01000013):
++// one GPU's archive alone, as a framework carries it where the firmware is for one device (an
++// iPhone XR's iOS 18.7.12, 22H390: CameraUI's ShutterLiquid.metallib, subtype 0x72, beside its AIR).
++// It is the same slice a fat archive holds, without the fat header: Metal reads it as that archive
++// of one slice, and as no slice is this device's, as an archive of no keys.
++bool thinGpuMachO(const uint8_t *bytes, size_t length)
++{
++	constexpr uint32_t kMachO64 = 0xfeedfacf, kGpuCpuType = 0x01000013;
++	constexpr size_t kHeaderBytes = 32;  // mach_header_64
++	uint32_t magic = 0, cpu = 0;
++	if (length < kHeaderBytes)
++		return false;
++	std::memcpy(&magic, bytes, sizeof(magic));
++	std::memcpy(&cpu, bytes + 4, sizeof(cpu));
++	return magic == kMachO64 && cpu == kGpuCpuType;
++}
++
+ // Whether the bytes are a whole .metallib: its magic, and the file size its header states (at
+ // 0x10) theirs. Both x86 Macs' Metal makes an archive of one (AMD 5300M and Intel 630, macOS
+ // 26.7.1: oracle_bundle archive.metallib), which holds no slice of this device's.
+@@ -114,8 +131,9 @@ RgfxArchiveFileKind rgfxReadArchiveFile(const uint8_t *bytes, size_t length,
+ 		sections = std::move(read);
+ 		return RgfxArchiveFileKind::Ours;
+ 	}
+-	return metalArchive(bytes, length) || wholeMetallib(bytes, length) ? RgfxArchiveFileKind::Metal
+-	                                                                   : RgfxArchiveFileKind::Invalid;
++	return metalArchive(bytes, length) || thinGpuMachO(bytes, length) || wholeMetallib(bytes, length)
++	           ? RgfxArchiveFileKind::Metal
++	           : RgfxArchiveFileKind::Invalid;
+ }
+ 
+ std::vector<uint8_t> rgfxWriteArchiveFile(const std::vector<RgfxArchiveSection> &sections)
+diff --git a/guest/bundle/tests/serializer_tests.cpp b/guest/bundle/tests/serializer_tests.cpp
+index 4701387d05b7d66f8bab6bd63b7b031836d76691..679f399cd2f0249f3418f6679d0642de6cef0230 100644
+--- a/guest/bundle/tests/serializer_tests.cpp
++++ b/guest/bundle/tests/serializer_tests.cpp
+@@ -4283,6 +4283,18 @@ void test_archive_file()
+ 	CHECK(rgfxReadArchiveFile(metallib, sizeof(metallib) - 1, out) == RgfxArchiveFileKind::Invalid);
+ 	metallib[3] = 'C';
+ 	CHECK(rgfxReadArchiveFile(metallib, sizeof(metallib), out) == RgfxArchiveFileKind::Invalid);
++	// One GPU's slice alone, a thin Mach-O (an iPhone XR's CameraUI ShutterLiquid.metallib): an
++	// archive of none of this device's slices; cut short of its header, of the CPU's type or of
++	// a 32-bit Mach-O's magic, no archive.
++	uint8_t thin[32] = {0xcf, 0xfa, 0xed, 0xfe, 0x13, 0, 0, 1, 0x72, 0, 0, 0, 2};
++	CHECK(rgfxReadArchiveFile(thin, sizeof(thin), out) == RgfxArchiveFileKind::Metal);
++	CHECK(out.empty());
++	CHECK(rgfxReadArchiveFile(thin, sizeof(thin) - 1, out) == RgfxArchiveFileKind::Invalid);
++	thin[7] = 0;
++	CHECK(rgfxReadArchiveFile(thin, sizeof(thin), out) == RgfxArchiveFileKind::Invalid);
++	thin[7] = 1;
++	thin[0] = 0xce;
++	CHECK(rgfxReadArchiveFile(thin, sizeof(thin), out) == RgfxArchiveFileKind::Invalid);
+ }
+ 
+ // An Automatic heap's placements, in the order Metal's took them (measured: M3 Max, macOS 27,

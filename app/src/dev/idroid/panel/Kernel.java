@@ -143,8 +143,8 @@ final class Kernel {
         // Read once so a change during startup takes effect on the next boot.
         File root = new File(home, "root");
         android.content.SharedPreferences panelPrefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
-        boolean camera = device != Device.PHONE || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
-        boolean sileo = !safe && device == Device.PHONE
+        boolean camera = !device.iPhone() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
+        boolean sileo = !safe && device.iPhone()
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         GuestFiles.install(c, root, camera, sileo);
         sileo = sileo && SileoBootstrap.isInstalled(root);

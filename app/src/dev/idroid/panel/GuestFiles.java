@@ -46,7 +46,7 @@ final class GuestFiles {
             registry(c, root);
             return;
         }
-        if (device == Device.PHONE) MicLink.prepare(c, root.getParentFile());
+        if (device.iPhone()) MicLink.prepare(c, root.getParentFile());
         copyCached(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copyCached(c, "assets/daemons/", new File(root, "usr/libexec"));
         daemonJobs(c, root);

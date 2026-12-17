@@ -95,7 +95,7 @@ final class MicLink {
     }
 
     static boolean available(Context c) {
-        if (Device.current(c) != Device.PHONE) return false;
+        if (!Device.current(c).iPhone()) return false;
         if (!enabled(c)) {
             removePipes(c.getFilesDir());
             return false;
@@ -105,7 +105,7 @@ final class MicLink {
 
     void focus(boolean focused) {
         synchronized (gate) {
-            if (!focused || !enabled(panel) || Device.current(panel) != Device.PHONE) {
+            if (!focused || !enabled(panel) || !Device.current(panel).iPhone()) {
                 Thread old = worker;
                 worker = null;
                 if (old != null) old.interrupt();

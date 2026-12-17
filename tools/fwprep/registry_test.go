@@ -362,6 +362,53 @@ func TestBacklightControl(t *testing.T) {
 	if v, _ := cal.(vDict).get("lMaxPanel"); v != vNum(500<<16) {
 		t.Errorf("lMaxPanel = %v, want 500 nits in 16.16", v)
 	}
+	// A tree without the backlight's currents gets no current entries, rather than zeros.
+	if v, _ := cal.(vDict).get("current-for-max-backlight"); v != nil {
+		t.Errorf("current-for-max-backlight = %v without the tree's currents", v)
+	}
+}
+
+// An LCD whose tree has its backlight's currents (the XR's) says them in the calibration,
+// which iOS 18's CoreBrightness reads with no check that they are there.
+func TestBacklightCurrents(t *testing.T) {
+	light := &dtNode{props: []dtProp{{name: "name", value: []byte("backlight\x00")},
+		{name: "LmaxProduct", value: u32(650 << 16)}, {name: "LmidProduct", value: u32(155 << 16)},
+		{name: "LminProduct", value: u32(3 << 16)},
+		{name: "calibratedMaxCurrent", value: u32(15 << 16)}, {name: "calibratedMidCurrent", value: u32(15 << 14)},
+		{name: "milliAmps2DACPart2MaxCurrent", value: u32(25 << 16)},
+		{name: "milliAmps2DACTablePart1", value: make([]byte, 512)}}}
+	tree := &dtNode{props: []dtProp{{name: "model", value: []byte("iPhone11,8\x00")}}, children: []*dtNode{light}}
+	var driver *regNode
+	var find func(n *regNode)
+	find = func(n *regNode) {
+		for _, c := range n.children {
+			if c.class == "AppleARMBacklight" {
+				driver = c
+			}
+			find(c)
+		}
+	}
+	find(buildRegistry(tree, false))
+	if driver == nil {
+		t.Fatal("no backlight driver")
+	}
+	cal, _ := driver.props.get("backlight-calibration-parameters")
+	for k, want := range map[string]uint64{"current-for-max-backlight": 15 << 16,
+		"current-for-mid-backlight": 15 << 14, "hardware-max-current-limit": 25 << 16,
+		"lMaxProduct": 650 << 16, "milliAmps2NitsScaleFactor": 1 << 16} {
+		if v, _ := cal.(vDict).get(k); v != vNum(want) {
+			t.Errorf("%s = %v, want %d", k, v, want)
+		}
+	}
+	// Without a current table the limit is the calibrated top.
+	light.props = light.props[:len(light.props)-2]
+	light.props = append(light.props, dtProp{name: "milliAmps2DACTablePart1", value: make([]byte, 512)})
+	driver = nil
+	find(buildRegistry(tree, false))
+	cal, _ = driver.props.get("backlight-calibration-parameters")
+	if v, _ := cal.(vDict).get("hardware-max-current-limit"); v != vNum(15<<16) {
+		t.Errorf("hardware-max-current-limit without a table = %v, want the calibrated top", v)
+	}
 }
 
 // buildMacRegistry seeds housing-color and an empty syscfg-v2-data header on /chosen so

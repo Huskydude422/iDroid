@@ -124,7 +124,7 @@ public final class SettingsActivity extends Activity {
             recreate();
             return;
         }
-        if (resumedOnce && page == Page.MAIN && Device.current(this) == Device.PHONE
+        if (resumedOnce && page == Page.MAIN && Device.current(this).iPhone()
                 && micEnabled != MicLink.enabled(this)) render();
         // The preference listener is unregistered on stop: a routing changed from the panel
         // while this task was away is not replayed, so re-read it here.
@@ -485,23 +485,27 @@ public final class SettingsActivity extends Activity {
                     R.string.settings_turnip_help, v -> chooseTurnipMode(mode));
             ui.footer(gpu, Device.current(this).words(getString(R.string.display_next_boot)));
         }
-        if (Device.current(this) == Device.PHONE) {
-            // The features of the running iOS, apart from how it is shown.
+        if (Device.current(this).iPhone()) {
+            // The features of the running iOS, apart from how it is shown. The quick actions,
+            // the background service and the clipboard serve the iPhone 14's system only.
+            boolean phone14 = Device.current(this) == Device.PHONE;
             LinearLayout guest = group(null);
-            row(guest, getString(R.string.nav_title), getString(R.string.nav_detail), v -> {
-                startActivity(new android.content.Intent(this, MainActivity.class)
-                        .setAction(GuestQuickActions.ACTION)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                                | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
-            });
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
-            ui.switchRow(guest, getString(R.string.stop_on_remove), getString(R.string.stop_on_remove_detail),
-                    prefs.getBoolean(BackgroundService.STOP_ON_REMOVE, false),
-                    (button, checked) -> prefs.edit().putBoolean(BackgroundService.STOP_ON_REMOVE, checked).apply());
-            ui.switchRow(guest, getString(R.string.nav_button), getString(R.string.nav_button_detail),
-                    prefs.getBoolean(QuickButton.ENABLED, false),
-                    (button, checked) -> prefs.edit().putBoolean(QuickButton.ENABLED, checked).apply());
+            if (phone14) {
+                row(guest, getString(R.string.nav_title), getString(R.string.nav_detail), v -> {
+                    startActivity(new android.content.Intent(this, MainActivity.class)
+                            .setAction(GuestQuickActions.ACTION)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                });
+                ui.switchRow(guest, getString(R.string.stop_on_remove), getString(R.string.stop_on_remove_detail),
+                        prefs.getBoolean(BackgroundService.STOP_ON_REMOVE, false),
+                        (button, checked) -> prefs.edit().putBoolean(BackgroundService.STOP_ON_REMOVE, checked).apply());
+                ui.switchRow(guest, getString(R.string.nav_button), getString(R.string.nav_button_detail),
+                        prefs.getBoolean(QuickButton.ENABLED, false),
+                        (button, checked) -> prefs.edit().putBoolean(QuickButton.ENABLED, checked).apply());
+            }
             ui.switchRow(guest, getString(R.string.settings_camera), getString(R.string.settings_camera_detail),
                     prefs.getBoolean(CameraLink.ENABLED, true),
                     (button, checked) -> prefs.edit().putBoolean(CameraLink.ENABLED, checked).apply());
@@ -509,7 +513,8 @@ public final class SettingsActivity extends Activity {
                 ui.switchRow(guest, getString(R.string.camera_wide), getString(R.string.camera_wide_detail),
                         prefs.getBoolean(CameraLink.PREFER_WIDE, false),
                         (button, checked) -> prefs.edit().putBoolean(CameraLink.PREFER_WIDE, checked).apply());
-            row(guest, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
+            if (phone14)
+                row(guest, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
             boolean optedIn = MicLink.optedIn(this);
             micEnabled = MicLink.enabled(this);
             ui.switchRow(guest, getString(R.string.mic_input),
@@ -520,7 +525,7 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);
                     });
         }
-        if (Device.current(this) == Device.PHONE && SileoBootstrap.available(
+        if (Device.current(this).iPhone() && SileoBootstrap.available(
                 new java.io.File(getApplicationInfo().sourceDir), new java.io.File(Kernel.home(this), "root"))) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             String key = SileoBootstrap.ENABLED + Device.current(this).model;

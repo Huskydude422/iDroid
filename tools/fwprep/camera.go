@@ -25,6 +25,21 @@ const cameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/D27/
 // The iPad's (iPad14,1, board J310), which CMCapture itself reads there.
 const padCameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/J310/AVCaptureSession.plist"
 
+// The iPhone XR's (iPhone11,8, board N841): a back and a front camera, as D27's are named.
+const xrCameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/N841/AVCaptureSession.plist"
+
+// boardCameraProfile is the root's own capture profile: the iPad's or the iPhone XR's where the
+// root has one, else D27's. The configured profile is written there and, for the guest
+// provider, at cameraProfile.
+func boardCameraProfile(root string) string {
+	for _, rel := range []string{padCameraProfile, xrCameraProfile} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
+			return filepath.Join(root, rel)
+		}
+	}
+	return filepath.Join(root, cameraProfile)
+}
+
 // The lens names the app's inventory uses, and what the guest provider makes of each: the stream
 // byte its open of the kernel's device sends the app (iDroidStream) and the Fig port type its
 // stream answers (iDroidPortType). "Back Ultra Wide Camera" is the back camera at its widest zoom
@@ -77,11 +92,8 @@ func cameraCmd(args []string) error {
 		}
 	}
 	root := args[0]
-	// An iPad root has its own board's profile (and, after this, our D27 copy of it).
-	path := filepath.Join(root, padCameraProfile)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		path = filepath.Join(root, cameraProfile)
-	}
+	// An iPad or iPhone XR root has its own board's profile (and, after this, our D27 copy of it).
+	path := boardCameraProfile(root)
 	original := path + ".idroid-original"
 	source, err := os.ReadFile(original)
 	if os.IsNotExist(err) {
@@ -127,8 +139,8 @@ func cameraCmd(args []string) error {
 	}
 	// The D27 guest selects robust panorama without a working robust processor.
 	// Its high-resolution result then lacks CropRect and Camera crashes on stop.
-	// Use the standard assembler for the bridged stream.
-	if path == filepath.Join(root, cameraProfile) && lenses["Back Camera"].Width > 0 {
+	// Use the standard assembler for the bridged stream (on an iPhone: not the iPad).
+	if path != filepath.Join(root, padCameraProfile) && lenses["Back Camera"].Width > 0 {
 		if err = seedCameraPreference(root, "com.apple.act.plist", "robustPano.enable", false); err != nil {
 			return err
 		}

@@ -100,4 +100,6 @@ bool mac() { return strncmp(get().machine, "Mac", 3) == 0; }
 
 bool ios() { return phone() || strncmp(get().machine, "iPad", 4) == 0; }
 
+unsigned darwin_major() { return static_cast<unsigned>(atoi(get().os_release)); }
+
 }  // namespace idroid::identity

@@ -112,6 +112,9 @@ func prepareData(root, ikernel string, lockscreen bool) error {
 	if err := writePlist(filepath.Join(managed, ".GlobalPreferences.plist"), map[string]any{"CAEnableDeepFramebuffer": false}); err != nil {
 		return err
 	}
+	if err := seedDictationStatus(root); err != nil {
+		return err
+	}
 	if err := stageSystemApps(root); err != nil {
 		return err
 	}

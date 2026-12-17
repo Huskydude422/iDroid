@@ -132,6 +132,14 @@ enum Device {
         return this == PHONE || this == PAD || this == XR;
     }
 
+    /**
+     * Whether the device is an iPhone (the iPhone 14 or the iPhone XR): the ones that take
+     * the phone's camera, its microphone and the rootless bootstrap.
+     */
+    boolean iPhone() {
+        return this == PHONE || this == XR;
+    }
+
     /** The device tree's file name (the download keeps the base name). */
     String deviceTree() {
         return members[0].substring(members[0].lastIndexOf('/') + 1);

@@ -180,6 +180,31 @@ public final class SileoBootstrapTest {
                     "missing blank line between launchctl and dpkg repaired");
             check(status.contains("\n\nPackage: libkrw0-plugin\n"),
                     "virtual package stanzas blank-line separated");
+            check(status.contains("Package: firmware\nStatus: install ok installed\n")
+                            && status.contains("Version: " + SileoBootstrap.BOOTSTRAP_IOS + "\n"),
+                    "a root without SystemVersion.plist reports the bootstrap's iOS");
+
+            // An older iOS's root (the iPhone XR's): the virtual firmware packages report its
+            // version, both those the bootstrap's status names and those added to it.
+            File versionPlist = new File(root, "System/Library/CoreServices/SystemVersion.plist");
+            check(versionPlist.getParentFile().mkdirs(), "create CoreServices");
+            Files.write(versionPlist.toPath(), ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n"
+                    + "<dict>\n\t<key>ProductBuildVersion</key>\n\t<string>22H390</string>\n"
+                    + "\t<key>ProductVersion</key>\n\t<string>18.7.12</string>\n</dict>\n</plist>\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            check("18.7.12".equals(SileoBootstrap.systemVersion(root)), "root's ProductVersion read");
+            SileoBootstrap.installOrRefresh(apk1, root, true, recorder);
+            String xrStatus = new String(SileoBootstrap.readAll(new File(jb, "Library/dpkg/status")),
+                    StandardCharsets.UTF_8);
+            check(xrStatus.contains("Package: firmware\nStatus: install ok installed\nPriority: required\n"
+                            + "Section: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\nVersion: 18.7.12\n"),
+                    "firmware package reports the root's iOS");
+            check(xrStatus.contains("Package: cy+os.ios\nStatus: install ok installed\nPriority: required\n"
+                            + "Section: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\nVersion: 18.7.12\n"),
+                    "cy+os.ios package reports the root's iOS");
+            check(!xrStatus.contains("Version: " + SileoBootstrap.BOOTSTRAP_IOS + "\n"),
+                    "no virtual package keeps the bootstrap's iOS");
+            check(versionPlist.delete(), "remove SystemVersion.plist");
             check("pkgclient-v1".equals(new String(
                     SileoBootstrap.readAll(new File(jb, "Applications/Sileo.app/giveMeRoot")),
                     StandardCharsets.UTF_8)), "giveMeRoot staged");

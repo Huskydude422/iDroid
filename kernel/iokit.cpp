@@ -2168,6 +2168,83 @@ static_assert(sizeof(HidButtonEventData) == 32);
 
 constexpr uint32_t kHidOptAbsolute = 1;
 
+// A digitizer event and its children, each behind a copy of the header: how IOHIDFamily
+// lays an event with children out since Darwin 25 (macOS 26, iOS 27).
+struct HidDigitizerElement {
+  HidEventHeader h;
+  HidDigitizerEventData e;
+} __attribute__((packed));
+
+// The digitizer event of Darwin 24 (iOS 18, 22H390): 104 bytes, its values 16.16 fixed point
+// where later ones have doubles. Offsets from the cache's IOKit: IOHIDEventCreateDigitizerEvent
+// stores x, y, z at 0x10..0x18, index 0x1c, type 0x20, identity 0x24, event mask 0x28, button
+// mask 0x30, tip pressure 0x34 and barrel pressure 0x3c; the finger event sets orientation
+// type 2 at 0x40; IOHIDEventCreate's size table gives type 11 0x68.
+struct HidDigitizerEventData24 {
+  uint32_t size, type, options;
+  uint8_t depth, reserved[3];
+  int32_t x, y, z;
+  uint32_t transducer_index, transducer_type, identity, event_mask, child_event_mask, button_mask;
+  int32_t tip_pressure, twist, barrel_pressure;
+  uint32_t orientation_type;
+  int32_t quality, density, irregularity, major_radius, minor_radius, accuracy;
+  uint32_t generation, will_update_mask, did_update_mask;
+};
+static_assert(sizeof(HidDigitizerEventData24) == 0x68);
+
+int32_t fixed_16_16(double v) { return static_cast<int32_t>(v * 65536.0); }
+
+HidDigitizerEventData24 digitizer_event_24(const HidDigitizerEventData& e) {
+  HidDigitizerEventData24 o{};
+  o.size = sizeof o;
+  o.type = e.type;
+  o.options = e.options;
+  o.depth = e.depth;
+  o.x = fixed_16_16(e.x);
+  o.y = fixed_16_16(e.y);
+  o.z = fixed_16_16(e.z);
+  o.transducer_index = e.transducer_index;
+  o.transducer_type = e.transducer_type;
+  o.identity = e.identity;
+  o.event_mask = e.event_mask;
+  o.child_event_mask = e.child_event_mask;
+  o.button_mask = e.button_mask;
+  o.tip_pressure = fixed_16_16(e.tip_pressure);
+  o.twist = fixed_16_16(e.twist);
+  o.barrel_pressure = fixed_16_16(e.barrel_pressure);
+  o.orientation_type = e.orientation_type;
+  // The same six slots, in the same order, for the quality and the polar orientations.
+  o.quality = fixed_16_16(e.quality);
+  o.density = fixed_16_16(e.density);
+  o.irregularity = fixed_16_16(e.irregularity);
+  o.major_radius = fixed_16_16(e.major_radius);
+  o.minor_radius = fixed_16_16(e.minor_radius);
+  o.accuracy = fixed_16_16(e.accuracy);
+  o.generation = e.generation;
+  o.will_update_mask = e.will_update_mask;
+  o.did_update_mask = e.did_update_mask;
+  return o;
+}
+
+// Darwin 24 also reads one header, then the events back to back, each found by the size the
+// one before it gives (IOHIDEventCreateWithBytes: "Failed to create event at index=1" on the
+// copy of the header). So there the headers after the first are left out.
+void enqueue_digitizer(HidService& d, const HidDigitizerElement* q, uint32_t n) {
+  if (identity::darwin_major() >= 25) {
+    hid_enqueue(d, q, n * static_cast<uint32_t>(sizeof *q));
+    return;
+  }
+  struct {
+    HidEventHeader h;
+    HidDigitizerEventData24 e[6];
+  } __attribute__((packed)) packed;
+  if (n > 6) return;
+  packed.h = q[0].h;
+  packed.h.event_count = n;
+  for (uint32_t k = 0; k < n; ++k) packed.e[k] = digitizer_event_24(q[k].e);
+  hid_enqueue(d, &packed, static_cast<uint32_t>(sizeof packed.h + n * sizeof(HidDigitizerEventData24)));
+}
+
 // A touch becomes what a digitizer driver reports: a hand event (the collection) with one
 // finger event per contact.
 void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, float y, uint64_t time_ns) {
@@ -2193,11 +2270,7 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   if (f.from_edge) change |= kFromEdgeTip;
   const bool mac = identity::mac();
 
-  struct Element {
-    HidEventHeader h;
-    HidDigitizerEventData e;
-  } __attribute__((packed));
-  Element q[6] = {};
+  HidDigitizerElement q[6] = {};
   HidEventHeader head{};
   const bool trace_move = phase == 1 && log_on(Log::kFrames);
   const uint64_t arrived = trace_move ? commpage::absolute_time() : 0;
@@ -2253,7 +2326,7 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   q[0].h = head;
   q[0].e = hand;
   for (uint32_t k = 0; k < n; ++k) q[k].h.event_count = n;
-  hid_enqueue(d, q, n * static_cast<uint32_t>(sizeof(Element)));
+  enqueue_digitizer(d, q, n);
 }
 
 // Apple Pencil stylus digitizer event (transducer_type = 0, orientation_type = 1 Polar).
@@ -2298,11 +2371,7 @@ void stylus_from_host(HidService& d, uint32_t phase, uint32_t flags, float x, fl
   g_stylus.x = cx;
   g_stylus.y = cy;
 
-  struct Element {
-    HidEventHeader h;
-    HidDigitizerEventData e;
-  } __attribute__((packed));
-  Element q[2] = {};
+  HidDigitizerElement q[2] = {};
 
   HidEventHeader head{};
   head.timestamp = mach_time_of(d.input_time, time_ns);
@@ -2353,7 +2422,7 @@ void stylus_from_host(HidService& d, uint32_t phase, uint32_t flags, float x, fl
   q[1].h = head;
   q[1].h.options = tip.options;
   q[1].e = tip;
-  hid_enqueue(d, q, sizeof q);
+  enqueue_digitizer(d, q, 2);
 }
 
 // A button is a key of the consumer page (0x30 power: the side button, 0xE9 and 0xEA
@@ -2443,7 +2512,8 @@ static_assert(sizeof(HidOrientationEventData) == 36);
 // Which way up the phone is held, as UIDeviceOrientation numbers it (1 portrait .. 6 face
 // down): locationd takes usage 100 + it. The AOP's time of the sample comes in a child, a
 // vendor-defined event (Apple's page 0xFF15, usage 2, a u64): locationd skips an orientation
-// whose time is not after the last one's. Each event of a queue entry has its own header.
+// whose time is not after the last one's. Each event of a queue entry has its own header
+// (Darwin 25 and later).
 void orientation_from_host(HidService& d, uint32_t orientation, uint64_t time_ns) {
   if (orientation < 1 || orientation > 6) return;
   struct {
@@ -2472,7 +2542,16 @@ void orientation_from_host(HidService& d, uint32_t orientation, uint64_t time_ns
   q.usage = 2;
   q.length = sizeof q.time;
   q.time = q.h.timestamp;
-  hid_enqueue(d, &q, sizeof q);
+  if (identity::darwin_major() >= 25) {
+    hid_enqueue(d, &q, sizeof q);
+    return;
+  }
+  // Darwin 24: one header, the events back to back (enqueue_digitizer).
+  uint8_t packed[sizeof q - sizeof q.child_h];
+  const size_t first = offsetof(decltype(q), child_h);
+  memcpy(packed, &q, first);
+  memcpy(packed + first, reinterpret_cast<const uint8_t*>(&q) + first + sizeof q.child_h, sizeof q - first - sizeof q.child_h);
+  hid_enqueue(d, packed, sizeof packed);
 }
 
 // Device motion as the AOP reports it: CoreMotion's report, version 3, in a vendor-defined

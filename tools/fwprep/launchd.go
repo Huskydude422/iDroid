@@ -15,7 +15,7 @@ import (
 // Bump whenever launchdDisabledLabels, launchdDisabledAppExtensions, or
 // launchdCoreKeepLabels changes so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v22\n"
+const launchdPruneVersion = "p1-2-v23\n"
 
 // Daemons disabled in /private/var/db/com.apple.xpc.launchd/disabled.plist and removed
 // from /System/Library/xpc/launchd.plist. Covers hardware drivers absent on Android,
@@ -169,10 +169,9 @@ var launchdDisabledLabels = []string{
 	"com.apple.seserviced",
 	"com.apple.frauddefensed",
 
-	// Routine / Maps Push / Health.
+	// Routine / Maps Push.
 	"com.apple.routined",
 	"com.apple.Maps.mapspushd",
-	"com.apple.healthd",
 
 	// Screen Time / Family Controls / MDM / Device Configuration.
 	"com.apple.ScreenTimeSettingsAgent",
@@ -312,7 +311,11 @@ var accountServiceLabels = []string{
 //	com.apple.biomed, com.apple.spotlight.IndexAgent: assetsd reconnects to both services
 //	in a tight loop when they are disabled, keeping assetsd and launchd spinning on CPU.
 //	Both start on demand only.
+//	com.apple.healthd: HealthKit's store. The Health app's welcome screen asks it to set
+//	up the database when Continue is tapped, and with the daemon gone the button spins
+//	for good. It starts on demand only.
 var launchdReenabledLabels = append([]string{
+	"com.apple.healthd",
 	"com.apple.biomed",
 	"com.apple.spotlight.IndexAgent",
 	"com.apple.homed",
@@ -762,6 +765,11 @@ func jobCmd(args []string) error {
 	}
 	if err := ensureOwnJobs(*root); err != nil {
 		return err
+	}
+	// For a Data volume made before the seed was (dictation.go): a damaged preferences
+	// file must not stop the boot.
+	if err := seedDictationStatus(*root); err != nil {
+		fmt.Fprintf(os.Stderr, "fwprep: cannot seed the offline dictation status: %v\n", err)
 	}
 	if err := saveCPUOverlay(filepath.Join(*root, "private/preboot/Cryptexes/OS", iosCacheDir)); err != nil {
 		return err

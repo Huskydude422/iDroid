@@ -278,3 +278,65 @@ func TestCameraPadProfile(t *testing.T) {
 		}
 	}
 }
+
+// An iPhone XR's firmware: its profile is N841's (with its TrueDepth and infrared devices,
+// which no lens matches), the phone's panorama default applies, and the provider reads the
+// D27 path.
+func TestCameraXRProfile(t *testing.T) {
+	root := t.TempDir()
+	xr := filepath.Join(root, xrCameraProfile)
+	if err := os.MkdirAll(filepath.Dir(xr), 0755); err != nil {
+		t.Fatal(err)
+	}
+	var devices []any
+	for _, name := range []string{"Back Camera", "Front Camera", "Front Infrared Camera", "Front TrueDepth Camera"} {
+		devices = append(devices, map[string]any{"uniqueName": name, "MultiStream": map[string]any{"AVCaptureSessionPresets": map[string]any{"Common": map[string]any{}, "Photo": map[string]any{}}}})
+	}
+	if err := writePlist(xr, map[string]any{"AVCaptureDevices": devices}); err != nil {
+		t.Fatal(err)
+	}
+	tree := filepath.Join(t.TempDir(), "DeviceTree")
+	if err := os.WriteFile(tree, tinyTree(), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installRegistry(root, tree); err != nil {
+		t.Fatal(err)
+	}
+	module := filepath.Join(t.TempDir(), "provider")
+	caps := filepath.Join(t.TempDir(), "caps.json")
+	if err := os.WriteFile(module, []byte("provider"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(caps, []byte(`{"Back Camera":{"width":4096,"height":3072},"Front Camera":{"width":3840,"height":2160}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := cameraCmd([]string{root, module, caps}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(xr + ".idroid-original"); err != nil {
+		t.Fatal("the XR's own profile was not kept:", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "private/var/mobile/Library/Preferences/com.apple.act.plist")); err != nil {
+		t.Fatal("phone panorama default not applied to the XR:", err)
+	}
+	want, err := os.ReadFile(xr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, cameraProfile))
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("the provider's copy differs from the XR's profile (%v)", err)
+	}
+	var profile map[string]any
+	if _, err := plist.Unmarshal(got, &profile); err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, entry := range profile["AVCaptureDevices"].([]any) {
+		d := entry.(map[string]any)
+		found = append(found, fmt.Sprint(d["uniqueName"], "=", d["iDroidStream"]))
+	}
+	if got := strings.Join(found, ","); got != "Back Camera=5,Front Camera=7" {
+		t.Fatalf("devices %s", got)
+	}
+}

@@ -39,5 +39,7 @@ bool mac();
 // Whether the root's system is iOS, a phone's or an iPad's (iPadOS): what the two have in
 // common and a watch's has not (launchd's personas).
 bool ios();
+// Darwin's major version (kern.osrelease's first number): 24 for iOS 18, 27 for iOS 27.
+unsigned darwin_major();
 
 }  // namespace idroid::identity

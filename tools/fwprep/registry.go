@@ -602,7 +602,11 @@ func lcd(dt *dtNode) bool {
 // where nobody serves it; SpringBoard's watchdog on the backlight ends it meanwhile. The
 // driver says the range of its brightness and its panel's calibration, which a real one
 // reads from the panel; here it is the product's own range, which the tree has (16.16
-// fixed-point nits). The slider position travels on the panel link.
+// fixed-point nits). The slider position travels on the panel link. Its calibration also
+// says the backlight's current at the top and middle of the range and the most the hardware
+// may draw, where the tree has them (an LCD's): CoreBrightness in iOS 18 (22H390) reads all
+// three, each with no check that it is there, and ends backboardd on a NULL number without.
+// The tree's 16.16 milliamps, as the other entries.
 func backlightService(node *regNode, id *ids) *regNode {
 	fixed := func(name string) uint64 {
 		if v, _ := node.props.get(name); v != nil {
@@ -617,14 +621,27 @@ func backlightService(node *regNode, id *ids) *regNode {
 		return vDict{{"min", vNum(min)}, {"max", vNum(max)}, {"value", vNum(v)}}
 	}
 	milli := func(f uint64) uint64 { return f * 1000 >> 16 }
+	maxCurrent, midCurrent := fixed("calibratedMaxCurrent"), fixed("calibratedMidCurrent")
+	calibration := vDict{{"lMaxProduct", vNum(most)}, {"lMidProduct", vNum(mid)},
+		{"lMinProduct", vNum(least)}, {"lMaxPanel", vNum(most)}, {"lMidPanel", vNum(mid)},
+		{"lMinPanel", vNum(least)}, {"milliAmps2NitsScaleFactor", vNum(1 << 16)}}
+	if maxCurrent != 0 && midCurrent != 0 {
+		// The most the hardware may draw: the top of the tree's current-to-DAC table, or the
+		// calibrated top where the tree has no table.
+		limit := fixed("milliAmps2DACPart2MaxCurrent")
+		if limit < maxCurrent {
+			limit = maxCurrent
+		}
+		calibration = append(vDict{{"current-for-max-backlight", vNum(maxCurrent)},
+			{"current-for-mid-backlight", vNum(midCurrent)}, {"hardware-max-current-limit", vNum(limit)}},
+			calibration...)
+	}
 	return service("AppleARMBacklight", "AppleARMBacklight", base, vDict{
 		{"IOProviderClass", vStr("AppleARMIODevice")}, {"backlight-control", vBool(true)},
 		{"IODisplayParameters", vDict{{"brightness", level(0, 0x10000, 0x8000)},
 			{"BrightnessMilliNits", level(milli(least), milli(most), milli(mid))},
-			{"BrightnessMicroAmps", level(0, milli(fixed("calibratedMaxCurrent")), milli(fixed("calibratedMidCurrent")))}}},
-		{"backlight-calibration-parameters", vDict{{"lMaxProduct", vNum(most)}, {"lMidProduct", vNum(mid)},
-			{"lMinProduct", vNum(least)}, {"lMaxPanel", vNum(most)}, {"lMidPanel", vNum(mid)},
-			{"lMinPanel", vNum(least)}, {"milliAmps2NitsScaleFactor", vNum(1 << 16)}}}}, id)
+			{"BrightnessMicroAmps", level(0, milli(maxCurrent), milli(midCurrent))}}},
+		{"backlight-calibration-parameters", calibration}}, id)
 }
 
 func batteryService(id *ids) *regNode {
@@ -804,7 +821,7 @@ func makeRegistry(devicetree, out string, camera bool) error {
 
 // Bump whenever what buildRegistry makes changes: a root made before is made again at its
 // next boot (refreshRegistry).
-const registryVersion = "8\n"
+const registryVersion = "9\n"
 
 // The same for what buildRegistry makes of a watch's tree alone, so that a change there makes
 // the watches' registries again and leaves the phones' (which keep no tree to make one from
@@ -815,7 +832,7 @@ const watchRegistryVersion = "3.2\n"
 const macRegistryVersion = "mac-5\n"
 
 // And of an iPad's tree.
-const padRegistryVersion = "2\n"
+const padRegistryVersion = "3\n"
 
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {
@@ -870,7 +887,7 @@ func refreshRegistry(root, tree string) (bool, error) {
 		return false, fmt.Errorf("registry.bin is missing or invalid (%w) and no device tree is available", regErr)
 	}
 	switch string(stamp) {
-	case "", "1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "7\n":
+	case "", "1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "7\n", "8\n":
 		return true, migrateRegistry(dir)
 	default:
 		return false, fmt.Errorf("cannot migrate registry version %q without its device tree", stamp)

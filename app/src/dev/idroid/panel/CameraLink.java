@@ -214,7 +214,7 @@ final class CameraLink implements Closeable {
                 // Some guests offer only 1x and 2x even when the profile has both lenses.
                 // Use the same logical camera for preview and stills. A stale preference
                 // must never prevent the ordinary back stream from opening.
-                boolean preferWide = !client.front && Device.current(activity) == Device.PHONE
+                boolean preferWide = !client.front && Device.current(activity).iPhone()
                         && activity.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(PREFER_WIDE, false);
                 Float zoom = client.wide || preferWide ? widestZoom(info) : null;
                 if (client.wide && zoom == null) continue;

@@ -160,7 +160,7 @@ final class SileoBootstrap {
             if (marker.createNewFile()) modes.setMode(marker, 0644, false);
         }
 
-        ensureVirtualPackages(new File(jb, "Library/dpkg/status"));
+        ensureVirtualPackages(new File(jb, "Library/dpkg/status"), systemVersion(root));
         normalizeTweakInjectLayout(jb, modes);
 
         byte[] uicacheShim = (
@@ -250,7 +250,32 @@ final class SileoBootstrap {
         }
     }
 
+    /** The iOS version the bootstrap was built for (scripts/build-sileo.sh). */
+    static final String BOOTSTRAP_IOS = "27.2.1";
+
+    /**
+     * The root's iOS version (ProductVersion in its SystemVersion.plist), which the virtual
+     * firmware packages report to dpkg: packages check it against their iOS range. The
+     * bootstrap's own version where the file cannot be read.
+     */
+    static String systemVersion(File root) {
+        File plist = new File(root, "System/Library/CoreServices/SystemVersion.plist");
+        try {
+            String text = new String(readAll(plist), StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("<key>ProductVersion</key>\\s*<string>([0-9]+(?:\\.[0-9]+){0,3})</string>")
+                    .matcher(text);
+            if (m.find()) return m.group(1);
+        } catch (IOException ignored) {
+        }
+        return BOOTSTRAP_IOS;
+    }
+
     static void ensureVirtualPackages(File statusFile) throws IOException {
+        ensureVirtualPackages(statusFile, BOOTSTRAP_IOS);
+    }
+
+    static void ensureVirtualPackages(File statusFile, String ios) throws IOException {
         if (!statusFile.isFile()) return;
         String raw = new String(readAll(statusFile), StandardCharsets.UTF_8);
         String[] lines = raw.split("\n", -1);
@@ -268,8 +293,8 @@ final class SileoBootstrap {
         String txt = repaired.toString();
 
         String[][] pkgs = {
-            {"firmware", "27.2.1", "Virtual iOS firmware version package"},
-            {"cy+os.ios", "27.2.1", "Virtual iOS operating system package"},
+            {"firmware", ios, "Virtual iOS firmware version package"},
+            {"cy+os.ios", ios, "Virtual iOS operating system package"},
             {"cy+cpu.arm64", "0", "Virtual arm64 CPU architecture package"},
             {"org.swift.libswift", "5.0", "Virtual Swift runtime package"},
             {"libkrw0-plugin", "1.0", "Virtual libkrw plugin placeholder"},
@@ -290,6 +315,14 @@ final class SileoBootstrap {
         updated = updated.replaceAll(
             "(?m)(^Package: launchctl\\n(?:[^\\n]+\\n)*?^Version: )(?!99:1\\.2\\.0-idroid$)[^\\n]+",
             "$199:1.2.0-idroid");
+        // The bootstrap's status names the iOS it was built for: the root's may be another
+        // (the iPhone XR's 18.7.12).
+        for (String pkg : new String[] {"firmware", "cy+os.ios"}) {
+            updated = java.util.regex.Pattern.compile(
+                    "(?m)(^Package: " + java.util.regex.Pattern.quote(pkg) + "\\n(?:[^\\n]+\\n)*?^Version: )[^\\n]+")
+                    .matcher(updated)
+                    .replaceAll("$1" + java.util.regex.Matcher.quoteReplacement(ios));
+        }
         if (add.length() > 0) {
             if (!updated.isEmpty() && !updated.endsWith("\n")) updated += "\n";
             updated += add.toString();
