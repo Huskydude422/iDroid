@@ -2,6 +2,8 @@
 
 package dev.idroid.panel;
 
+import android.os.Process;
+
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -292,6 +294,7 @@ final class PanelLink {
         // concurrent handoff can drop the cache without interrupting this read.
         frameBuffer = pixels;
         in.readFully(pixels.array(), 0, size);
+        if (!running) return;
         pixels.rewind();
         if (!listener.onFrame(width, height, pixels)) releaseFrameBuffer();
     }
@@ -321,6 +324,9 @@ final class PanelLink {
                 int power = -1, rate = -1, percent = -1;
                 while (running) {
                     in.readFully(header);
+                    // stop() can retire this reader during a read. Don't allocate a
+                    // picture for a retired link, or dispatch pixels it just finished.
+                    if (!running) return;
                     ByteBuffer h = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
                     int magic = h.getInt(), a = h.getInt(), b = h.getInt(), c = h.getInt();
                     if (magic == POWER) {
@@ -344,6 +350,7 @@ final class PanelLink {
                             cursorPixels = ByteBuffer.allocate(size);
                         }
                         in.readFully(cursorPixels.array(), 0, size);
+                        if (!running) return;
                         cursorPixels.rewind();
                         listener.onCursorImage(a, b, cursorPixels);
                     } else if (magic == CURSOR_POS) {
@@ -381,6 +388,10 @@ final class PanelLink {
     }
 
     private void writeLoop() {
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+        } catch (SecurityException | IllegalArgumentException ignored) {
+        }
         byte[] batch = new byte[1024];
         while (true) {
             int len;

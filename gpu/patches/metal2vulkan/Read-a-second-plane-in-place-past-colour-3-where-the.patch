@@ -253,10 +253,10 @@ index 0249c6c56b593d03d8cc0bb2c98219a9d466348a..d93d1cd30873581cf4e3b7a2a6526b98
              Ok(arrays) => arrays,
              Err(error) => {
 diff --git a/crates/metal2vulkan-runtime/src/pass.rs b/crates/metal2vulkan-runtime/src/pass.rs
-index fa3e2437f468cb9686892660999558b603c6d713..0cc1a31bc8420ae5653298db459d862f22bf2651 100644
+index 27d18b0ff71a59a5f32f2d4bc60c8ebde7e43c0d..0295c0b2d147dd118da6e31cf3b730484c016afd 100644
 --- a/crates/metal2vulkan-runtime/src/pass.rs
 +++ b/crates/metal2vulkan-runtime/src/pass.rs
-@@ -1250,7 +1250,8 @@ impl Pass {
+@@ -1498,7 +1498,8 @@ impl Pass {
              y.floats = Some(floats);
          }
          self.formats = Formats::of(&self.colors, &self.planes);
@@ -266,7 +266,7 @@ index fa3e2437f468cb9686892660999558b603c6d713..0cc1a31bc8420ae5653298db459d862f
          Ok(())
      }
  
-@@ -1768,27 +1769,28 @@ impl Pass {
+@@ -2033,27 +2034,28 @@ impl Pass {
              pass.samples,
              pass.depth.is_some(),
          )?;
@@ -329,10 +329,10 @@ index 13239a96132576cfa54564882b834f1997646b78..c6fd9d9c861fe91ab4b615c0d93b9e89
          }),
          _ => set.bindings.is_empty(),
 diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
-index efd2b98b6718e8f68ea3d1aca6b94d4dddd0bd43..e3e66ca649698f47f052d6143a8d683b7f9335fc 100644
+index 9f4abb7271a05b07087242a3d6a6d664e9528f62..908b8377665f1b087fc2d2cde08c4add363714a2 100644
 --- a/crates/metal2vulkan-runtime/src/render_encoder.rs
 +++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
-@@ -3163,9 +3163,10 @@ impl RenderCommandEncoder {
+@@ -3187,9 +3187,10 @@ impl RenderCommandEncoder {
              .expect("an encoder holds its command buffer's recording until it ends");
          if self.inputs.is_none() {
              let set = building.input_set(core)?;
@@ -346,7 +346,7 @@ index efd2b98b6718e8f68ea3d1aca6b94d4dddd0bd43..e3e66ca649698f47f052d6143a8d683b
              let mut infos: Vec<(u32, [vk::DescriptorImageInfo; 1])> = (self.pass.colors.iter())
                  .take(IN_PLACE_COLORS as usize)
                  .enumerate()
-@@ -3179,7 +3180,7 @@ impl RenderCommandEncoder {
+@@ -3203,7 +3204,7 @@ impl RenderCommandEncoder {
                  .collect();
              let metal = self.pass.colors.len();
              for (j, t) in self.pass.planes.iter().enumerate() {
@@ -356,7 +356,7 @@ index efd2b98b6718e8f68ea3d1aca6b94d4dddd0bd43..e3e66ca649698f47f052d6143a8d683b
                  }
                  if crate::render_pass::own_input(t) {
 diff --git a/crates/metal2vulkan-runtime/src/render_pass.rs b/crates/metal2vulkan-runtime/src/render_pass.rs
-index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12a06230ab 100644
+index d7618ae8551465c580b478b5f1aac69c97373697..90338923ccc28bf6b69e87e98e8f0f2e64c8ad97 100644
 --- a/crates/metal2vulkan-runtime/src/render_pass.rs
 +++ b/crates/metal2vulkan-runtime/src/render_pass.rs
 @@ -151,8 +151,18 @@ pub(crate) struct Shape {
@@ -389,7 +389,7 @@ index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12
          let format = match form.depth {
              vk::Format::UNDEFINED => form.stencil,
              depth => depth,
-@@ -634,7 +645,7 @@ impl RenderPasses {
+@@ -642,7 +653,7 @@ impl RenderPasses {
              return Ok(held);
          }
          compat.retain(|c| c.object.strong_count() > 0);
@@ -398,7 +398,7 @@ index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12
          compat.push(Compat {
              form: form.clone(),
              inputs,
-@@ -730,18 +741,36 @@ pub(crate) fn own_input(t: &Target) -> bool {
+@@ -742,18 +753,36 @@ pub(crate) fn own_input(t: &Target) -> bool {
          && t.attachment.input()
  }
  
@@ -441,7 +441,7 @@ index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12
  /// What a pass's begins name: its render pass object, and the twin that loads every attachment,
  /// made at the encoder's first early end of the rendering; its framebuffer; its clear values, by
  /// attachment; and its form. A command buffer keeps what it holds until it retires
-@@ -1033,7 +1062,7 @@ fn resolved(r: &crate::pass::Resolve) -> Laid<'_> {
+@@ -981,7 +1010,7 @@ fn resolved(r: &crate::pass::Resolve) -> Laid<'_> {
  pub(crate) fn can_defer_own_inputs(core: &Core, pass: &Pass, desc: &RenderPassDescriptor) -> bool {
      core.adreno_two_subpasses
          && !desc.prefer_own_inputs
@@ -450,16 +450,16 @@ index 2755925c3eae6b0fc2b8e9c0d1ad70c2bff70aeb..18ca19ad2e801ea6f77a47a8875bfc12
          && pass.samples == vk::SampleCountFlags::TYPE_1
          && !pass.resolving
          && pass.colors.iter().flatten().count() >= 1
-@@ -1049,7 +1078,7 @@ pub(crate) fn begun(
-     pass: &Pass,
-     desc: &RenderPassDescriptor,
- ) -> Result<Begun, Error> {
--    begun_form(core, pass, Some(desc), own_inputs(pass))
-+    begun_form(core, pass, Some(desc), own_inputs(pass, core.input_bound))
+@@ -993,7 +1022,7 @@ pub(crate) fn can_defer_own_inputs(core: &Core, pass: &Pass, desc: &RenderPassDe
+ ///
+ /// Err: [`Error::Vulkan`] where a render pass object or a framebuffer cannot be made.
+ pub(crate) fn begun(core: &Arc<Core>, pass: &Pass) -> Result<Begun, Error> {
+-    begun_form(core, pass, true, own_inputs(pass))
++    begun_form(core, pass, true, own_inputs(pass, core.input_bound))
  }
  
  /// What a pass's begins name, in the explicit `inputs` form (`own_inputs` when true, `no_inputs`
-@@ -1144,9 +1173,9 @@ fn begun_form(
+@@ -1088,9 +1117,9 @@ fn begun_form(
              stencil_resolve.map_or(vk::ResolveModeFlags::NONE, |r| r.mode),
          )
      });

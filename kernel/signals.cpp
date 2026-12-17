@@ -27,13 +27,16 @@
 #include <cstring>
 #include <initializer_list>
 #include <linux/futex.h>
+#include <new>
 
 #include "avc.h"
 #include "commpage.h"
 #include "darwin.h"
+#include "ipc.h"
 #include "isa_compat.h"
 #include "kevent.h"
 #include "loader.h"
+#include "lock.h"
 #include "log.h"
 #include "memobj.h"
 #include "proc.h"
@@ -122,11 +125,10 @@ struct Retired {
 constexpr int kMaxRetired = 256;
 Retired g_retired[kMaxRetired];
 int g_nretired = 0;
-std::atomic<int> g_retired_lock{0};
+Lock g_retired_lock;
 
 struct RetiredHold {
-  RetiredHold() { while (g_retired_lock.exchange(1, std::memory_order_acquire)) sched_yield(); }
-  ~RetiredHold() { g_retired_lock.store(0, std::memory_order_release); }
+  Hold h{g_retired_lock};
 };
 
 bool thread_gone(int32_t tid) { return syscall(SYS_tgkill, getpid(), tid, 0) != 0 && errno == ESRCH; }
@@ -173,6 +175,14 @@ ThreadHost* live_find(uint32_t port) {
   for (auto& slot : g_live) {
     ThreadHost* th = slot.load(std::memory_order_acquire);
     if (th && __atomic_load_n(&th->thread_port, __ATOMIC_ACQUIRE) == port) return th;
+  }
+  // task_threads can hand out another name for a thread whose own name was dropped: it
+  // names the same port, whose stable key the thread keeps.
+  uint64_t key = ipc::kobject_key(port, mig::Kobj::kThread);
+  if (!key) return nullptr;
+  for (auto& slot : g_live) {
+    ThreadHost* th = slot.load(std::memory_order_acquire);
+    if (th && __atomic_load_n(&th->thread_port_key, __ATOMIC_ACQUIRE) == key) return th;
   }
   return nullptr;
 }
@@ -867,13 +877,34 @@ void thread_retire() {
 void threads_retired_reset() {
   // After fork: the list's lock may have been held by a thread that is not here. The
   // blocks listed are threads' of the parent, gone here: the next new threads take them.
-  g_retired_lock.store(0);
+  new (&g_retired_lock) Lock();
   // The threads of the parent but this one are not here.
   for (auto& slot : g_live)
     if (slot.load() != g_tls_th) slot.store(nullptr);
 }
 
 bool thread_registered(const ThreadHost* th) { return live_has(th); }
+
+uint32_t live_threads(LiveThread* out, uint32_t max) {
+  // Held while the blocks are read: a thread that ends meanwhile keeps its block (it is
+  // neither unmapped nor given to a new thread) until this is let go.
+  RetiredHold h;
+  uint32_t n = 0;
+  for (auto& slot : g_live) {
+    ThreadHost* th = slot.load(std::memory_order_acquire);
+    if (!th || n >= max) continue;
+    uint32_t port = __atomic_load_n(&th->thread_port, __ATOMIC_ACQUIRE);
+    if (!port) continue;
+    // A thread that never asked for its own port (thread_self_trap) has no key yet.
+    uint64_t key = __atomic_load_n(&th->thread_port_key, __ATOMIC_ACQUIRE);
+    if (!key) {
+      key = ipc::kobject_key(port, mig::Kobj::kThread);
+      if (key) __atomic_store_n(&th->thread_port_key, key, __ATOMIC_RELEASE);
+    }
+    if (key) out[n++] = {port, key};
+  }
+  return n;
+}
 
 ThreadHost* thread_prepare() {
   // 256 KiB, aligned to its size so the handler finds the block from sp.
@@ -1475,13 +1506,18 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
     else __atomic_fetch_or(&g_pending_guest_sigs, bit, __ATOMIC_RELEASE);
     return;
   }
-  // A write into memory that is being made shareable: it waited, and goes again.
-  if (sig == SIGSEGV && vm::write_held(reinterpret_cast<uint64_t>(si->si_addr))) return;
-  // Lazily realize a cross-task mach_vm_map / mach_vm_remap published into this task.
-  if (sig == SIGSEGV && memobj::on_remote_fault(reinterpret_cast<uint64_t>(si->si_addr))) return;
-  // A write into a write-protected CoW snapshot range: restore writability and retry.
-  if (sig == SIGSEGV &&
-      memobj::handle_write_fault(sig, si->si_code, pc, reinterpret_cast<uint64_t>(si->si_addr))) return;
+  if (sig == SIGSEGV) {
+    // Preserve host errno if a synchronous fault happens inside a kernel syscall helper.
+    const int saved_errno = errno;
+    const uint64_t faddr = reinterpret_cast<uint64_t>(si->si_addr);
+    // A write into memory that is being made shareable: it waited, and goes again.
+    // Lazily realize a cross-task mach_vm_map / mach_vm_remap published into this task.
+    // A write into a write-protected CoW snapshot range: restore writability and retry.
+    const bool handled = vm::write_held(faddr) || memobj::on_remote_fault(faddr) ||
+                         memobj::handle_write_fault(sig, si->si_code, pc, faddr);
+    errno = saved_errno;
+    if (handled) return;
+  }
   // A fault accessing a guest word in store32 or cas32 returns -1.
   if ((sig == SIGSEGV || sig == SIGBUS) &&
       pc >= reinterpret_cast<uint64_t>(idroid_guest_word_fault_lo) &&

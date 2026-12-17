@@ -14,6 +14,7 @@
 #include <initializer_list>
 
 #include "commpage.h"
+#include "cpu_topo.h"
 #include "log.h"
 #include "signals.h"
 #include "quiescent.h"
@@ -155,6 +156,7 @@ void install() {
   struct sysinfo si;
   sysinfo(&si);
   uint64_t mem = static_cast<uint64_t>(si.totalram) * si.mem_unit;
+  const cpu_topo::Info& topo = cpu_topo::info();
 
   for (uint8_t* p : {rw, ro}) {
     memcpy(p + 0x000, "commpage 64-bit\0", 16);
@@ -165,7 +167,7 @@ void install() {
     put<uint8_t>(p, 0x024, 14);                        // user page shift 32
     put<uint8_t>(p, 0x025, 14);                        // user page shift 64
     put<uint16_t>(p, 0x026, 64);                       // cache line
-    put<uint8_t>(p, 0x02F, 1);                         // clusters
+    put<uint8_t>(p, 0x02F, cpu_topo::cluster_count(topo));  // _COMM_PAGE_CPU_CLUSTERS
     put<uint8_t>(p, 0x034, static_cast<uint8_t>(ncpu));
     put<uint8_t>(p, 0x035, static_cast<uint8_t>(ncpu));
     put<uint8_t>(p, 0x036, static_cast<uint8_t>(ncpu));
@@ -173,6 +175,7 @@ void install() {
     put<uint64_t>(p, 0x038, mem);
     put<uint32_t>(p, 0x080, g_cpu_family);             // the root's chip's (A15 by default)
     put<uint32_t>(p, 0x084, 0);                        // dev firmware: no
+    cpu_topo::fill_cpu_to_cluster(topo, p + 0x200, 256);  // _COMM_PAGE_CPU_TO_CLUSTER
   }
   // The A15 timebase is also used by Swift when it converts task deadlines to ticks.
   // Only let the guest read the hardware counter directly when its frequency matches.
