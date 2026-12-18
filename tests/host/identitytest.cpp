@@ -39,8 +39,8 @@ using namespace idroid;
 
 static int failures;
 
-// PhoneDisplay.WIDTHS, in app/src/dev/idroid/panel/PhoneDisplay.java.
-static const int kWidths[] = {320, 346, 360, 390, 406, 460, 520};
+// PhoneDisplay.WIDTHS and XR_WIDTHS, in app/src/dev/idroid/panel/PhoneDisplay.java.
+static const int kWidths[] = {320, 346, 360, 375, 390, 406, 414, 428, 460, 520};
 
 // The mode PhoneDisplay makes for these points and scale on a panel of shortSide x longSide
 // (0 x 0: no panel known), as its constructor works it out.
@@ -98,6 +98,18 @@ int main() {
   if (!identity::configure_display("1080x2340@3") || identity::display_scale() != 3 ||
       identity::get().panel_width != 1080 || identity::get().panel_height != 2340) {
     fprintf(stderr, "FAIL 1080x2340@3 does not set the panel\n");
+    ++failures;
+  }
+
+  // The iPhone XR's own screen, 414 pt at 2x, at its 326 ppi, and the other iPhones' screens it
+  // offers, at the stock aspect.
+  if (phone_display(414, 2, 0, 0) != "828x1792@2" || !identity::configure_display("828x1792@2") ||
+      identity::display_scale() != 2 || identity::get().panel_ppi != 326) {
+    fprintf(stderr, "FAIL 828x1792@2 is not the iPhone XR's screen\n");
+    ++failures;
+  }
+  if (phone_display(375, 3, 0, 0) != "1125x2436@3" || phone_display(428, 3, 0, 0) != "1284x2778@3") {
+    fprintf(stderr, "FAIL the iPhone X's and 12 Pro Max's screens\n");
     ++failures;
   }
 

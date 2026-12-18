@@ -616,24 +616,24 @@ public final class MainActivity extends Activity {
     static final String STATUS_ROOM = "status-bar-room";
 
     /**
-     * Whether the picture leaves a strip at the top to Android (a phone's setting, off by default).
+     * Whether the picture leaves a strip at the top to Android (an iPhone's setting, off by default).
      * With the picture to the very edge, Android's status bar swipe and its top-edge touch zone can
      * take a swipe or a tap meant for iOS's top edge (Control Center, Notification Center, the
      * buttons at the top of the wallpaper editor). The strip is the status bar's height, 28 dp
      * at most, plus 4: a touch on the picture's own edge is iOS's, one in the strip Android's.
      */
     private boolean leavesRoomAtTop() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this) == Device.PHONE
+        return Build.VERSION.SDK_INT >= 30 && Device.current(this).iPhone()
                 && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(STATUS_ROOM, false);
     }
 
     /**
-     * Whether Android's navigation bar stays shown (a phone's setting, off by default): with
+     * Whether Android's navigation bar stays shown (an iPhone's setting, off by default): with
      * every bar hidden, a swipe up from the bottom edge meant for iOS's home indicator can
      * reveal Android's bar instead (three-button navigation, or gestures on some devices).
      */
     private boolean keepsNavigationBar() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this) == Device.PHONE
+        return Build.VERSION.SDK_INT >= 30 && Device.current(this).iPhone()
                 && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(NAV_BAR, false);
     }
 

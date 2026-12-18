@@ -40,9 +40,11 @@ public final class PhoneDisplayTest {
         if (new PhoneDisplay(360, 3).nativeFit()) throw new AssertionError("no panel, no native fit");
         // ikernel refuses a --phone-display width it does not know, and iOS does not boot: these
         // are the widths kernel/identity.cpp accepts and tests/host/identitytest.cpp checks.
-        if (!java.util.Arrays.equals(PhoneDisplay.WIDTHS, new int[] {320, 346, 360, 390, 406, 460, 520}))
+        if (!java.util.Arrays.equals(PhoneDisplay.WIDTHS, new int[] {320, 346, 360, 390, 406, 460, 520})
+                || !java.util.Arrays.equals(PhoneDisplay.XR_WIDTHS, new int[] {375, 390, 414, 428}))
             throw new AssertionError("PhoneDisplay.WIDTHS changed: change kernel/identity.cpp too");
         checkNativeRim();
+        checkXr();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError();
         if (!stock.effective(java.util.Arrays.asList("--phone-display", stock.spec(),
@@ -81,6 +83,38 @@ public final class PhoneDisplayTest {
             for (PhoneDisplay p : new PhoneDisplay[]{fast, full})
                 System.out.println(p.mode() + "@" + p.scale);
         }
+    }
+
+    /** The iPhone XR's display: 414 pt at 2x by default, which needs no --phone-display. */
+    private static void checkXr() {
+        PhoneDisplay stock = new PhoneDisplay(-1, 0, false, 0, 0, true);
+        if (stock.points != 414 || stock.scale != 2 || !stock.spec().equals("828x1792@2") || !stock.standard())
+            throw new AssertionError("XR stock " + stock.spec());
+        if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError("XR stock is no override");
+        if (new PhoneDisplay(390, 3, false, 0, 0, true).standard()) throw new AssertionError("the 14's screen is not the XR's");
+        if (new PhoneDisplay(414, 2).standard()) throw new AssertionError("the XR's screen is not the 14's");
+        PhoneDisplay auto = new PhoneDisplay(414, PhoneDisplay.AUTO, false, 0, 0, true);
+        if (auto.scale != 2) throw new AssertionError("XR automatic is its own 2x");
+        // Every width it offers is an iPhone's screen, which iOS 18 has a status bar for.
+        String[] screens = {"750x1624@2", "780x1688@2", "828x1792@2", "856x1852@2",
+                "1125x2436@3", "1170x2532@3", "1242x2688@3", "1284x2778@3"};
+        int n = 0;
+        for (int s = 2; s <= 3; s++) for (int w : PhoneDisplay.XR_WIDTHS) {
+            PhoneDisplay d = new PhoneDisplay(w, s, false, 1268, 2756, true);
+            if (!d.spec().equals(screens[n++])) throw new AssertionError(d.spec());
+            if (!stock.effective(java.util.Arrays.asList("--phone-display", d.spec())).xr)
+                throw new AssertionError("an override keeps the device");
+        }
+        // The 14's widths are not the XR's: an unknown one falls back to the XR's own.
+        if (new PhoneDisplay(360, 2, false, 0, 0, true).points != 414) throw new AssertionError("XR fallback");
+        // On a tall panel the XR's layout stays an iPhone's.
+        PhoneDisplay tall = new PhoneDisplay(414, 2, false, 1220, 2712, true);
+        if (!tall.spec().equals("828x1792@2") || !tall.standard()) throw new AssertionError(tall.spec());
+        if (!PhoneDisplay.prefs(true).equals("phone-display-xr") || !PhoneDisplay.prefs(false).equals("phone-display"))
+            throw new AssertionError("settings apart");
+        if (PhoneDisplay.stockPoints(true) != 414 || PhoneDisplay.stockScale(true) != 2
+                || PhoneDisplay.stockPoints(false) != 390 || PhoneDisplay.stockScale(false) != 3)
+            throw new AssertionError("stock sizes");
     }
 
     private static void checkNativeRim() {

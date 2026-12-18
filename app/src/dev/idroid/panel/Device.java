@@ -176,7 +176,7 @@ enum Device {
         int h = mode == null ? 0 : mode.getPhysicalHeight();
         android.os.PowerManager power = c.getSystemService(android.os.PowerManager.class);
         return new PhoneDisplay(points, quality, power != null && power.isPowerSaveMode(),
-                Math.min(w, h), Math.max(w, h));
+                Math.min(w, h), Math.max(w, h), current(c) == XR);
     }
 
     /** Display metrics {widthPixels, heightPixels, densityDpi} for a specific display (or resources fallback). */

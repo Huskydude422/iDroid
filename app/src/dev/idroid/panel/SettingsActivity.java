@@ -1382,10 +1382,12 @@ public final class SettingsActivity extends Activity {
         themePicker(appearance);
         Device current = Device.current(this);
         LinearLayout g;
-        if (Device.current(this) == Device.PHONE) {
-            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
-            PhoneDisplay display = Device.phoneDisplay(this, prefs.getInt(PhoneDisplay.WIDTH, 390),
-                    prefs.getInt(PhoneDisplay.SCALE, 3));
+        if (current.iPhone()) {
+            // The iPhone 14's and the iPhone XR's, each with its own settings and stock size.
+            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.prefs(current == Device.XR), MODE_PRIVATE);
+            PhoneDisplay display = Device.phoneDisplay(this,
+                    prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(current == Device.XR)),
+                    prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(current == Device.XR)));
             LinearLayout screen = group(getString(R.string.phone_display));
             row(screen, getString(R.string.phone_zoom), pointsLabel(display.points),
                     v -> chooseDisplay(prefs, display, true));
@@ -1397,6 +1399,9 @@ public final class SettingsActivity extends Activity {
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
                     (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PIXEL_PERFECT, checked).apply());
+        }
+        if (current == Device.PHONE) {
+            // The Dynamic Island's stand-in: the iPhone 14's alone (PanelView).
             android.content.SharedPreferences islandPrefs = getSharedPreferences("panel", MODE_PRIVATE);
             String cutoutLabel = getString(R.string.settings_island);
             String[] cutouts = {getString(R.string.settings_island_off), getString(R.string.settings_island_island),
@@ -1515,7 +1520,7 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);  // (not inside the switch's own callback)
                     });
         }
-        if (current == Device.PHONE && android.os.Build.VERSION.SDK_INT >= 30) {
+        if (current.iPhone() && android.os.Build.VERSION.SDK_INT >= 30) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             boolean on = prefs.getBoolean(MainActivity.NAV_BAR, false);
             ui.switchRow(g, getString(R.string.settings_nav_bar),
@@ -2201,15 +2206,18 @@ public final class SettingsActivity extends Activity {
                 ? R.string.phone_points_native : R.string.phone_points, points);
     }
 
-    /** A backing scale and its pixels; at 2× iOS has no status-bar layout, so the clock is not shown. */
+    /**
+     * A backing scale and its pixels; at 2× the iPhone 14's iOS has no status-bar layout, so the
+     * clock is not shown (the iPhone XR's own scale is 2×, which has one).
+     */
     private String qualityLabel(PhoneDisplay mode) {
         if (mode.quality == PhoneDisplay.AUTO) return getString(R.string.phone_quality_auto);
         String label = mode.scale + "× · " + mode.mode();
-        return mode.scale == 2 ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
+        return mode.scale == 2 && !mode.xr ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
     }
 
     private void chooseDisplay(android.content.SharedPreferences prefs, PhoneDisplay current, boolean zoom) {
-        int[] choices = zoom ? PhoneDisplay.WIDTHS : new int[]{2, 3, PhoneDisplay.AUTO};
+        int[] choices = zoom ? PhoneDisplay.widths(current.xr) : new int[]{2, 3, PhoneDisplay.AUTO};
         String[] labels = new String[choices.length];
         int checked = 0;
         for (int i = 0; i < choices.length; i++) {

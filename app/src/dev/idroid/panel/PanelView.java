@@ -338,8 +338,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         int slop = ViewConfiguration.get(context).getScaledTouchSlop();
         menuBar = mac ? new MacMenuBar(device.home(context), slop, this::sendDirect) : null;
         touchMouse = mac ? new MacTouchMouse(slop, this::sendContacts) : null;
-        phoneDisplayPrefs = device == Device.PHONE
-                ? context.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE) : null;
+        phoneDisplayPrefs = device.iPhone()
+                ? context.getSharedPreferences(PhoneDisplay.prefs(device == Device.XR), Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         padZoomPrefs = device == Device.PAD ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         islandPrefs = device == Device.PHONE ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;

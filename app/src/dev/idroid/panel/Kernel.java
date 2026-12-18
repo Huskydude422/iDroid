@@ -163,10 +163,10 @@ final class Kernel {
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
-        if (device == Device.PHONE) {
-            android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
-            int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
-            int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
+        if (device.iPhone()) {
+            android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device == Device.XR), Context.MODE_PRIVATE);
+            int quality = prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(device == Device.XR));
+            int points = prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(device == Device.XR));
             try {
                 display = Device.phoneDisplay(c, points, quality).effective(extra);
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
@@ -223,14 +223,14 @@ final class Kernel {
             return State.FAILED;
         }
         cmd.addAll(gpu);
-        if (device == Device.PHONE) {
+        if (device.iPhone()) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
             // at either scale.
             if (cpuDisplay) display = lighter;
-            android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
-            int scale = display == null ? 3 : display.scale;
+            android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device == Device.XR), Context.MODE_PRIVATE);
+            int scale = display == null ? PhoneDisplay.stockScale(device == Device.XR) : display.scale;
             int previous = prefs.getInt("boot-scale", 0);
             if (previous != scale) {
                 if (PhoneDisplay.refreshScale(root, previous, scale))
