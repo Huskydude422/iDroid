@@ -119,6 +119,9 @@ const char* firmlink_mount(const char* guest);
 
 // The audit user id (auid) for an audit session id (bsd_misc.cpp), or -1 (AU_DEFAUDITID).
 int32_t audit_auid_of(int32_t asid);
+// Whether a process in persona `id` may take on another persona a voucher brings it
+// (bsd_misc.cpp): one in the system or system proxy persona acts for its callers.
+bool persona_adopts_others(uint32_t id);
 
 // Snapshot membership and metadata across session adoption/reclamation. Call outside
 // the IPC lock; message construction already pins its lookup with that lock.

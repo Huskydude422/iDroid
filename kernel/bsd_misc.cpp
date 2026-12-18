@@ -167,19 +167,26 @@ PersonaTable* personas() {
     // (every process runs in it here) and the system proxy persona launchd looks up.
     shm::Hold h(g_personas->lock);
     if (g_personas->n == 0) {
-      // usermanagerd derives uid 501's personal persona unique string as this UUID and skips
-      // kpersona_palloc when id 1000 already exists; containermanagerd validates queries by it.
-      persona_fill(g_personas->info[0], 1000, 5 /*PERSONA_DEFAULT*/, 501,
-                   "FEEDEEEE-DDDD-CCCC-BBBB-0000000001F5");
-      persona_fill(g_personas->info[1], 1001, 6 /*PERSONA_SYSTEM_PROXY*/, 0, "systemproxy");
-      g_personas->n = 2;
+      // iOS 27's usermanagerd derives uid 501's personal persona unique string as this UUID and
+      // skips kpersona_palloc when id 1000 already exists; containermanagerd validates queries
+      // by it. iOS 18's (Darwin 24) keeps a random unique string for it in its keybag
+      // (/private/var/keybags/persona.kb) and allocates id 1000 under that name itself, as the
+      // kernel starts with no personas: there a persona 1000 already named otherwise is one
+      // containermanagerd cannot match to a user ("Cannot reconstitute a user identity"), and
+      // every group container lookup by persona fails (file providers, the photo picker).
+      int n = 0;
+      if (identity::darwin_major() >= 27)
+        persona_fill(g_personas->info[n++], 1000, 5 /*PERSONA_DEFAULT*/, 501,
+                     "FEEDEEEE-DDDD-CCCC-BBBB-0000000001F5");
+      persona_fill(g_personas->info[n++], 1001, 6 /*PERSONA_SYSTEM_PROXY*/, 0, "systemproxy");
+      g_personas->n = n;
       g_personas->next_id = 2;
       // A watch's launchd spawns nothing into a persona, and its daemons still ask for the
       // caller's (containermanagerd refuses a client without one): there every process is
       // in the kernel's system persona unless it was put in another.
       if (identity::watch()) {
-        persona_fill(g_personas->info[2], kSystemPersona, 4 /*PERSONA_SYSTEM*/, 0, "system");
-        g_personas->n = 3;
+        persona_fill(g_personas->info[n], kSystemPersona, 4 /*PERSONA_SYSTEM*/, 0, "system");
+        g_personas->n = n + 1;
       }
     }
   }
@@ -297,6 +304,26 @@ Sys persona_call(const uint64_t* a) {
 
 
 }  // namespace
+
+// XNU lets a task take on the persona of a voucher it redeems only when its own persona allows
+// adoption, and otherwise resets the voucher to the task's own persona. Daemons running for
+// the user (the system and system proxy personas) carry their callers' persona that way; a
+// process in the user's own persona stays in it, whoever calls it (the photo picker, an
+// extension of the user's, is called by a poster provider in the system proxy persona and
+// checks that it is still in its own).
+bool persona_adopts_others(uint32_t id) {
+  if (id == proc::kNoPersona) return true;  // as before vouchers carried personas here
+  PersonaTable* t = personas();
+  shm::Hold h(t->lock);
+  for (int i = 0; i < t->n; ++i) {
+    uint32_t pid, type;
+    memcpy(&pid, t->info[i] + 4, 4);
+    if (pid != id) continue;
+    memcpy(&type, t->info[i] + 8, 4);
+    return type == 4 /*PERSONA_SYSTEM*/ || type == 6 /*PERSONA_SYSTEM_PROXY*/;
+  }
+  return true;
+}
 
 int32_t audit_auid_of(int32_t asid) {
   auto* t = audit_table();
