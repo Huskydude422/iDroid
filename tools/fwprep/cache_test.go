@@ -740,6 +740,23 @@ func TestPatchesByBuild(t *testing.T) {
 		if generic != c.generic {
 			t.Errorf("cache %s, build %q: 24B156's patches selected %t, want %t", c.uuid, c.build, generic, c.generic)
 		}
+		xr := slices.ContainsFunc(activePatches, func(p codePatch) bool { return p.addr == 0x1A542B8F4 })
+		if want := c.build == "22H390" && !c.generic; xr != want {
+			t.Errorf("cache %s, build %q: 22H390's patches selected %t, want %t", c.uuid, c.build, xr, want)
+		}
+	}
+}
+
+// 22H390's proxy-image patch loads UTTypeJPEG's address in place of UTTypeHEIC's GOT entry.
+func TestXRProxyImagePatch(t *testing.T) {
+	p := xrCodePatches[0]
+	if len(p.words) != 2 || p.words[0]&0x9F00001F != 0x90000008 || p.words[1]&0xFFC003FF != 0x91000108 {
+		t.Fatalf("not adrp/add x8: %#x", p.words)
+	}
+	page := uint64(int64(int32(((p.words[0]>>5)&0x7FFFF)<<2|(p.words[0]>>29)&3)<<11) >> 11)
+	got := (p.addr&^4095 + page<<12) + uint64(p.words[1]>>10&4095)
+	if got != 0x1E778DED8 {
+		t.Fatalf("adrp/add reaches %#x", got)
 	}
 }
 

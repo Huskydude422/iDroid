@@ -818,10 +818,28 @@ var patchesByCache = map[string][]codePatch{
 // The patches of the systems that have their own, by the build in the SystemVersion.plist
 // above the cache, for a cache whose UUID is not yet known here. codePatches are addresses in
 // 24B156's cache, so a system of another build gets its own list, even an empty one, rather
-// than fail on them. iOS 18.7.12 (22H390, iPhone11,8) has none yet: its window server is left
-// on Metal (no GPU means no picture there until its two patches are found in its QuartzCore).
+// than fail on them. iOS 18.7.12 (22H390, iPhone11,8): its window server is left on Metal (no
+// GPU means no picture there until its two patches are found in its QuartzCore).
 var patchesByBuild = map[string][]codePatch{
-	"22H390": nil,
+	"22H390": xrCodePatches,
+}
+
+// The patches of 22H390's cache (iPhone11,8), by unslid address in it.
+var xrCodePatches = []codePatch{
+	// PhotosFormats +[PFParallaxAssetResource saveImage:toURL:error:] writes a photo wallpaper's
+	// proxy image as HEIC (CGImageDestinationCreateWithURL with UTTypeHEIC's identifier), which
+	// needs the hardware HEVC encoder this system has none of: CMPhoto answers -12782 and the
+	// wallpaper is never saved. Take UTTypeJPEG instead (adrp/add to the global in place of
+	// adrp/ldr of its GOT entry; the ldr that follows reads the UTType either way). The file
+	// keeps its name; ImageIO reads an image by its contents, so the proxy loads back.
+	{addr: 0x1A542B8F4, sum: "b5c833a69186f77301802cce6ea861121ac0948016c2ab65097a54b893079456",
+		words: func() []uint32 { a, b := adrpAdd(0x1A542B8F4, 8, 0x1E778DED8); return []uint32{a, b} }()},
+	// PhotosFormats _PFFigEncodeCVPixelBufferToURL (each layer of a photo wallpaper's layer stack,
+	// the foreground's alpha as an auxiliary image) asks CMPhoto for a HEIF container with
+	// kCMPhotoCompressionOption_CodecType 'hvc1', a constant NSNumber in PhotosFormats' data:
+	// the same -12782. Its value becomes 'jpeg': CMPhoto writes JPEG-coded items, alpha too, in
+	// the same HEIF container, and reads them back.
+	{addr: 0x1F21BC8B8, sum: "f23656486cabb59c63cf232ad4c5abba903dbd8f586f8b1d76b8055ed545adbc", words: []uint32{0x6A706567}},
 }
 
 // systemBuild is the ProductBuildVersion of the system whose cache is in dir: the nearest
@@ -1402,7 +1420,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"       // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-10\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time
+	phoneCachePatchVersion = "phone-11\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC
 )
 
 func refreshCachePatches(root string) error {
