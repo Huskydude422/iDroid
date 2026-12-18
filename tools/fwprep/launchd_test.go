@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -165,9 +166,11 @@ func TestDNSJob(t *testing.T) {
 // services, v19 dmd, v20 homed, v21 biomed and spotlight.IndexAgent, and v22 searchd
 // and rapportd. v23 kept lskdd. v24 still pruned weatherd's background events.
 // v25 disabled accessoryd. v26 still pruned the RunAtLoad of remindd and mobiletimerd (#740).
-// v27 still disabled healthd.
+// v27 kept com.apple.fileindexerd, which crash-loops on ENODEV during boot.
+// v28 and v30 still disabled healthd (v28 the fork's, v30 upstream's).
+// v29 still removed corespeechd and disabled its Mach services.
 func TestJobRepruneOldRoot(t *testing.T) {
-	for _, stamp := range []string{"p1-2-v3\n", "p1-2-v7\n", "p1-2-v10\n", "p1-2-v11\n", "p1-2-v12\n", "p1-2-v13\n", "p1-2-v14\n", "p1-2-v15\n", "p1-2-v16\n", "p1-2-v17\n", "p1-2-v18\n", "p1-2-v19\n", "p1-2-v20\n", "p1-2-v21\n", "p1-2-v22\n", "p1-2-v23\n", "p1-2-v24\n", "p1-2-v25\n", "p1-2-v26\n", "p1-2-v27\n", ""} {
+	for _, stamp := range []string{"p1-2-v3\n", "p1-2-v7\n", "p1-2-v10\n", "p1-2-v11\n", "p1-2-v12\n", "p1-2-v13\n", "p1-2-v14\n", "p1-2-v15\n", "p1-2-v16\n", "p1-2-v17\n", "p1-2-v18\n", "p1-2-v19\n", "p1-2-v20\n", "p1-2-v21\n", "p1-2-v22\n", "p1-2-v23\n", "p1-2-v24\n", "p1-2-v25\n", "p1-2-v26\n", "p1-2-v27\n", "p1-2-v28\n", "p1-2-v29\n", "p1-2-v30\n", ""} {
 		name := strings.TrimSpace(stamp)
 		if name == "" {
 			name = "unstamped"
@@ -257,6 +260,7 @@ func repruneRoot(t *testing.T, stamp string, fresh, brokenApp bool) {
 	}
 	const chronodKey = "/System/Library/LaunchDaemons/com.apple.chronod.plist"
 	onDemand := []string{
+		"com.apple.corespeechd",
 		"com.apple.photoanalysisd", "com.apple.siriactionsd", "com.apple.linkd",
 		"com.apple.intelligentroutingd", "com.apple.generativeexperiencesd",
 		"com.apple.amsaccountsd", "com.apple.appstored", "com.apple.itunesstored",
@@ -306,6 +310,15 @@ func repruneRoot(t *testing.T, stamp string, fresh, brokenApp bool) {
 	const lskdd = "com.apple.lskdd"
 	original[jobKey(lskdd)] = map[string]any{
 		"Label": lskdd, "MachServices": map[string]any{"com.apple.lskdd.xpc": true}}
+	const fileindexerd = "com.apple.fileindexerd"
+	original[jobKey(fileindexerd)] = map[string]any{
+		"Label": fileindexerd, "MachServices": map[string]any{"com.apple.FileIndexer": true}}
+	const intelFlow = "com.apple.intelligenceflowd"
+	original[jobKey(intelFlow)] = map[string]any{
+		"Label": intelFlow, "MachServices": map[string]any{"com.apple.intelligenceflow.orchestrator": true}}
+	const symptomsDiag = "com.apple.symptomsd-diag"
+	original[jobKey(symptomsDiag)] = map[string]any{
+		"Label": symptomsDiag, "MachServices": map[string]any{"com.apple.aps.diagnosticpipeline.tasking": true}}
 	const poster = "/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex"
 	cache := filepath.Join(xpc, "launchd.plist")
 	firmware := map[string]any{
@@ -393,6 +406,15 @@ func repruneRoot(t *testing.T, stamp string, fresh, brokenApp bool) {
 	if jobs[jobKey(lskdd)] != nil {
 		t.Error("lskdd still holds its Mach services")
 	}
+	if jobs[jobKey(fileindexerd)] != nil {
+		t.Error("fileindexerd still holds its Mach services")
+	}
+	if jobs[jobKey(intelFlow)] != nil {
+		t.Error("intelligenceflowd still holds its Mach services")
+	}
+	if jobs[jobKey(symptomsDiag)] != nil {
+		t.Error("symptomsd-diag still holds its Mach services")
+	}
 	if _, ok := doc["AppExtensions"].(map[string]any)[poster]; !ok {
 		t.Error("poster extension still pruned")
 	}
@@ -414,6 +436,15 @@ func repruneRoot(t *testing.T, stamp string, fresh, brokenApp bool) {
 	}
 	if disabled[lskdd] != true {
 		t.Error("lskdd not in disabled.plist")
+	}
+	if disabled[fileindexerd] != true {
+		t.Error("fileindexerd not in disabled.plist")
+	}
+	if disabled[intelFlow] != true {
+		t.Error("intelligenceflowd not in disabled.plist")
+	}
+	if disabled[symptomsDiag] != true {
+		t.Error("symptomsd-diag not in disabled.plist")
 	}
 	if !fresh && disabled["com.example.kept"] != true {
 		t.Error("unrelated disabled override was lost")
@@ -571,6 +602,181 @@ func TestPruneLaunchdCacheRebuildsZeroedOrMissing(t *testing.T) {
 	}
 	if !validBinaryPlist(cache) {
 		t.Fatal("rebuilt missing launchd.plist is not a valid binary plist")
+	}
+}
+
+func TestPruneLaunchdCacheRebuildsInteriorCorruption(t *testing.T) {
+	root := t.TempDir()
+	xpc := filepath.Join(root, "System/Library/xpc")
+	if err := os.MkdirAll(xpc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(xpc, "launchd.plist")
+	orig := map[string]any{
+		"LaunchDaemons": map[string]any{
+			"/System/Library/LaunchDaemons/com.apple.chronod.plist": map[string]any{
+				"Label":        "com.apple.chronod",
+				"RunAtLoad":    true,
+				"MachServices": map[string]any{"com.apple.chronod": true},
+			},
+		},
+		"AppExtensions": map[string]any{},
+	}
+	if err := writePlist(cache, orig); err != nil {
+		t.Fatal(err)
+	}
+	if err := pruneLaunchdCache(root); err != nil {
+		t.Fatalf("initial prune: %v", err)
+	}
+	sumPath := filepath.Join(xpc, launchdCacheSumFile)
+	beforeSum, err := os.ReadFile(sumPath)
+	if err != nil {
+		t.Fatalf("expected checksum stamp after prune: %v", err)
+	}
+
+	// Corrupt a nested object inside the binary plist while preserving the bplist00
+	// header, 32-byte trailer, offset table, and root dictionary marker (0xD*).
+	raw, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trailer := raw[len(raw)-32:]
+	offSize := int(trailer[6])
+	numObjects := int(binary.BigEndian.Uint64(trailer[8:16]))
+	topObject := int(binary.BigEndian.Uint64(trailer[16:24]))
+	offTableOff := int(binary.BigEndian.Uint64(trailer[24:32]))
+	readObjOff := func(idx int) int {
+		pos := offTableOff + idx*offSize
+		var off int
+		for i := 0; i < offSize; i++ {
+			off = (off << 8) | int(raw[pos+i])
+		}
+		return off
+	}
+	topOff := readObjOff(topObject)
+	if (raw[topOff] & 0xF0) != 0xD0 {
+		t.Fatalf("unexpected root marker 0x%x", raw[topOff])
+	}
+	corrupted := append([]byte(nil), raw...)
+	corruptedObj := false
+	for idx := 0; idx < numObjects; idx++ {
+		if idx == topObject {
+			continue
+		}
+		off := readObjOff(idx)
+		if off <= topOff || off >= offTableOff {
+			continue
+		}
+		// 0x7F is not a valid bplist00 object marker; header, trailer, offset table,
+		// and root marker remain untouched.
+		corrupted[off] = 0x7F
+		corruptedObj = true
+		break
+	}
+	if !corruptedObj {
+		t.Fatal("failed to locate an interior object to corrupt")
+	}
+	var checkDoc map[string]any
+	if _, err := plist.Unmarshal(corrupted, &checkDoc); err == nil {
+		t.Fatal("test setup error: corrupted interior object unexpectedly decoded")
+	}
+	if err := os.WriteFile(cache, corrupted, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if validBinaryPlist(cache) {
+		t.Fatal("validBinaryPlist accepted launchd.plist with corrupted interior object")
+	}
+
+	// With matching .launchd.pruned and stale .launchd.sha256, pruneLaunchdCache must
+	// detect the mismatch, fail full decode, and rebuild a valid cache from .orig.
+	if err := pruneLaunchdCache(root); err != nil {
+		t.Fatalf("rebuild after interior corruption: %v", err)
+	}
+	rebuilt, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if _, err := plist.Unmarshal(rebuilt, &doc); err != nil {
+		t.Fatalf("rebuilt launchd.plist does not decode: %v", err)
+	}
+	lds, _ := doc["LaunchDaemons"].(map[string]any)
+	if lds["/System/Library/LaunchDaemons/com.apple.chronod.plist"] == nil || lds[installerJobKey] == nil {
+		t.Fatalf("rebuilt launchd.plist missing expected jobs: %#v", lds)
+	}
+	afterSum, err := os.ReadFile(sumPath)
+	if err != nil || string(afterSum) != launchdChecksum(rebuilt) || string(afterSum) != string(beforeSum) {
+		t.Fatalf("checksum stamp not refreshed after rebuild: got=%q want=%q err=%v", afterSum, beforeSum, err)
+	}
+
+	// Missing checksum stamp on an intact cache must backfill the stamp without rebuilding.
+	if err := os.Remove(sumPath); err != nil {
+		t.Fatal(err)
+	}
+	if !validBinaryPlist(cache) {
+		t.Fatal("validBinaryPlist rejected intact launchd.plist without checksum stamp")
+	}
+	if backfilled, err := os.ReadFile(sumPath); err != nil || string(backfilled) != string(afterSum) {
+		t.Fatalf("checksum stamp was not backfilled: got=%q err=%v", backfilled, err)
+	}
+
+	// Matching checksum stamp takes the fast path without reading/rebuilding from .orig.
+	if err := os.WriteFile(cache+".orig", []byte("not-a-plist"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := pruneLaunchdCache(root); err != nil {
+		t.Fatalf("fast path unexpectedly touched .orig: %v", err)
+	}
+}
+
+func TestValidBinaryPlistStructuralChecks(t *testing.T) {
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "valid.plist")
+	if err := writePlist(valid, map[string]any{"LaunchDaemons": map[string]any{"a": "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !validBinaryPlist(valid) {
+		t.Fatal("rejected valid binary plist dict")
+	}
+
+	raw, err := os.ReadFile(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{"empty", nil},
+		{"short", []byte("bplist00")},
+		{"zeroed", make([]byte, 8192)},
+		{"xml", []byte(`<?xml version="1.0"?><plist version="1.0"><dict/></plist>`)},
+		{"truncated", raw[:len(raw)-16]},
+		{"trailing_garbage", append(append([]byte{}, raw...), 0x00)},
+	}
+	for _, tc := range cases {
+		p := filepath.Join(dir, tc.name+".plist")
+		if err := os.WriteFile(p, tc.data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if validBinaryPlist(p) {
+			t.Errorf("accepted invalid binary plist case %q", tc.name)
+		}
+	}
+
+	arrPath := filepath.Join(dir, "array.plist")
+	arrBytes, err := plist.Marshal([]any{"not", "a", "dict"}, plist.BinaryFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(arrPath, arrBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if validBinaryPlist(arrPath) {
+		t.Error("accepted binary plist whose top object is an array")
+	}
+	if validBinaryPlist(filepath.Join(dir, "missing.plist")) {
+		t.Error("accepted missing file")
 	}
 }
 
@@ -1480,9 +1686,16 @@ func TestPrepareMacOSDataUmaskAndLaunchAgents(t *testing.T) {
 
 // TestRefreshMacLaunchdPrunesOnce verifies that `fwprep job` re-prunes an older macOS root
 // from its .orig backup under Android's umask 0077, strips newly disabled daemons/agents
-// (including daemon-side PowerUIAgent, airportd, replayd, and axassetsd), removes legacy
-// desktop backdrop helper files and jobs, stamps .launchd.pruned, and skips subsequent runs once current.
+// (including daemon-side PowerUIAgent, replayd, and axassetsd), restores on-demand services,
+// removes legacy desktop backdrop helper files and jobs, stamps .launchd.pruned, and skips
+// subsequent runs once current.
 func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
+	for _, previous := range []string{"mac-7", "mac-8", "mac-9"} {
+		t.Run(previous, func(t *testing.T) { checkMacLaunchdUpgrade(t, previous) })
+	}
+}
+
+func checkMacLaunchdUpgrade(t *testing.T, previous string) {
 	root := t.TempDir()
 	for _, rel := range []string{
 		"System/Library/CoreServices",
@@ -1526,8 +1739,15 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 				"Label": "com.apple.powerd", "KeepAlive": true,
 				"MachServices": map[string]any{"com.apple.PowerManagement.control": true},
 			},
+			"/System/Library/LaunchDaemons/com.apple.softwareupdated.plist": map[string]any{
+				"Label": "com.apple.softwareupdated", "UserName": "_softwareupdate",
+				"MachServices": map[string]any{"com.apple.softwareupdated": true},
+				"LaunchEvents": map[string]any{"com.apple.xpc.activity": map[string]any{"scan": true}},
+			},
 			"/System/Library/LaunchDaemons/com.apple.airportd.plist": map[string]any{
-				"Label": "com.apple.airportd", "MachServices": map[string]any{"com.apple.airportd": true},
+				"Label": "com.apple.airportd", "KeepAlive": true,
+				"LaunchEvents": map[string]any{"com.apple.iokit.matching": map[string]any{}},
+				"MachServices": map[string]any{"com.apple.airportd": true, "com.apple.corewlan-xpc": true},
 			},
 			"/System/Library/LaunchDaemons/com.apple.PowerUIAgent.plist": map[string]any{
 				"Label": "com.apple.PowerUIAgent", "MachServices": map[string]any{"com.apple.PowerUIAgent": true},
@@ -1538,6 +1758,9 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 			"/System/Library/LaunchAgents/com.apple.replayd.plist": map[string]any{
 				"Label": "com.apple.replayd", "MachServices": map[string]any{"com.apple.replayd": true},
 			},
+			"/System/Library/LaunchAgents/com.apple.siriactionsd.plist": map[string]any{
+				"Label": "com.apple.siriactionsd", "MachServices": map[string]any{"com.apple.siri.VoiceShortcuts.xpc": true},
+			},
 			"/System/Library/LaunchAgents/com.apple.accessibility.axassetsd.plist": map[string]any{
 				"Label": "com.apple.accessibility.axassetsd", "MachServices": map[string]any{"com.apple.axassetsd": true},
 			},
@@ -1547,12 +1770,30 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 		},
 	}
 	cachePath := filepath.Join(root, "System/Library/xpc/launchd.plist")
+	const airportPath = "/System/Library/LaunchDaemons/com.apple.airportd.plist"
+	const updateKey = "/System/Library/LaunchDaemons/com.apple.softwareupdated.plist"
+	if err := writePlist(cachePath+".orig", origCache); err != nil {
+		t.Fatal(err)
+	}
+	// mac-8 retained airportd. Development roots stamped mac-9 retained
+	// softwareupdated but predated the airportd change. mac-7 kept neither.
+	jobs := origCache["LaunchDaemons"].(map[string]any)
+	if previous != "mac-8" {
+		delete(jobs, airportPath)
+	}
+	if previous != "mac-9" {
+		delete(jobs, updateKey)
+	}
 	if err := writePlist(cachePath, origCache); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "System/Library/xpc/.launchd.pruned"), []byte(previous+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for name, job := range map[string]map[string]any{
 		"com.apple.Finder.plist":                  {"Label": "com.apple.Finder", "RunAtLoad": true},
 		"com.apple.replayd.plist":                 {"Label": "com.apple.replayd"},
+		"com.apple.siriactionsd.plist":            {"Label": "com.apple.siriactionsd"},
 		"com.apple.accessibility.axassetsd.plist": {"Label": "com.apple.accessibility.axassetsd"},
 		"dev.idroid.macos.desktop.plist":          {"Label": "dev.idroid.macos.desktop", "KeepAlive": true},
 	} {
@@ -1642,10 +1883,22 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	lds := doc["LaunchDaemons"].(map[string]any)
+	airport, _ := lds[airportPath].(map[string]any)
+	services, _ := airport["MachServices"].(map[string]any)
+	if services["com.apple.corewlan-xpc"] != true || services["com.apple.airportd"] != true ||
+		airport["KeepAlive"] != nil || airport["RunAtLoad"] != nil || airport["LaunchEvents"] != nil {
+		t.Errorf("expected on-demand CoreWLAN service, got %v", airport)
+	}
+	var fileJob map[string]any
+	if b, err := os.ReadFile(filepath.Join(root, airportPath)); err != nil {
+		t.Fatal(err)
+	} else if _, err := plist.Unmarshal(b, &fileJob); err != nil || !reflect.DeepEqual(airport, fileJob) {
+		t.Errorf("airportd job differs from launchd cache: %v, %v", fileJob, err)
+	}
 	for _, removed := range []string{
-		"/System/Library/LaunchDaemons/com.apple.airportd.plist",
 		"/System/Library/LaunchDaemons/com.apple.PowerUIAgent.plist",
 		"/System/Library/LaunchAgents/com.apple.replayd.plist",
+		"/System/Library/LaunchAgents/com.apple.siriactionsd.plist",
 		"/System/Library/LaunchAgents/com.apple.accessibility.axassetsd.plist",
 		"/System/Library/LaunchAgents/dev.idroid.macos.desktop.plist",
 	} {
@@ -1662,6 +1915,17 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 	} else if _, hasKeepAlive := pd["KeepAlive"]; hasKeepAlive {
 		t.Error("expected KeepAlive stripped from com.apple.powerd (on-demand via MachServices)")
 	}
+	update, _ := lds[updateKey].(map[string]any)
+	updateServices, _ := update["MachServices"].(map[string]any)
+	if updateServices["com.apple.softwareupdated"] != true || update["UserName"] != "_softwareupdate" {
+		t.Error("Safari needs the Mac update service on demand under its original account")
+	}
+	if update["LaunchEvents"] != nil || update["RunAtLoad"] != nil || update["KeepAlive"] != nil {
+		t.Error("softwareupdated must not run periodically or at boot")
+	}
+	if _, err := os.Stat(filepath.Join(root, updateKey)); err != nil {
+		t.Errorf("Mac update service plist was not restored: %v", err)
+	}
 	if lds["/System/Library/LaunchAgents/com.apple.Finder.plist"] == nil {
 		t.Error("Finder was unexpectedly removed")
 	}
@@ -1672,6 +1936,7 @@ func TestRefreshMacLaunchdPrunesOnce(t *testing.T) {
 		"Library/Application Support/iDroid/wallpaper.jpg",
 		"Library/Application Support/iDroid",
 		"System/Library/LaunchAgents/com.apple.replayd.plist",
+		"System/Library/LaunchAgents/com.apple.siriactionsd.plist",
 		"Library/Apple/System/Library/LaunchDaemons/com.apple.usbmuxd.plist",
 	} {
 		if _, err := os.Stat(filepath.Join(root, removed)); !os.IsNotExist(err) {
@@ -2229,6 +2494,80 @@ func TestRefreshMacLoginHint(t *testing.T) {
 			t.Errorf("cache-patches.version = %q (%v), want %q (repairMacOSData should have run)", b, err, macCachePatchVersion)
 		}
 	})
+}
+
+func TestMacInputJob(t *testing.T) {
+	root := t.TempDir()
+	cache := filepath.Join(root, "System/Library/xpc/launchd.plist")
+	agent := filepath.Join(root, macInputJobKey)
+	bin := filepath.Join(root, macInputProgram)
+	for _, path := range []string{cache, agent, bin} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// No mDNSResponder here. A macOS-only build can carry just the input agent.
+	original := map[string]any{"LaunchDaemons": map[string]any{"other": map[string]any{"Label": "other"}}}
+	if err := writePlist(cache, original); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want bool) {
+		t.Helper()
+		if err := ensureMacGuestJobs(root); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(cache)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if _, err := plist.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		jobs := doc["LaunchDaemons"].(map[string]any)
+		job, present := jobs[macInputJobKey].(map[string]any)
+		if present != want || jobs["other"] == nil {
+			t.Fatalf("unexpected cached jobs: %#v", jobs)
+		}
+		b, err := os.ReadFile(agent)
+		if !want {
+			if !os.IsNotExist(err) {
+				t.Fatalf("stale agent: %v", err)
+			}
+			return
+		}
+		var onDisk map[string]any
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := plist.Unmarshal(b, &onDisk); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(job, onDisk) || job["RunAtLoad"] != true || job["UserName"] != nil ||
+			job["LimitLoadToSessionType"] != "Aqua" || macJobProgram(job) != macInputProgram {
+			t.Fatalf("wrong user agent: cached %#v, on disk %#v", job, onDisk)
+		}
+	}
+	check(false)
+	if err := os.WriteFile(bin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	before, err := os.Stat(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(agent); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if after, err := os.Stat(cache); err != nil || !os.SameFile(before, after) {
+		t.Fatal("repairing only the agent should not rewrite the cache")
+	}
+	if err := os.Remove(bin); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
 }
 
 func TestEnsureMacDNSJob(t *testing.T) {

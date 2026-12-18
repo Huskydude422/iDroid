@@ -99,6 +99,18 @@ IDROID_TARGET=local scripts/test-guest.sh
 - **Run a different guest binary instead of `launchd` in the app:** put the guest executable
   path in `files/ikernel.run`.
 
+### Checking Mac app registration
+
+Build [mac-app-probe](../spikes/mac-app-probe.m) with the command at the top of the file.
+Run it in Terminal inside the logged-in Mac guest. A standalone `--scratch` process doesn't
+have the user's Launch Services database. Pass the app path, or omit it for Safari.
+
+The probe compares the registered app with the specified bundle and checks whether Finder's
+directory enumeration and a file reference can both reach its executable. For Safari it also
+reports the HTTPS handler without opening a page or changing the default browser. Save the
+`reference=` value and pass it as the second argument after restarting the guest to check that
+the old reference resolves before the new lookup. Use the value from the same installation.
+
 ## `ikernel` CLI options
 
 Options accepted by `ikernel` (via `scripts/boot.sh [options]`, `scripts/run.sh`, or
@@ -219,6 +231,23 @@ host scripts. To add a new patch to the shared cache:
   another job in the cache, or has no label or program, is left out; `files/fwprep-job.log`
   names each job taken and each left out, with the reason. With the setting off, and in a
   safe boot, none of them is in the cache.
+- **IOKit services of packages (experimental):** a package can publish an IOKit service
+  that its own daemon answers. Its manifest, a property list in
+  `/var/jb/Library/idroid/IOKitServices/`, names the class (`IOClass`), the Unix socket under
+  `/var/jb` the daemon listens on (`Socket`) and, if wanted, `IOUserClientClass` and other
+  `Properties` (`tools/fwprep/iokitsvc.go`). The same `fwprep job -packages` makes of the
+  manifests `/System/Library/Caches/idroid/package-services.bin`, and `ikernel --sileo` adds
+  the services under `IOResources` and passes what a client asks of one (open, methods with
+  scalars and structures, close) to the daemon; `kernel/iokit_package.h` has what crosses the
+  socket. Not passed on: asynchronous methods, notifications, mapped memory, traps. A class
+  the system already has is left out, and a daemon that is not there or does not answer in
+  ten seconds gives the client an error. `files/fwprep-job.log` names each service taken
+  and each left out. A manifest may also list, under `LaunchDaemons`, labels of the
+  firmware's jobs that `fwprep` disables for want of the service (`launchdDisabledLabels`
+  in `tools/fwprep/launchd.go`): with the service they are in launchd's cache again, started
+  on demand, and no other job can be named. Such a daemon was disabled because its clients
+  wait on it without end when what it needs is missing, so a service that does not answer
+  it brings that back.
 - **Tweaks in daemons (experimental):** with tweak injection on, `ikernel` loads the
   injector into SpringBoard and the apps, and into the daemons a tweak's filter names
   under `Executables`. The same `fwprep job -packages` lists those names in
