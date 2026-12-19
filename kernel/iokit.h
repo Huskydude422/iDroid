@@ -16,6 +16,9 @@ void init_input();
 extern uint32_t g_panel_width;
 extern uint32_t g_panel_height;
 extern uint32_t g_panel_ppi;
+// --artwork-subtype N: the device tree's artwork-device-subtype, in place of the firmware's own
+// (0: the firmware's). MobileGestalt's ArtworkDeviceSubType comes from it.
+extern uint32_t g_artwork_subtype;
 extern int g_touch_rotate;  // degrees (0, 90, 180, 270) applied to touch-as-trackpad deltas
 // --glass-lead US: how long before a frame is on the glass the display's frame info says it was
 // shown, in microseconds, in place of the lead the screen's compositor is measured to take

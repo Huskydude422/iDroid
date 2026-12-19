@@ -27,6 +27,10 @@ struct Identity {
 
 // Optional phone display for this boot. The dimensions are backing pixels.
 bool configure_display(const char* spec);
+// The display one pixel shorter, for --artwork-subtype: iOS 18 takes the status bar of a screen
+// it knows (414 x 896 pt, an iPhone XR's) by its size, which has none for another iPhone's
+// artwork subtype (a red debug bar instead), and that of any other screen by the subtype alone.
+void shorten_display();
 // The points' scale: the identity's display_scale (an iPhone XR's 2), else 3, or this boot's display's.
 unsigned display_scale();
 

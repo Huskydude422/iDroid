@@ -1670,6 +1670,7 @@ static void test_surface_copyout() {
   munmap(mem, page * 2);
 }
 int main() {
+  iokit::g_artwork_subtype = 2556;  // --artwork-subtype, before the registry loads
   test_swap();
   const char* tmp = getenv("TMPDIR");
   if (!tmp || !*tmp) tmp = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
@@ -1698,6 +1699,7 @@ int main() {
       {"planes", Val(1)},
       {"props", Val::dictOf({
           {"display-scale", Val::data(std::string("\x03\0\0\0", 4))},
+          {"artwork-device-subtype", Val::data(std::string("\x00\x07\0\0", 4))},
           {"Numeric", Val(100)},
           {"Flag", Val(true)},
           {"Text", Val("hello")},
@@ -1933,6 +1935,14 @@ int main() {
   expect("chosen display-scale", ask(2812, 1, scale, &payload), 0);
   if (payload.size() < 8 || u32At(payload, 0) != 4 || u32At(payload, 4) != 2) {
     printf("FAIL chosen display-scale: expected 2x\n");
+    ++failures;
+  }
+  std::string subtype;
+  putCStr(subtype, "artwork-device-subtype");
+  put32(subtype, 4);
+  expect("artwork-device-subtype", ask(2812, 1, subtype, &payload), 0);
+  if (payload.size() < 8 || u32At(payload, 0) != 4 || u32At(payload, 4) != 2556) {
+    printf("FAIL artwork-device-subtype: expected --artwork-subtype's 2556\n");
     ++failures;
   }
   std::string miss;

@@ -65,6 +65,7 @@ namespace idroid::iokit {
 uint32_t g_panel_width = 0;
 uint32_t g_panel_height = 0;
 uint32_t g_panel_ppi = 0;
+uint32_t g_artwork_subtype = 0;
 int g_touch_rotate = 0;
 int g_glass_lead_us = -1;
 bool g_frame_pace = true;
@@ -1372,6 +1373,12 @@ void load() {
         if (key == "display-scale" && v.t == Value::kData && v.s.size() == 4)
           v.s[0] = static_cast<char>(identity::display_scale());
     }
+  }
+  if (g_artwork_subtype) {
+    for (auto& n : g_nodes)
+      for (auto& [key, v] : n.props.dict)
+        if (key == "artwork-device-subtype" && v.t == Value::kData && v.s.size() == 4)
+          memcpy(v.s.data(), &g_artwork_subtype, 4);
   }
   sync_display_timing();
   configure_platform();

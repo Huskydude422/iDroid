@@ -9,6 +9,12 @@ final class PhoneDisplay {
     static final String PREFS = "phone-display", WIDTH = "points", SCALE = "scale";
     static final String PIXEL_PERFECT = "pixel-perfect";
     static final int AUTO = -1;
+    // The iPhone XR with the artwork subtype of an iPhone 15 Pro, the height of its screen in
+    // pixels, in place of its own 1792: what MobileGestalt's ArtworkDeviceSubType answers.
+    // Only with the stock 414 pt at 2x, which ikernel makes a pixel shorter for it: at other
+    // sizes iOS 18 draws a red debug bar for the status bar, or takes the wrong scale.
+    static final String PRO_SUBTYPE = "iphone-15-pro-subtype";
+    static final int SUBTYPE_15_PRO = 2556;
     // 360 pt at 3x is 1080 pixels wide: on the many 1080 x 2340 (19.5:9) phones, such as the
     // Galaxy A56, the tall-screen height below makes it exactly the panel's resolution, so iOS
     // draws no more pixels than the screen has. kernel/identity.cpp accepts the same widths.

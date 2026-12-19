@@ -58,7 +58,7 @@ namespace {
 void usage() {
   fprintf(stderr,
           "usage: ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-          "[--phone-display WxH@SCALE] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+          "[--phone-display WxH@SCALE] [--artwork-subtype N] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--bluetooth-socket PATH] "
           "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
           "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
@@ -148,6 +148,12 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--pid") && i + 1 < argc) first_pid = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--pacga-trap")) isa_compat::set_pacga_stubs(false);
     else if (!strcmp(argv[i], "--phone-display") && i + 1 < argc) display = argv[++i];
+    else if (!strcmp(argv[i], "--artwork-subtype") && i + 1 < argc) {
+      char* end;
+      const unsigned long n = strtoul(argv[++i], &end, 10);
+      if (!*argv[i] || *end || !n || n > 0xFFFF) usage();
+      iokit::g_artwork_subtype = static_cast<uint32_t>(n);
+    }
     else if (!strcmp(argv[i], "--panel-port") && i + 1 < argc) hostlink::g_port = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--panel-socket") && i + 1 < argc) {
       const char* path = argv[++i];
@@ -254,11 +260,14 @@ int main(int argc, char** argv) {
   }
   if (display) {
     if (!identity::configure_display(display)) usage();
+    if (iokit::g_artwork_subtype) identity::shorten_display();
     // 和 --panel 共用显示时序更新，避免缩放后仍上报固件的原始尺寸。
     const auto& phone = identity::get();
     iokit::g_panel_width = phone.panel_width;
     iokit::g_panel_height = phone.panel_height;
     iokit::g_panel_ppi = phone.panel_ppi;
+  } else if (iokit::g_artwork_subtype && identity::phone()) {
+    identity::shorten_display();  // the identity's own screen; a --panel stays as given
   }
   // Determine System-volume seal policy once from the host-selected guest root and preserve
   // it across all guest fork/exec calls (never derived from guest Mach-O metadata).
@@ -287,11 +296,13 @@ int main(int argc, char** argv) {
     // rebuilds the cache only for a new build (its CacheVersion), as a phone's screen never
     // changes. iDroid's does (--phone-display): SpringBoard would lay the home screen out for
     // the cached screen (icons of a 320-point layout on a 390-point screen). The cache is
-    // dropped when the display differs from the last boot's, recorded beside the root.
+    // dropped when the display differs from the last boot's, recorded beside the root. So is
+    // the artwork subtype (--artwork-subtype), which the cache holds too.
     const auto& phone = identity::get();
-    char mode[48];
-    snprintf(mode, sizeof mode, "%ux%u@%u\n", phone.panel_width, phone.panel_height,
-             identity::display_scale());
+    char mode[48], subtype[24] = "";
+    if (iokit::g_artwork_subtype) snprintf(subtype, sizeof subtype, " subtype %u", iokit::g_artwork_subtype);
+    snprintf(mode, sizeof mode, "%ux%u@%u%s\n", phone.panel_width, phone.panel_height,
+             identity::display_scale(), subtype);
     std::string d(root);
     while (d.size() > 1 && d.back() == '/') d.pop_back();
     size_t slash = d.find_last_of('/');

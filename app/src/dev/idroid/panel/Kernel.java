@@ -168,12 +168,21 @@ final class Kernel {
         boolean camera = !device.iPhone() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
         boolean sileoSetting = !safe && device.iPhone()
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
+        // Not in safe mode: that starts the XR as it is, should iOS not come up with it.
+        boolean proSubtype = device == Device.XR && !safe
+                && c.getSharedPreferences(PhoneDisplay.prefs(true), Context.MODE_PRIVATE)
+                        .getBoolean(PhoneDisplay.PRO_SUBTYPE, false);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
         if (device.iPhone()) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device == Device.XR), Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(device == Device.XR));
             int points = prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(device == Device.XR));
+            if (proSubtype) {
+                // The one size whose status bar iOS 18 lays out with it (PhoneDisplay.PRO_SUBTYPE).
+                points = PhoneDisplay.stockPoints(true);
+                quality = PhoneDisplay.stockScale(true);
+            }
             try {
                 display = Device.phoneDisplay(c, points, quality).effective(extra);
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
@@ -250,6 +259,10 @@ final class Kernel {
             if (display != null && !extra.contains("--phone-display")) {
                 cmd.add("--phone-display");
                 cmd.add(display.spec());
+            }
+            if (proSubtype && !extra.contains("--artwork-subtype")) {
+                cmd.add("--artwork-subtype");
+                cmd.add(String.valueOf(PhoneDisplay.SUBTYPE_15_PRO));
             }
         }
         if (cpuDisplay) {

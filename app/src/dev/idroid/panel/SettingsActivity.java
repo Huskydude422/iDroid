@@ -1409,6 +1409,14 @@ public final class SettingsActivity extends Activity {
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
                     (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PIXEL_PERFECT, checked).apply());
+            if (current == Device.XR) {
+                LinearLayout subtype = group(null);
+                ui.switchRow(subtype, getString(R.string.phone_pro_subtype),
+                        getString(R.string.phone_pro_subtype_detail),
+                        prefs.getBoolean(PhoneDisplay.PRO_SUBTYPE, false),
+                        (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PRO_SUBTYPE, checked).apply());
+                ui.footer(subtype, getString(R.string.display_next_boot));
+            }
         }
         if (current == Device.PHONE) {
             // The Dynamic Island's stand-in: the iPhone 14's alone (PanelView).

@@ -113,6 +113,15 @@ int main() {
     ++failures;
   }
 
+  // With an artwork subtype the screen is a pixel shorter, and nothing else of it changes.
+  identity::configure_display("828x1792@2");
+  identity::shorten_display();
+  if (identity::get().panel_width != 828 || identity::get().panel_height != 1791 ||
+      identity::get().panel_ppi != 326 || identity::display_scale() != 2) {
+    fprintf(stderr, "FAIL the XR's screen is not one pixel shorter\n");
+    ++failures;
+  }
+
   // What PhoneDisplay never makes.
   expect("1080x2340@4", false);   // no 4x
   expect("1083x2340@3", false);   // not a width it offers
