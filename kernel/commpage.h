@@ -12,6 +12,12 @@ void set_cpu_family(uint32_t family);
 // mach_timebase_info: ticks * numer / denom = nanoseconds.
 inline constexpr uint64_t kTimebaseNumer = 125, kTimebaseDenom = 3;
 inline constexpr uint64_t kFrequency = 24000000;
+// Nanoseconds in `ticks` timebase ticks, held at UINT64_MAX (about 584 years) instead of
+// wrapping, so a far-away deadline never turns into a short sleep.
+constexpr uint64_t ticks_to_ns_saturating(uint64_t ticks) {
+  const __uint128_t ns = static_cast<__uint128_t>(ticks) * kTimebaseNumer / kTimebaseDenom;
+  return ns > UINT64_MAX ? UINT64_MAX : static_cast<uint64_t>(ns);
+}
 struct Scale {
   uint64_t mul_int;
   uint64_t mul_frac;

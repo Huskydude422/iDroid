@@ -30,6 +30,7 @@
 #include <new>
 
 #include "avc.h"
+#include "iokit.h"
 #include "commpage.h"
 #include "darwin.h"
 #include "ipc.h"
@@ -1257,7 +1258,7 @@ bool probe_hit(ucontext_t* uc) {
           p.hits_left = 1;
           logf("ikernel: registering Android video decoder in %s", g_exe_path);
         } else if ((avc::registered.load(std::memory_order_acquire) | (redirect_ios_hevc ? avc::kHevc : 0u)) ==
-                   avc::requested) {
+                   (avc::requested & (avc::kAvc | avc::kHevc))) {
           p.hits_left = 1;
         }
       } else {
@@ -1593,7 +1594,18 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
     // the suspender sends again. thread_terminate_port's ends the thread here, and in a call
     // it returns to the call, whose blocked wait it has interrupted (no SA_RESTART).
     ThreadHost* th = current_thread();
-    if (th && vm::in_guest(pc)) stop_if_suspended(th, uc);
+    if (th) {
+      if (vm::in_guest(pc)) {
+        stop_if_suspended(th, uc);
+      } else if (sig == kTerminateSignal) {
+        if (auto* word = __atomic_load_n(&th->location_wait, __ATOMIC_ACQUIRE)) {
+          const int saved = errno;
+          word->fetch_add(1, std::memory_order_release);
+          syscall(SYS_futex, word, FUTEX_WAKE, INT_MAX, nullptr, nullptr, 0);
+          errno = saved;
+        }
+      }
+    }
     return;
   }
   if (int dsig = deliverable_linux_to_darwin(sig)) {
@@ -1752,9 +1764,9 @@ static bool has_decoder_abi() {
   for (uint8_t b : loader::g_cache.uuid) fingerprint = (fingerprint ^ b) * 1099511628211ull;
   for (const avc::Target& t : avc::kTargets) {
     if (fingerprint != t.cache_fingerprint) continue;
-    if (t.mac ? (!avc::is_mac_service(g_exe_path) || !(avc::requested & avc::kAvc))
-              : strcmp(g_exe_path, avc::kService) != 0)
-      continue;
+    if (!t.mac && !(avc::requested & (avc::kAvc | avc::kHevc))) continue;
+    unsigned codecs = avc::requested & avc::mac_codecs(g_exe_path);
+    if (t.mac ? !codecs : strcmp(g_exe_path, avc::kService) != 0) continue;
     for (uintptr_t pc : {t.registration, t.resolve, t.factory, t.hevc_factory, t.create_session}) {
       if (!pc) continue;
       if (pc == t.factory && !(avc::requested & avc::kAvc)) continue;
@@ -1764,6 +1776,10 @@ static bool has_decoder_abi() {
       if (!memobj::region(pc, &r) || r.lo > pc || r.hi < pc + 8 || (r.prot & rx) != rx) return false;
     }
     avc::active = t;
+    avc::active.mac_codecs = codecs;
+    avc::active.aerial = t.mac && !strcmp(g_exe_path, avc::kMacAerial);
+    avc::active.panel_width = iokit::g_panel_width;
+    avc::active.panel_height = iokit::g_panel_height;
     return true;
   }
   return false;

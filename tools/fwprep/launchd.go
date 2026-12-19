@@ -19,7 +19,7 @@ import (
 
 // Bump whenever the pruning rules change so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v31\n"
+const launchdPruneVersion = "p1-2-v33\n"
 
 // Daemons disabled in /private/var/db/com.apple.xpc.launchd/disabled.plist and removed
 // from /System/Library/xpc/launchd.plist. Covers hardware drivers absent on Android,
@@ -188,7 +188,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.biomesyncd",
 	"com.apple.videosubscriptionsd",
 	"com.apple.gamed",
-	"com.apple.gamepolicyd",
 	"com.apple.passd",
 	"com.apple.seserviced",
 	"com.apple.frauddefensed",
@@ -214,7 +213,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.cloudpaird",
 	"com.apple.coreservices.useractivityd",
 	"com.apple.carkitd",
-	"com.apple.deviceaccessd",
 	"com.apple.bluetoothuserd",
 	"com.apple.wifip2pd",
 	"com.apple.MobileInternetSharing",
@@ -356,12 +354,21 @@ var accountServiceLabels = []string{
 //	com.apple.accessoryd: CoreAccessories uses its transport server even for virtual
 //	connections, such as an iAP2 GPS receiver. Keep the Mach services on demand without
 //	starting any of the hardware transports at boot.
-//	com.apple.healthd: HealthKit's store. The Health app's welcome screen asks it to set
-//	up the database when Continue is tapped, and with the daemon gone the button spins
-//	for good. It starts on demand only.
+//	com.apple.healthd: the Health app's welcome screen asks it to set up HealthKit's store
+//	when Continue is tapped, and without it the button spins for good. Settings >
+//	Emergency SOS asks it for the Medical ID's emergency
+//	contacts. Without it the request fails, the SOS framework hands Settings no list where
+//	an iPhone gets an empty one, and Settings, comparing that with the list it shows,
+//	rebuilds the page for ever on the main thread (issue #2229).
+//	com.apple.deviceaccessd: Settings keeps a DeviceAccess session open on every page. With
+//	no such service the session is invalidated at once and Settings opens it again without
+//	a pause, some 60 times a second on its main thread, in the background too.
 var launchdReenabledLabels = append([]string{
-	"com.apple.accessoryd",
+	// GPUserExperienceProxy needs GamePolicy to complete gamecontrollerd's Home action.
+	"com.apple.gamepolicyd",
+	"com.apple.deviceaccessd",
 	"com.apple.healthd",
+	"com.apple.accessoryd",
 	"com.apple.biomed",
 	"com.apple.searchd",
 	"com.apple.spotlight.IndexAgent",
@@ -902,11 +909,17 @@ func jobCmd(args []string) (result error) {
 		if err := refreshMacCachePatches(*root); err != nil {
 			return err
 		}
+		if err := refreshSoftPacga(*root, pacgaProbe); err != nil {
+			return err
+		}
 		if err := ensureMacGuestJobs(*root); err != nil {
 			return err
 		}
 		if err := ensureMacDisplayOverride(*root); err != nil {
 			return err
+		}
+		if err := enableMacApps(*root); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot enable macOS Apps: %v\n", err)
 		}
 		// Like Wi-Fi on iOS: a damaged preferences file must not stop the boot.
 		if err := syncMacEthernet(*root); err != nil {
