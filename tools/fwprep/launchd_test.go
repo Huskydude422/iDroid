@@ -3328,9 +3328,17 @@ func TestRefreshMacDefaultWallpaper(t *testing.T) {
 }
 
 func TestLocationJob(t *testing.T) {
+	testDaemonJob(t, "idroid-location", locationJobKey, locationJob())
+}
+
+func TestNotifyJob(t *testing.T) {
+	testDaemonJob(t, "idroid-notify", notifyJobKey, notifyJob())
+}
+
+func testDaemonJob(t *testing.T, binary, key string, want map[string]any) {
 	root := t.TempDir()
 	cache := filepath.Join(root, "System/Library/xpc/launchd.plist")
-	daemon := filepath.Join(root, "usr/libexec/idroid-location")
+	daemon := filepath.Join(root, "usr/libexec", binary)
 	for _, file := range []string{cache, daemon} {
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
@@ -3356,8 +3364,8 @@ func TestLocationJob(t *testing.T) {
 	if err := ensureOwnJobs(root); err != nil {
 		t.Fatal(err)
 	}
-	if job := read()[locationJobKey]; !reflect.DeepEqual(job, locationJob()) {
-		t.Fatalf("location job = %#v", job)
+	if job := read()[key]; !reflect.DeepEqual(job, want) {
+		t.Fatalf("%s job = %#v", binary, job)
 	}
 	// Once there, the cache is left as it is.
 	old := time.Now().Add(-time.Hour)
@@ -3378,8 +3386,8 @@ func TestLocationJob(t *testing.T) {
 	if err := ensureOwnJobs(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := read()[locationJobKey]; ok {
-		t.Fatal("the location job stayed without its daemon")
+	if _, ok := read()[key]; ok {
+		t.Fatalf("the %s job stayed without its daemon", binary)
 	}
 }
 

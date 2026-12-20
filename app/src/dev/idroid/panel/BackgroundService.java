@@ -64,6 +64,7 @@ public final class BackgroundService extends Service {
                 .setOngoing(true)
                 .build();
         startForeground(NOTIFICATION, n);
+        NotificationMirror.start(getApplicationContext());
         // Not restarted by the system: a new process has no system running until a boot.
         return START_NOT_STICKY;
     }
@@ -102,6 +103,7 @@ public final class BackgroundService extends Service {
     @Override
     public void onDestroy() {
         if (running == this) running = null;
+        NotificationMirror.stop();
         super.onDestroy();
     }
 

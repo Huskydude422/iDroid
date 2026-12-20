@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private PanelView panel;
     private int appliedThemeMode = ThemePrefs.SYSTEM;
     private GuestQuickActions quickActions;
+    private LockButton lockButton;
     private PerformanceOverlay performance;
     private HomeReady homeReady;
     private OrientationLockSync orientationLock;
@@ -403,8 +404,10 @@ public final class MainActivity extends Activity {
             quickActions = new GuestQuickActions(this, panel);
             bootHelp = new BootHelp(this);
         }
+        if (device.iPhone()) lockButton = new LockButton(this, panel);
         if (savedInstanceState == null) handleQuickActions(getIntent());
         else pendingQuickActions = savedInstanceState.getBoolean("pending_quick_actions", false);
+        NotificationMirror.pressed(this, getIntent());
         UpdateCheck.onLaunch(this);  // a newer release on GitHub: offered in a dialog
     }
 
@@ -418,6 +421,7 @@ public final class MainActivity extends Activity {
         if (hasWindowFocus()) GuestClipboard.onPanelFocus(this);
         Installer.handle(this, intent);
         handleQuickActions(intent);
+        NotificationMirror.pressed(this, intent);
     }
 
     private void handleQuickActions(android.content.Intent intent) {
@@ -889,6 +893,8 @@ public final class MainActivity extends Activity {
         bluetooth.focus(resumed && hasWindowFocus() && !small);
         if (panel == null) return;
         if (quickActions != null) quickActions.setActive(resumed && !small);
+        if (lockButton != null) lockButton.setActive(resumed && !small);
+        NotificationMirror.setInFront(resumed && !small);
         // The panel and audio stay connected until onStop. Release capture while minimized.
         if (small) {
             inputFocus(false);
@@ -967,6 +973,8 @@ public final class MainActivity extends Activity {
         syncMacDisplay();
         syncDisplayRefreshRate();
         if (quickActions != null) quickActions.setActive(!isInPictureInPictureMode());
+        if (lockButton != null) lockButton.setActive(!isInPictureInPictureMode());
+        NotificationMirror.setInFront(!isInPictureInPictureMode());
         if (mic != null) mic.focus(hasWindowFocus() && !isInPictureInPictureMode());
         if (mac && panel != null) panel.reloadMacPrefs();
         if (mac && macControls != null) {
@@ -1003,6 +1011,8 @@ public final class MainActivity extends Activity {
         if (mic != null) mic.focus(false);
         pendingQuickActions = false;
         if (quickActions != null) quickActions.setActive(false);
+        if (lockButton != null) lockButton.setActive(false);
+        NotificationMirror.setInFront(false);
         super.onPause();
     }
 

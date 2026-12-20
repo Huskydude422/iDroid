@@ -2121,6 +2121,19 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }, 28 * 16L + 300);
     }
 
+    /** A press of the side button, which locks iOS or wakes it. Says whether there was an iOS to press it. */
+    boolean sideButton() {
+        if (link == null || waking) return false;
+        link.key(PanelLink.USAGE_POWER, true);
+        link.key(PanelLink.USAGE_POWER, false);
+        return true;
+    }
+
+    /** Holds the side button down, or lets it go. */
+    void sideButton(boolean down) {
+        if (link != null && !(down && waking)) link.key(PanelLink.USAGE_POWER, down);
+    }
+
     void home() {
         if (!showsIos()) return;
         link.key(PanelLink.USAGE_HOME, true);

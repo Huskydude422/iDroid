@@ -69,7 +69,7 @@ jobs:
         run: |
           INPUTS=$(git ls-files -s -- guest site/idroid-logo.svg scripts/build-camera.sh \
             scripts/build-audio.sh scripts/build-gamepad.sh scripts/build-installer.sh scripts/build-dns.sh \
-            scripts/build-location.sh \
+            scripts/build-location.sh scripts/build-notify.sh \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
           echo "key=ios-xcode-${XCODE_VERSION}-ios18-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -115,10 +115,10 @@ jobs:
 
       # Built for iOS 18 as well (docs/iphone-xr.md: dyld refuses a program made for a newer
       # system than its own), and still run on 27. One that does not build so is built for 27.
-      - name: Camera provider, speaker driver, IPA installer, DNS bridge and location daemon
+      - name: Camera provider, speaker driver, IPA installer, DNS bridge, location and notification daemons
         run: |
           scripts/build-camera.sh
-          for s in audio gamepad installer dns location; do
+          for s in audio gamepad installer dns location notify; do
             IOS_MIN=18.0 scripts/build-$s.sh || {
               echo "::warning::build-$s.sh failed for iOS 18: built for 27 (not for the iPhone XR)"
               IOS_MIN=27.0 scripts/build-$s.sh
@@ -138,7 +138,7 @@ jobs:
         run: |
           mkdir -p build/ios
           tar -cf build/ios/ios.tar -C build camera guest-audio guest-audio-mac guest-gamepad guest-installer guest-dns \
-            guest-location \
+            guest-location guest-notify \
             gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
             gpu/bundle-mac/reims-graphics.bundle
           ls -l build/ios

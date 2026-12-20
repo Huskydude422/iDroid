@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What idroid-notify asks of usernotificationsd: to post as any identifier (its check for a
+     notification simulator), since the Android apps' package names are not known here; and to
+     see iOS's own in SpringBoard's BulletinBoard and open their apps (mirror.m). ikernel
+     reads entitlements from the signature and verifies nothing: an ad hoc one carries them. -->
+<plist version="1.0">
+<dict>
+  <key>platform-application</key><true/>
+  <key>com.apple.private.security.no-sandbox</key><true/>
+  <key>com.apple.bulletinboard.observer</key><true/>
+  <key>com.apple.springboard.launchapplications</key><true/>
+  <key>com.apple.private.usernotifications.notification-simulator</key><true/>
+</dict>
+</plist>

@@ -73,6 +73,7 @@ final class GuestFiles {
         daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),
                 device == Device.PHONE ? (islandFill ? "yes" : "no") : null);
         shallowFramebuffer(root);
+        if (device.iPhone()) LockButton.install(c, root);
         timeZone(root, device);
         registry(c, root);
         if (enableCamera) camera(c, root);

@@ -312,6 +312,25 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   `locationd` can use the receiver. It resumes from the latest Android fix two seconds after
   the last receiver disconnects, allowing a short reconnect. Apps still ask `locationd`,
   which answers as the user allowed each of them.
+- **Notifications (`NotificationRelay.java`).** With Settings' switch on and Android's
+  notification access granted, a notification listener passes Android's notifications to
+  `idroid-notify` (`guest/notify`) over a socket in the root, one JSON object a line. Each
+  Android app is a notification source of its own: the app writes a bundle
+  `com.apple.idroid.<package>` with its name and icon into the root's
+  `/System/Library/UserNotifications/Bundles`, which `usernotificationsd` looks up at its
+  first notification (it takes sources from there only with `com.apple.` in front).
+  Notifications that are silent on Android come without a banner, and what Android removes
+  is removed in iOS. Buttons and reply fields become the actions of an iOS category; iOS gives
+  a press to `idroid-notify`, which the listener then sends to the Android app.
+- **iOS's notifications (`NotificationMirror.java`).** The other way round, with a switch of its
+  own: while iOS runs, `idroid-notify` observes SpringBoard's BulletinBoard
+  (`guest/notify/mirror.m`) and tells the app over a second socket, which posts each on a
+  channel of its iOS app. Buttons, replies and taps go back. Notifications that came from
+  Android are left out, and while iOS is on screen they come without Android's banner.
+- **Lock button (`LockButton.java`).** A floating side button over the iPhone's screen: a tap
+  locks or wakes, a hold is a held side button (Siri). A
+  prepared root never locks (`SBDontLockEver`, `tools/fwprep/data.go`), so with the switch on
+  the app writes that managed preference off before the next boot.
 - **Audio (`AudioLink.java`).** Plays speaker audio from the audio link through an Android
   `AudioTrack` while the app is on screen. iOS controls its own volume with the volume keys,
   and Android's media volume scales on top.

@@ -17,33 +17,51 @@ import android.widget.ImageButton;
 /** Only the button takes touches. The rest of this layer lets them reach the panel. */
 final class QuickButton extends FrameLayout {
     static final String ENABLED = "quick-actions-button";
-    private static final String RIGHT = "quick-actions-right", HEIGHT = "quick-actions-height";
     private final SharedPreferences prefs;
+    private final String rightKey, heightKey;
     private final ImageButton button;
     private final int margin, slop;
-    private boolean right, tracking, dragging;
+    private Runnable released;
+    private boolean right, tracking, dragging, held;
     private float height, downX, downY;
     private int startX, startY, x, y;
 
     QuickButton(Context context, SharedPreferences prefs, Drawable background, Runnable show, Runnable home) {
+        this(context, prefs, "quick-actions", .55f, background, R.drawable.nav_assist, R.string.nav_title, show, home);
+    }
+
+    /** Another such button: name keeps its place apart, height is where it first is, icon may be 0. */
+    QuickButton(Context context, SharedPreferences prefs, String name, float height, Drawable background,
+            int icon, int description, Runnable show, Runnable home) {
         super(context);
         this.prefs = prefs;
-        right = prefs.getBoolean(RIGHT, true);
-        height = prefs.getFloat(HEIGHT, .55f);
+        rightKey = name + "-right";
+        heightKey = name + "-height";
+        right = prefs.getBoolean(rightKey, true);
+        this.height = prefs.getFloat(heightKey, height);
         float density = getResources().getDisplayMetrics().density;
         margin = Math.round(12 * density);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         button = new ImageButton(context);
         button.setBackground(background);
-        button.setImageResource(R.drawable.nav_assist);
+        if (icon != 0) button.setImageResource(icon);
         button.setColorFilter(context.getColor(R.color.text_primary));
         button.setScaleType(ImageButton.ScaleType.CENTER);
-        button.setContentDescription(context.getString(R.string.nav_title));
+        button.setContentDescription(context.getString(description));
         button.setOnClickListener(v -> show.run());
         button.setOnLongClickListener(v -> { home.run(); return true; });
         button.setOnTouchListener(this::touch);
         int size = Math.round(48 * density);
         addView(button, size, size);
+    }
+
+    /** Runs when a hold ends, however it does. */
+    void onRelease(Runnable released) { this.released = released; }
+
+    private void release() {
+        if (!held) return;
+        held = false;
+        if (released != null) released.run();
     }
 
     void attach(ViewGroup parent) {
@@ -87,6 +105,7 @@ final class QuickButton extends FrameLayout {
         if (visible) requestApplyInsets();
         else {
             button.removeCallbacks(hold);
+            release();
             tracking = dragging = false;
         }
     }
@@ -96,11 +115,13 @@ final class QuickButton extends FrameLayout {
     private void holdForHome() {
         if (!tracking || dragging || !isShown()) return;
         tracking = false;  // consume the release, even if the finger moves after the hold
+        held = true;
         button.performLongClick();
     }
 
     @Override protected void onDetachedFromWindow() {
         button.removeCallbacks(hold);
+        release();
         super.onDetachedFromWindow();
     }
 
@@ -108,6 +129,7 @@ final class QuickButton extends FrameLayout {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             v.removeCallbacks(hold);
+            release();
             v.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
             tracking = true;
             dragging = false;
@@ -117,7 +139,10 @@ final class QuickButton extends FrameLayout {
             startY = v.getTop() - getPaddingTop();
             return true;
         }
-        if (!tracking) return true;
+        if (!tracking) {
+            if (action != MotionEvent.ACTION_MOVE) release();
+            return true;
+        }
         if (action != MotionEvent.ACTION_MOVE) v.removeCallbacks(hold);
         if (action != MotionEvent.ACTION_MOVE && action != MotionEvent.ACTION_UP) {
             // A second finger or Android cancelling the gesture restores the last dock.
@@ -142,7 +167,7 @@ final class QuickButton extends FrameLayout {
             dragging = false;
             if (travelX() > 0) right = x >= travelX() / 2f;
             if (travelY() > 0) height = (float)y / travelY();
-            prefs.edit().putBoolean(RIGHT, right).putFloat(HEIGHT, height).apply();
+            prefs.edit().putBoolean(rightKey, right).putFloat(heightKey, height).apply();
         }
         requestLayout();
         return true;

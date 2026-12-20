@@ -65,7 +65,7 @@ public final class SettingsActivity extends Activity {
     private String hint;       // a choice just made, said under the card it belongs to
     private boolean showDesktopSetup;
     private boolean resumedOnce;
-    private boolean micEnabled;
+    private boolean micEnabled, notifyGranted;
     private boolean restartingMac;
     private boolean animateNextRender = true;
     private android.animation.ValueAnimator revealAnim;
@@ -145,7 +145,7 @@ public final class SettingsActivity extends Activity {
             return;
         }
         if (resumedOnce && page == Page.HARDWARE && Device.current(this).iPhone()
-                && micEnabled != MicLink.enabled(this)) render();
+                && (micEnabled != MicLink.enabled(this) || notifyGranted != NotificationRelay.granted(this))) render();
         // The preference listener is unregistered on stop: a routing changed from the panel
         // while this task was away is not replayed, so re-read it here.
         if (resumedOnce && page == Page.CONTROLS && Device.current(this) == Device.PAD
@@ -439,6 +439,8 @@ public final class SettingsActivity extends Activity {
         if (request == REQUEST_LAN && results.length > 0) {
             getSharedPreferences("panel", MODE_PRIVATE).edit().putBoolean("lanAsked", true).apply();
             if (lanDetail != null) lanDetail.setText(lanSummary());
+        } else if (request == NotificationMirror.REQUEST) {
+            render();
         } else if (request == MicLink.REQUEST) {
             boolean granted = results.length > 0 &&
                     results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -1644,6 +1646,29 @@ public final class SettingsActivity extends Activity {
                         MicLink.toggle(this, checked);
                         button.post(this::render);
                     });
+            ui.switchRow(g, getString(R.string.lock_button), getString(R.string.lock_button_detail),
+                    prefs.getBoolean(LockButton.ENABLED, false),
+                    (button, checked) -> prefs.edit().putBoolean(LockButton.ENABLED, checked).apply());
+            boolean relay = NotificationRelay.enabled(this);
+            notifyGranted = NotificationRelay.granted(this);
+            ui.switchRow(g, getString(R.string.notify_title),
+                    getString(!relay ? R.string.notify_off : notifyGranted ? R.string.notify_on : R.string.notify_access), relay,
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(NotificationRelay.ENABLED, checked).apply();
+                        button.post(this::render);
+                        if (checked && !NotificationRelay.granted(this)) askNotifications();
+                    });
+            if (relay && !notifyGranted)
+                row(g, getString(R.string.notify_allow), getString(R.string.notify_allow_detail), v -> askNotifications());
+            boolean mirror = NotificationMirror.enabled(this);
+            ui.switchRow(g, getString(R.string.mirror_title),
+                    getString(!mirror ? R.string.mirror_off : NotificationMirror.granted(this) ? R.string.mirror_on : R.string.mirror_denied),
+                    mirror, (button, checked) -> {
+                        prefs.edit().putBoolean(NotificationMirror.ENABLED, checked).apply();
+                        button.post(this::render);
+                        if (checked && Build.VERSION.SDK_INT >= 33 && !NotificationMirror.granted(this))
+                            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, NotificationMirror.REQUEST);
+                    });
             if (current == Device.PHONE) {
                 boolean on = prefs.getBoolean(MainActivity.AUDIO_EFFECTS, false);
                 ui.switchRow(g, getString(R.string.settings_audio_effects),
@@ -1667,6 +1692,25 @@ public final class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 37) {
             lanDetail = row(g, getString(R.string.net_lan), getString(lanSummary()), v -> manageLan());
         }
+    }
+
+    /** Says what the relay reads, then opens Android's own page, the only place that grants it. */
+    private void askNotifications() {
+        Dialogs.builder(this).setTitle(R.string.notify_title).setMessage(R.string.notify_consent)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    android.content.Intent page = new android.content.Intent(
+                            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                    if (Build.VERSION.SDK_INT >= 30)
+                        page = new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                        new android.content.ComponentName(this, NotificationRelay.class).flattenToString());
+                    try {
+                        startActivity(page);
+                    } catch (android.content.ActivityNotFoundException e) {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS));
+                    }
+                }).show();
     }
 
     private void language() {

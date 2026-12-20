@@ -811,6 +811,7 @@ func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
 const installerJobKey = "/System/Library/LaunchDaemons/dev.idroid.installd.plist"
 const dnsJobKey = "/System/Library/LaunchDaemons/dev.idroid.dns.plist"
 const locationJobKey = "/System/Library/LaunchDaemons/dev.idroid.location.plist"
+const notifyJobKey = "/System/Library/LaunchDaemons/dev.idroid.notify.plist"
 const mdnsJobKey = "/System/Library/LaunchDaemons/com.apple.mDNSResponder.plist"
 
 func installerJob() map[string]any {
@@ -835,18 +836,30 @@ func locationJob() map[string]any {
 	}
 }
 
-// Bump whenever installerJob, locationJob, or the DNS job definition changes.
-const ownJobsStampVersion = "own-v1"
+func notifyJob() map[string]any {
+	return map[string]any{
+		"Label":            "dev.idroid.notify",
+		"ProgramArguments": []any{"/usr/libexec/idroid-notify"},
+		"UserName":         "mobile",
+		"RunAtLoad":        true,
+		"KeepAlive":        map[string]any{"SuccessfulExit": false},
+		"ProcessType":      "Background",
+	}
+}
+
+// Bump whenever installerJob, locationJob, notifyJob, or the DNS job definition changes.
+const ownJobsStampVersion = "own-v2"
 
 func ownJobsStamp(root string, st os.FileInfo) string {
 	_, dnsErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-dns"))
 	_, locErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-location"))
+	_, notifyErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-notify"))
 	var ino uint64
 	if sys, ok := st.Sys().(*syscall.Stat_t); ok {
 		ino = sys.Ino
 	}
-	return fmt.Sprintf("%s dns=%t loc=%t size=%d mtime=%d ino=%d\n",
-		ownJobsStampVersion, dnsErr == nil, locErr == nil, st.Size(), st.ModTime().UnixNano(), ino)
+	return fmt.Sprintf("%s dns=%t loc=%t notify=%t size=%d mtime=%d ino=%d\n",
+		ownJobsStampVersion, dnsErr == nil, locErr == nil, notifyErr == nil, st.Size(), st.ModTime().UnixNano(), ino)
 }
 
 // ensureOwnJobs puts iDroid's daemons into /System/Library/xpc/launchd.plist where they are
@@ -929,17 +942,24 @@ func ownJobs(root string, lds map[string]any) bool {
 		services[service] = true
 		changed = true
 	}
-	// The location daemon (guest/location), where the app has put it there: it runs from the
-	// start and is started again unless it ended by itself (an iOS without the interface it
-	// uses).
-	_, err = os.Stat(filepath.Join(root, "usr/libexec/idroid-location"))
-	if err == nil {
-		job := locationJob()
-		changed = changed || !reflect.DeepEqual(lds[locationJobKey], job)
-		lds[locationJobKey] = job
-	} else if os.IsNotExist(err) && lds[locationJobKey] != nil {
-		delete(lds, locationJobKey)
-		changed = true
+	// The location daemon (guest/location) and the one that shows Android's notifications
+	// (guest/notify), where the app has put them there: they run from the start and are started
+	// again unless they ended by themselves (an iOS without the interface they use).
+	for _, own := range []struct {
+		binary, key string
+		job         map[string]any
+	}{
+		{"usr/libexec/idroid-location", locationJobKey, locationJob()},
+		{"usr/libexec/idroid-notify", notifyJobKey, notifyJob()},
+	} {
+		_, err = os.Stat(filepath.Join(root, own.binary))
+		if err == nil {
+			changed = changed || !reflect.DeepEqual(lds[own.key], own.job)
+			lds[own.key] = own.job
+		} else if os.IsNotExist(err) && lds[own.key] != nil {
+			delete(lds, own.key)
+			changed = true
+		}
 	}
 	return changed
 }
