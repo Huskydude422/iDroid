@@ -151,8 +151,15 @@ static bool g_swap_release = false;
 
 namespace gpu {
 bool available = false, excluded = false, hosted = false;
+uint32_t test_vendor_id = 0, test_device_id = 0;
 static std::vector<Shown> shown_swaps;  // what the host's screen has shown, told once
 bool present() { return available; }
+bool pci_ids(uint32_t* vendor_id, uint32_t* device_id) {
+  if (!available || !test_vendor_id) return false;
+  if (vendor_id) *vendor_id = test_vendor_id;
+  if (device_id) *device_id = test_device_id;
+  return true;
+}
 bool has_host() { return hosted; }
 bool kept_from(const char* name) { return excluded && !strcmp(name, "cameracaptured"); }
 bool kept_from_here() { return excluded; }
@@ -920,6 +927,53 @@ static void* alloc_guest_ool(size_t size) {
     munmap(p, size);
   }
   return nullptr;
+}
+
+static void test_gpu_pci_ids() {
+  std::string match, plane, ask_vendor, ask_device;
+  putCStr(match, "<dict><key>IOProviderClass</key><string>IOAcceleratorES</string></dict>");
+  putCStr(plane, "IOService");
+  putCStr(ask_vendor, "vendor-id");
+  put32(ask_vendor, 16);
+  putCStr(ask_device, "device-id");
+  put32(ask_device, 16);
+
+  const auto iter = ask_port(2804, mig::Kobj::kIoObject, 0, match);
+  const auto accel = ask_port(2802, mig::Kobj::kIoIterator, iter);
+  expect("GPU accelerator entry", accel != ~0ull, 1);
+  if (accel == ~0ull) return;
+
+  const auto piter = ask_port(2814, mig::Kobj::kIoObject, accel, plane);
+  const auto parent = ask_port(2802, mig::Kobj::kIoIterator, piter);
+  expect("GPU parent entry", parent != ~0ull, 1);
+  if (parent == ~0ull) return;
+
+  std::string reply;
+  expect("GPU parent class", ask(2800, static_cast<uint32_t>(parent), "", &reply), 0);
+  expect("GPU parent class is AppleARMIODevice", cstrFrom(reply) == "AppleARMIODevice", 1);
+  expect("GPU parent vendor-id", ask(2812, static_cast<uint32_t>(parent), ask_vendor, &reply), 0);
+  expect("GPU parent vendor-id bytes",
+         reply.size() >= 8 && u32At(reply, 0) == 4 && u32At(reply, 4) == 0x5143u, 1);
+  expect("GPU parent device-id", ask(2812, static_cast<uint32_t>(parent), ask_device, &reply), 0);
+  expect("GPU parent device-id bytes",
+         reply.size() >= 8 && u32At(reply, 0) == 4 && u32At(reply, 4) == 0x44050a31u, 1);
+
+  std::string hid_match;
+  putCStr(hid_match, "<dict><key>IOProviderClass</key><string>IOHIDResource</string></dict>");
+  const auto hiter = ask_port(2804, mig::Kobj::kIoObject, 0, hid_match);
+  const auto hid = ask_port(2802, mig::Kobj::kIoIterator, hiter);
+  if (hid != ~0ull) {
+    constexpr int32_t noResources = static_cast<int32_t>(0xe00002be);
+    constexpr int32_t notFound = static_cast<int32_t>(0xe00002f0);
+    expect("sibling IOHIDResource lacks vendor-id",
+           ask(2812, static_cast<uint32_t>(hid), ask_vendor, &reply), noResources);
+    std::string search_vendor;
+    putCStr(search_vendor, "IOService");
+    putCStr(search_vendor, "vendor-id");
+    put32(search_vendor, 3);  // kIORegistryIterateRecursively | kIORegistryIterateParents
+    expect("sibling IOHIDResource upward search lacks vendor-id",
+           ask(2879, static_cast<uint32_t>(hid), search_vendor, &reply), notFound);
+  }
 }
 
 // Run in a child before the parent loads its GPU-less registry.
@@ -1797,6 +1851,22 @@ int main() {
       {"id", Val(13)}, {"planes", Val(1)}, {"props", Val::dictOf({})},
       {"children", Val::arrOf({})},
   });
+  // Legacy physical disk fixture without an IOBlockStorageDevice wrapper: size_disk()
+  // inserts one so parent iteration from disk0s1 finds it and its child IOMedia size.
+  Val containerMedia = Val::dictOf({
+      {"name", Val("Container")}, {"class", Val("IOMedia")},
+      {"chain", Val::arrOf({Val("IOMedia"), Val("IOStorage"), Val("IOService"), Val("IORegistryEntry"), Val("OSObject")})},
+      {"id", Val(16)}, {"planes", Val(1)},
+      {"props", Val::dictOf({{"BSD Name", Val("disk0s1")}, {"Whole", Val(false)}, {"Size", Val(uint64_t{128} << 30)}})},
+      {"children", Val::arrOf({})},
+  });
+  Val physicalDisk = Val::dictOf({
+      {"name", Val("APPLE SSD")}, {"class", Val("IOMedia")},
+      {"chain", Val::arrOf({Val("IOMedia"), Val("IOStorage"), Val("IOService"), Val("IORegistryEntry"), Val("OSObject")})},
+      {"id", Val(15)}, {"planes", Val(1)},
+      {"props", Val::dictOf({{"BSD Name", Val("disk0")}, {"Whole", Val(true)}, {"Size", Val(uint64_t{128} << 30)}})},
+      {"children", Val::arrOf({containerMedia})},
+  });
   Val rootVal = Val::dictOf({
       {"name", Val("Root")},
       {"class", Val("IORegistryEntry")},
@@ -1804,7 +1874,7 @@ int main() {
       {"id", Val(1)},
       {"planes", Val(3)},
       {"props", Val::dictOf({})},
-      {"children", Val::arrOf({service, mouse, pad, hid_node("pointer", 3, 1, 2), hid_node("touchscreen", 4, 0xD, 4), fb, camera, powerSource, platform, dtRoot, surfaceRoot, keystore, resources, scaler})},
+      {"children", Val::arrOf({service, mouse, pad, hid_node("pointer", 3, 1, 2), hid_node("touchscreen", 4, 0xD, 4), fb, camera, powerSource, platform, dtRoot, surfaceRoot, keystore, resources, scaler, physicalDisk})},
   });
   std::string registry = std::string("\xd3\x00\x00\x00", 4);
   encode(rootVal, true, registry);
@@ -1856,6 +1926,20 @@ int main() {
     }
     int status = 0;
     expect("GPU method replies", child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
+  }
+  {
+    fflush(stdout);
+    pid_t child = fork();
+    if (child == 0) {
+      gpu::available = true;
+      gpu::test_vendor_id = 0x5143u;
+      gpu::test_device_id = 0x44050a31u;
+      test_gpu_pci_ids();
+      fflush(stdout);
+      _exit(failures ? 1 : 0);
+    }
+    int status = 0;
+    expect("GPU parent PCI IDs", child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
   }
   // The registry loads once per process. Check the camera's class chain on
   // separate boots, including a GPU available only to wallpaper providers.
@@ -2927,6 +3011,63 @@ int main() {
 
   test_scaler_host_fallbacks();
   test_package_service(root);
+
+  {
+    // Legacy disk0 without IOBlockStorageDevice gets wrapped by size_disk(), and
+    // io_registry_entry_create_iterator with kIORegistryIterateParents (2) walks up.
+    std::string match;
+    putCStr(match, "<dict><key>BSD Name</key><string>disk0s1</string></dict>");
+    const uint64_t disk0s1 = ask_port(2873, mig::Kobj::kIoObject, 0, match);
+    expect("match disk0s1 container media", disk0s1 != ~0ull, 1);
+
+    auto conforms_to = [](uint64_t obj, const char* cls) -> bool {
+      std::string arg;
+      putCStr(arg, cls);
+      mig::Request rq{};
+      rq.id = 2801;  // io_object_conforms_to
+      rq.kobj_data = obj;
+      rq.data = reinterpret_cast<const uint8_t*>(arg.data());
+      rq.data_size = static_cast<uint32_t>(arg.size());
+      mig::ReplySpec out{};
+      if (!iokit::serve(mig::Kobj::kIoObject, rq, out) || out.ret || out.payload.size() < 4) return false;
+      uint32_t ok = 0;
+      memcpy(&ok, out.payload.data(), 4);
+      return ok != 0;
+    };
+
+    if (disk0s1 != ~0ull) {
+      std::string req_rec, req_one;
+      putCStr(req_rec, "IOService");
+      put32(req_rec, 3);  // kIORegistryIterateRecursively | kIORegistryIterateParents
+      const uint64_t it_rec = ask_port(2833, mig::Kobj::kIoObject, disk0s1, req_rec);
+      uint64_t blk_dev = ~0ull;
+      int steps = 0;
+      for (uint64_t cur = ask_port(2802, mig::Kobj::kIoIterator, it_rec); cur != ~0ull && steps < 16;
+           cur = ask_port(2802, mig::Kobj::kIoIterator, it_rec), ++steps) {
+        if (conforms_to(cur, "IOBlockStorageDevice")) { blk_dev = cur; break; }
+      }
+      expect("recursive parent iterator from disk0s1 reaches synthesized IOBlockStorageDevice",
+             blk_dev != ~0ull, 1);
+
+      putCStr(req_one, "IOService");
+      put32(req_one, 2);  // kIORegistryIterateParents (non-recursive)
+      const uint64_t it_one = ask_port(2833, mig::Kobj::kIoObject, disk0s1, req_one);
+      const uint64_t first_par = ask_port(2802, mig::Kobj::kIoIterator, it_one);
+      const uint64_t second_par = ask_port(2802, mig::Kobj::kIoIterator, it_one);
+      expect("non-recursive parent iterator yields only immediate IOMedia parent",
+             first_par != ~0ull && conforms_to(first_par, "IOMedia") && second_par == ~0ull, 1);
+
+      if (blk_dev != ~0ull) {
+        std::string req_down;
+        putCStr(req_down, "IOService");
+        put32(req_down, 1);  // kIORegistryIterateRecursively (children)
+        const uint64_t it_down = ask_port(2833, mig::Kobj::kIoObject, blk_dev, req_down);
+        const uint64_t child_media = ask_port(2802, mig::Kobj::kIoIterator, it_down);
+        expect("child iterator from IOBlockStorageDevice reaches APPLE SSD IOMedia",
+               child_media != ~0ull && conforms_to(child_media, "IOMedia"), 1);
+      }
+    }
+  }
 
   std::string rm = std::string("rm -rf ") + root;
   system(rm.c_str());

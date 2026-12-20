@@ -41,6 +41,7 @@
 #include "frame_pace.h"
 #include "frame_phase.h"
 #include "gpu.h"
+#include "home_cores.h"
 #include "hostlink.h"
 #include "iokit_package.h"
 #include "iosurface.h"
@@ -786,6 +787,29 @@ void add_virtual_services() {
     v.b = b;
     return v;
   };
+  auto le4 = [](uint32_t x) {
+    Value v;
+    v.t = Value::kData;
+    const uint8_t b[4] = {static_cast<uint8_t>(x & 0xff), static_cast<uint8_t>((x >> 8) & 0xff),
+                          static_cast<uint8_t>((x >> 16) & 0xff), static_cast<uint8_t>((x >> 24) & 0xff)};
+    v.s.assign(reinterpret_cast<const char*>(b), 4);
+    return v;
+  };
+  uint32_t vendor_id = 0, device_id = 0;
+  int gpu_parent = platform;
+  if (gpu::pci_ids(&vendor_id, &device_id)) {
+    // Dawn (macOS Metal backend) walks up from the accelerator to its parent for vendor-id /
+    // device-id (4-byte little-endian CFData) before falling back to device name matching.
+    Node dev;
+    dev.name = "gpu";
+    dev.cls = "AppleARMIODevice";
+    dev.chain = {"AppleARMIODevice", "IOPlatformDevice", "IOService", "IORegistryEntry", "OSObject"};
+    dev.props.dict = {{"IOClass", str("AppleARMIODevice")},
+                      {"vendor-id", le4(vendor_id)},
+                      {"device-id", le4(device_id)}};
+    publish(std::move(dev));
+    gpu_parent = static_cast<int>(g_nodes.size() - 1);
+  }
   Node n;
   n.name = n.cls = "RgfxAccelerator";
   n.chain = {"RgfxAccelerator", "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
@@ -798,7 +822,12 @@ void add_virtual_services() {
                   {"IOGLESBundleName", str("AppleMetalGLRenderer")},
                   {"IOGLESMetalBundleName", str("AppleMetalGLRenderer")},
                   {"IOGLESDefaultUseMetal", flag(true)}};
-  publish(std::move(n));
+  n.id = ++top;
+  n.planes = 1;
+  n.props.t = Value::kDict;
+  n.parent = gpu_parent;
+  g_nodes[gpu_parent].children.push_back(static_cast<int>(g_nodes.size()));
+  g_nodes.push_back(std::move(n));
 }
 
 bool conforms(const Node& n, const std::string& cls);
@@ -1182,10 +1211,45 @@ void size_disk() {
   struct statfs hs{};
   statfs(hp, &hs);
   const uint64_t size = static_cast<uint64_t>(hs.f_blocks) * hs.f_bsize;
-  for (auto& n : g_nodes) {
+  int whole_disk = -1;
+  uint64_t top = 0;
+  for (size_t i = 0; i < g_nodes.size(); ++i) {
+    auto& n = g_nodes[i];
+    if (n.id > top) top = n.id;
     if (n.cls != "IOMedia" && n.cls != "AppleAPFSVolume") continue;
     for (auto& kv : n.props.dict)
       if (kv.first == "Size") kv.second.num = size;
+    if (whole_disk < 0 && n.cls == "IOMedia") {
+      const Value* bsd = n.props.get("BSD Name");
+      const Value* whole = n.props.get("Whole");
+      if (bsd && bsd->s == "disk0" && whole && whole->t == Value::kBool && whole->b)
+        whole_disk = static_cast<int>(i);
+    }
+  }
+  // spaceattributiond resolves the boot container's root disk size by walking up parents
+  // in IOService for an IOBlockStorageDevice and then down to its child IOMedia ("Size").
+  // Ensure existing registries also sit the whole physical disk beneath one.
+  if (whole_disk >= 0) {
+    bool has_blk = false;
+    for (int p = g_nodes[whole_disk].parent; p >= 0; p = g_nodes[p].parent) {
+      if (conforms(g_nodes[p], "IOBlockStorageDevice")) { has_blk = true; break; }
+    }
+    if (!has_blk && g_nodes[whole_disk].parent >= 0) {
+      int par = g_nodes[whole_disk].parent;
+      int blk_idx = static_cast<int>(g_nodes.size());
+      Node blk;
+      blk.name = blk.cls = "IOBlockStorageDevice";
+      blk.chain = {"IOBlockStorageDevice", "IOService", "IORegistryEntry", "OSObject"};
+      blk.id = ++top;
+      blk.planes = 1;
+      blk.props.t = Value::kDict;
+      blk.parent = par;
+      blk.children.push_back(whole_disk);
+      g_nodes.push_back(std::move(blk));
+      g_nodes[whole_disk].parent = blk_idx;
+      for (int& c : g_nodes[par].children)
+        if (c == whole_disk) { c = blk_idx; break; }
+    }
   }
 }
 
@@ -3218,6 +3282,8 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   if (finger >= 5 || phase > 3) return;
   auto& f = g_fingers[finger];
   if ((phase == 0) == f.down) return;  // a second down, or a move or up with no contact
+  if (!finger && phase == 0) home_cores::begin();
+  if (!finger && phase >= 2) home_cores::end();
   f.x = x < 0 ? 0 : x > 1 ? 1 : x;
   f.y = y < 0 ? 0 : y > 1 ? 1 : y;
   f.down = phase < 2;
@@ -4906,13 +4972,20 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         uint32_t options = rd.u32();
         int start = rq.id == 2806 ? (bit == 2 ? g_dt_root : 0) : node;
         if (start >= 0) {
-          std::vector<int> stack = children_in(start, bit);
-          while (!stack.empty()) {
-            int c = stack.front();
-            stack.erase(stack.begin());
-            items.push_back(c);
-            if (options & 1)
-              for (int k : children_in(c, bit)) stack.push_back(k);
+          if (options & 2) {  // kIORegistryIterateParents
+            for (int p = g_nodes[start].parent; p >= 0; p = g_nodes[p].parent) {
+              if (g_nodes[p].planes & bit) items.push_back(p);
+              if (!(options & 1)) break;
+            }
+          } else {
+            std::vector<int> stack = children_in(start, bit);
+            while (!stack.empty()) {
+              int c = stack.front();
+              stack.erase(stack.begin());
+              items.push_back(c);
+              if (options & 1)
+                for (int k : children_in(c, bit)) stack.push_back(k);
+            }
           }
         }
       }
@@ -5590,6 +5663,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         } else if (selector == 4 && scalar_out >= 1) {  // SwapBegin -> swap id
           static uint32_t swap_id = 0;
           oscal[0] = ++swap_id;
+          home_cores::end();
         } else if (selector == 5 && inband.size() >= 0xac) {  // SwapEnd(swap state)
           // The thread that gives the swaps renders the compositor's frames: the GPU's host
           // puts it under the frame's performance hint (gpu.h), once.
