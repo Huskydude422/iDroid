@@ -850,6 +850,12 @@ var xrCodePatches = []codePatch{
 	// the same -12782. Its value becomes 'jpeg': CMPhoto writes JPEG-coded items, alpha too, in
 	// the same HEIF container, and reads them back.
 	{addr: 0x1F21BC8B8, sum: "f23656486cabb59c63cf232ad4c5abba903dbd8f586f8b1d76b8055ed545adbc", words: []uint32{0x6A706567}},
+	// AssistantServices AFDeviceSupportsSiriUOD asks MobileGestalt for HasAppleNeuralEngine,
+	// which is false here (registry.go: there is no engine to run anything on). Every iPhone11,8
+	// has one, so iOS runs its Siri on the device; without it every request goes to Apple's
+	// servers, whose sign-in needs the hardware's identity, and Siri can only say that something
+	// went wrong. The branch past "yes" goes: this answer alone is an iPhone XR's.
+	{addr: 0x19E2CA574, sum: "ab13b841ed3f7c25a54e6d588cb34a1a4ae2c87d4d2d2768e8f36d7ad14334a2", words: []uint32{0xD503201F}},
 }
 
 // systemBuild is the ProductBuildVersion of the system whose cache is in dir: the nearest
@@ -1452,7 +1458,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-11\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC
+	phoneCachePatchVersion = "phone-12\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device
 )
 
 func refreshCachePatches(root string) error {

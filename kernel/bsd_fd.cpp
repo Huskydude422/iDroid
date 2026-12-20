@@ -7,9 +7,11 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstring>
 
@@ -93,6 +95,42 @@ int64_t getdirentries64(int fd, uint8_t* out, size_t cap, int64_t* base, int* er
   }
   if (base) *base = start;
   return static_cast<int64_t>(used);
+}
+
+void read_microphone(int fd, void* out, size_t size) {
+  ssize_t got;
+  do got = read(fd, out, size);
+  while (got < 0 && errno == EINTR);
+  auto* bytes = static_cast<uint8_t*>(out);
+  const size_t have = got > 0 ? static_cast<size_t>(got) : 0;
+  memset(bytes + have, 0, size - have);
+  static std::atomic<uint32_t> seed{0x2545f491};
+  uint32_t x = seed.load(std::memory_order_relaxed);
+  for (size_t i = 0; i + 2 <= size; i += 2) {
+    if (bytes[i] || bytes[i + 1]) continue;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    const int v = static_cast<int>(x % 6) - 3;  // -3 ... -1, 1 ... 3
+    const int16_t sample = static_cast<int16_t>(v < 0 ? v : v + 1);
+    memcpy(bytes + i, &sample, 2);
+  }
+  seed.store(x, std::memory_order_relaxed);
+}
+
+int preallocate(int fd, Store* s) {
+  struct stat st;
+  if (fstat(fd, &st) != 0) return d::err(errno);
+  constexpr int64_t kBlock = 4096;  // the guest volume's
+  // A place on the volume is only a hint of where to look.
+  const bool placed = (s->from == 3 && s->offset == 0) || (s->from == 4 && s->offset > 0);
+  if (!placed || !S_ISREG(st.st_mode) || s->length < 0 || s->length > INT64_MAX - st.st_size - 2 * kBlock)
+    return d::EINVAL_;
+  const int64_t end = (st.st_size + kBlock - 1) & -kBlock;
+  const int64_t length = (s->length + kBlock - 1) & -kBlock;
+  if (length && fallocate(fd, FALLOC_FL_KEEP_SIZE, end, length) != 0) return d::err(errno);
+  s->allocated = length;
+  return 0;
 }
 
 }  // namespace idroid::bsd_fd

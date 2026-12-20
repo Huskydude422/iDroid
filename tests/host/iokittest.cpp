@@ -366,6 +366,9 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>&, const std::strin
 }
 uint64_t trap(uint32_t, const uint64_t*) { return 0; }
 }  // namespace iosurface
+namespace surface_event {
+int32_t add_listener(uint32_t, const uint64_t*) { return 0; }
+}  // namespace surface_event
 
 namespace scaler {
 static int transfers;

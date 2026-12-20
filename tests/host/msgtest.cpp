@@ -29,6 +29,7 @@
 #include "../../kernel/proc.h"
 #include "../../kernel/shm.h"
 #include "../../kernel/signals.h"
+#include "../../kernel/surface_event.h"
 #include "../../kernel/threads.h"
 #include "../../kernel/vm.h"
 
@@ -1604,6 +1605,80 @@ static void exception_ports_lifecycle() {
   check(ipc::port_destruct(h3, 0, 0) == 0, "exception_ports: destroy h3");
 }
 
+// IOSurface's shared events (kernel/surface_event.cpp) over the real ports: their value, a wait
+// another process ends, and the messages their listeners get.
+static void surface_events() {
+  namespace ev = surface_event;
+  ev::init();
+  uint64_t in[5] = {0}, made[2] = {}, seen[4] = {};
+  check(ev::method(36, in, 1, made, 2) == 0 && made[0] && made[1], "shared event: create");
+  const uint32_t port = static_cast<uint32_t>(made[0]);
+  auto* value = reinterpret_cast<std::atomic<uint64_t>*>(made[1]);
+  in[0] = port;
+  check(ev::method(38, in, 1, seen, 4) == 0 && seen[1] == made[1] && seen[2] != 0 && seen[3] == 0,
+        "shared event: looked up by its port, the same value and options");
+  check(ev::signal(port, 5) == 0 && value->load() == 5 && ev::signal(port, 3) == 0 && value->load() == 5,
+        "shared event: the value goes up only");
+  check(ev::wait(port, 5, 0) == 0 && ev::wait(port, 6, 20) != 0,
+        "shared event: a wait for a value not reached times out");
+
+  uint64_t back[2] = {};
+  in[0] = ev::kRollback;
+  check(ev::method(36, in, 1, back, 2) == 0 && ev::signal(static_cast<uint32_t>(back[0]), 9) == 0 &&
+            ev::signal(static_cast<uint32_t>(back[0]), 2) == 0 &&
+            reinterpret_cast<std::atomic<uint64_t>*>(back[1])->load() == 2,
+        "shared event: one made to go back does");
+  check(ipc::port_deallocate(static_cast<uint32_t>(back[0])) == 0, "shared event: its port let go of");
+
+  const uint32_t wake = ipc::port_allocate(1);
+  check(wake && ipc::port_insert_right(wake, wake, 20 /*MAKE_SEND*/) == 0, "shared event: a port for a listener");
+  const uint64_t refs[8] = {0, 0x1111, 0x2222};
+  in[0] = port, in[1] = 0x2222, in[2] = 0xaaaa, in[3] = 0xbbbb, in[4] = 7;
+  check(ev::method(39, in, 5, nullptr, 0) != 0, "shared event: no listener of that name");
+  check(ev::add_listener(wake, refs) == 0 && ev::method(39, in, 5, nullptr, 0) == 0,
+        "shared event: a listener waits for 7");
+  uint8_t buf[256 + 68] = {};
+  auto receive = [&] {
+    trap::Ctx ctx{};
+    ipc::MsgArgs b{};
+    b.options = 2 | 0x100;
+    b.buf = reinterpret_cast<uint64_t>(buf);
+    b.rcv_size = sizeof buf;
+    b.rcv_name = wake;
+    return ipc::mach_msg(ctx, b) == ipc::MACH_MSG_SUCCESS;
+  };
+  check(ev::signal(port, 6) == 0 && !receive(), "shared event: not told at 6");
+
+  // Another process takes it to 8 while this one waits for it.
+  const pid_t pid = fork();
+  if (pid == 0) {
+    usleep(50000);
+    _exit(ev::signal(port, 8) == 0 ? 0 : 1);
+  }
+  check(pid > 0 && ev::wait(port, 8, 10000) == 0 && value->load() == 8,
+        "shared event: another process's signal ends the wait");
+  int status = -1;
+  check(waitpid(pid, &status, 0) == pid && status == 0, "shared event: the other process had the event");
+  auto u32 = [&](size_t at) { uint32_t v; memcpy(&v, buf + at, 4); return v; };
+  auto u64 = [&](size_t at) { uint64_t v; memcpy(&v, buf + at, 8); return v; };
+  check(receive() && u32(4) == 24 + 100 && u32(20) == 53 && u32(24) == 28 && u32(28) == 150 &&
+            u64(40) == 0x1111 && u64(48) == 0x2222 && u32(96) == 0 && u64(100) == 0xbbbb &&
+            u64(108) == 0xaaaa && u64(116) == 8,
+        "shared event: the listener's message, as IOKit reads an asynchronous answer");
+  check(!receive(), "shared event: told once");
+  check(ev::method(39, in, 5, nullptr, 0) == 0 && receive(),
+        "shared event: a value it has already is told of at once");
+
+  in[4] = 20;
+  check(ev::method(39, in, 5, nullptr, 0) == 0, "shared event: waits for 20");
+  uint64_t name = 0x2222;
+  check(ev::method(41, &name, 1, nullptr, 0) == 0 && ev::method(41, &name, 1, nullptr, 0) != 0,
+        "shared event: the listener is removed, once");
+  check(ev::signal(port, 20) == 0 && !receive(), "shared event: a removed listener is told nothing");
+  check(ipc::port_deallocate(port) == 0 && ev::signal(port, 30) != 0, "shared event: gone with its last right");
+  check(ipc::port_destruct(wake, 0, 0) == 0 && ipc::port_deallocate(wake) == 0, "shared event: cleanup");
+}
+
 int main(int argc, char** argv) {
   if (argc == 2 && !strcmp(argv[1], "--bootstrap-lifecycle-only")) {
     shm::init();
@@ -1631,6 +1706,7 @@ int main(int argc, char** argv) {
   ipc::port_deallocate(ends[1]);
   blocked_receiver_wakes();
   blocked_receiver_round_trip();
+  surface_events();
   uint32_t port = ipc::port_allocate(1);  // MACH_PORT_RIGHT_RECEIVE
   descriptor_validation(port);
 

@@ -941,6 +941,7 @@ bool handle_object(mig::Kobj k) {
     case mig::Kobj::kAuditSession:
     case mig::Kobj::kTaskInfo:
     case mig::Kobj::kProcessorSet:
+    case mig::Kobj::kIoSurfaceEvent:
       return true;
   }
   return false;
@@ -985,6 +986,7 @@ void drop_send(uint32_t id) {
         if (g_gone_handles) g_gone_handles->push(handle);
         else GoneHandles::release(handle);
       }
+      if (p.kobj == mig::Kobj::kIoSurfaceEvent && p.alive && g_surface_event_gone) g_surface_event_gone(p.kobj_data);
       // A shared event's port of the GPU's: its name goes with it.
       if (p.kobj == mig::Kobj::kIoConnect && p.alive && (p.kobj_data & gpu::kEventPortTag))
         gpu::event_port_gone(p.kobj_data & ~gpu::kEventPortTag);
@@ -3943,6 +3945,40 @@ static uint64_t io_notifier_create(uint32_t wake_port, mig::Kobj kind, uint64_t 
   }
   notifier.srights = 1;
   return port_key(id);
+}
+
+uint64_t wake_port_hold(uint32_t name) {
+  IpcHold h;
+  Entry* wake = entry(name);
+  if (!wake || wake->dead_urefs || (!wake->recv && !wake->send_urefs) ||
+      g->ports[wake->port].kind != Kind::kNormal) return 0;
+  g->ports[wake->port].srights++;
+  return port_key(wake->port);
+}
+
+void wake_port_drop(uint64_t key) {
+  IpcHold h;
+  drop_send(port_for_key(key));
+}
+
+bool wake_port_alive(uint64_t key) {
+  IpcHold h;
+  return port_for_key(key) != 0;
+}
+
+bool wake_port_send(uint64_t key, uint32_t msg_id, const void* body, uint32_t size) {
+  IpcHold h;
+  const uint32_t dest = port_for_key(key);
+  if (!dest) return false;
+  Msg* m = shm::make<Msg>();
+  m->id = msg_id;
+  m->dest_right = R_SEND;
+  g->ports[dest].srights++;  // the message's own
+  m->dest_send_port = dest;
+  m->init_body(size);
+  memcpy(m->body, body, size);
+  enqueue(dest, m);
+  return true;
 }
 
 uint64_t io_interest_create(uint32_t wake_port, uint64_t service_node) {

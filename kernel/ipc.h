@@ -241,6 +241,17 @@ uint64_t mach_msg(trap::Ctx& c, const MsgArgs& m);
 uint64_t kernel_send(uint32_t dest_name, uint32_t dest_disposition, const uint8_t* msg, uint32_t size,
                      uint64_t reply_notifier = 0);
 
+// A send right the kernel keeps to the port an asynchronous IOKit call names, for its answers:
+// the key it goes by in every process, or 0. The holder drops it. Sending fails once the port
+// has died.
+uint64_t wake_port_hold(uint32_t name);
+void wake_port_drop(uint64_t key);
+bool wake_port_alive(uint64_t key);
+bool wake_port_send(uint64_t key, uint32_t msg_id, const void* body, uint32_t size);
+
+// Told, under the IPC lock, of a shared event whose last send right is gone (surface_event.h).
+inline void (*g_surface_event_gone)(uint64_t event) = nullptr;
+
 // Create the initial notifier right in the kernel. kernel_send transfers it with
 // the registration reply. The watcher holds a weak key.
 uint64_t io_interest_create(uint32_t wake_port, uint64_t service_node);

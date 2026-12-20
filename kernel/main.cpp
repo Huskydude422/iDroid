@@ -43,6 +43,7 @@
 #include "iokit.h"
 #include "sandbox.h"
 #include "shm.h"
+#include "surface_event.h"
 #include "sysv_sem.h"
 #include "proc.h"
 #include "iokit.h"
@@ -381,6 +382,7 @@ int main(int argc, char** argv) {
   if (darwin::g_macos_ssv) tcp_endpoints::init();
   memobj::init();
   iosurface::init();
+  surface_event::init();
   iokit::init_input();
   // A GPU device recorded on a host: the accelerator Metal finds answers for it.
   if (gpu_host ? !gpu::use_host(gpu_host) : gpu_record && !gpu::use_record(gpu_record)) exit(2);

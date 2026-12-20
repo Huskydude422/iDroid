@@ -359,6 +359,19 @@ Sys open_haptic(int flags) {
 
 // Guest processes share the host UID. Keep both FIFOs outside the guest root and
 // restrict the device nodes to the iPhone audio service.
+struct Microphone {
+  std::atomic<int> fd{-1};
+  dev_t dev = 0;
+  ino_t ino = 0;
+} g_microphone;
+
+// Is fd the microphone's samples? The number alone may have been given to another file since.
+bool is_microphone(int fd) {
+  struct stat st;
+  return fd >= 0 && fd == g_microphone.fd.load(std::memory_order_acquire) && fstat(fd, &st) == 0 &&
+         S_ISFIFO(st.st_mode) && st.st_dev == g_microphone.dev && st.st_ino == g_microphone.ino;
+}
+
 Sys open_microphone(int dflags, bool demand) {
   // Keep a reader on the demand pipe even when the panel loses focus. PCM is read-only.
   const int mode = demand ? d::O_RDWR_ : d::O_RDONLY_;
@@ -376,6 +389,11 @@ Sys open_microphone(int dflags, bool demand) {
       (st.st_mode & 07777) != 0600 || st.st_nlink != 1) {
     close(fd);
     return Sys::fail(d::EACCES_);
+  }
+  if (!demand) {
+    g_microphone.dev = st.st_dev;
+    g_microphone.ino = st.st_ino;
+    g_microphone.fd.store(fd, std::memory_order_release);
   }
   return host(fd);
 }
@@ -1432,6 +1450,20 @@ Sys do_fcntl(const uint64_t* a) {
         return Sys::fail(d::EINVAL_);
       if (!range.length || range.offset >= st.st_size) return Sys::ok();
       return host(fallocate(fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, range.offset, range.length));
+    }
+    case 42: {  // F_PREALLOCATE
+      bsd_fd::Store store;
+      Hold guard(fd_slot(fd));
+      const int flags = fcntl(fd, F_GETFL);
+      struct stat st;
+      if (flags < 0 || fstat(fd, &st) != 0 || S_ISSOCK(st.st_mode) || S_ISFIFO(st.st_mode) ||
+          (flags & O_ACCMODE) == O_RDONLY)
+        return Sys::fail(d::EBADF_);
+      if (d::is_read_only_fd(fd)) return Sys::fail(d::EROFS_);
+      if (!copy_in(&store, arg, sizeof store)) return Sys::fail(d::EFAULT_);
+      if (fd_is_disk(fd, &st)) return Sys::fail(d::EINVAL_);
+      if (const int e = bsd_fd::preallocate(fd, &store)) return Sys::fail(e);
+      return copy_out(arg, &store, sizeof store) ? Sys::ok() : Sys::fail(d::EFAULT_);
     }
     case 48:   // F_NOCACHE
     case 44:   // F_RDADVISE
@@ -2759,6 +2791,10 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
     case B_exit: do_exit(static_cast<int>(a[0]));
     case B_read: case B_read_nocancel: {
       const int fd = static_cast<int>(a[0]);
+      if (is_microphone(fd) && a[2] <= 1 << 20 && vm::range_in_guest(a[1], a[2])) {
+        bsd_fd::read_microphone(fd, gp<void>(a[1]), a[2]);
+        return Sys::ok(a[2]);
+      }
       threads::BlockingGuard bg(threads::fd_may_block(fd));
       ssize_t r = read(fd, gp<void>(a[1]), a[2]);
       if (r < 0 && errno == EFAULT && memobj::prepare_write(a[1], a[2]))

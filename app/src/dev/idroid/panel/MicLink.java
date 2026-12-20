@@ -21,6 +21,11 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 
+/**
+ * The iPhone's microphone. iOS has one in every boot, as an iPhone does: Siri, for one, opens
+ * nothing without it, not even to be typed to. While the switch is off, Android's permission is
+ * missing or iDroid is not in front, nobody answers the driver's requests and iOS hears a silent room.
+ */
 final class MicLink {
     private static final String KEY = "guestMicrophone";
     static final int REQUEST = 396;
@@ -52,10 +57,6 @@ final class MicLink {
 
     // 只有冷启动能增加输入设备。重连时只检查现有通道，不给运行中的系统补建。
     static void prepare(Context c, File home) {
-        if (!enabled(c)) {
-            removePipes(home);
-            return;
-        }
         for (String name : new String[]{PCM, DEMAND}) {
             try {
                 Os.mkfifo(new File(home, name).getPath(), 0600);
@@ -97,12 +98,7 @@ final class MicLink {
     }
 
     static boolean available(Context c) {
-        if (!Device.current(c).iPhone()) return false;
-        if (!enabled(c)) {
-            removePipes(c.getFilesDir());
-            return false;
-        }
-        return prepared(c.getFilesDir());
+        return Device.current(c).iPhone() && prepared(Kernel.home(c));
     }
 
     void focus(boolean focused) {
@@ -127,7 +123,7 @@ final class MicLink {
 
     private FileDescriptor pipe(String name) throws Exception {
         // 宿主侧不进入客体文件系统。保持读写端以便在音频服务重启时继续等待。
-        File file = new File(panel.getFilesDir(), name);
+        File file = new File(Kernel.home(panel), name);
         FileDescriptor fd = Os.open(file.getPath(), OsConstants.O_RDWR | OsConstants.O_CLOEXEC |
                 OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK, 0);
         try {
@@ -166,7 +162,7 @@ final class MicLink {
                 } catch (InterruptedException e) {
                     break;
                 } catch (Exception e) {
-                    if (worker != current || !available(panel)) break;
+                    if (worker != current || !enabled(panel) || !available(panel)) break;
                     Log.w("MicLink", "Input unavailable, waiting for fresh demand: "
                             + e.getClass().getSimpleName());
                 }

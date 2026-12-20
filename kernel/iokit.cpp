@@ -54,6 +54,7 @@
 #include "scaler.h"
 #include "shm.h"
 #include "signals.h"
+#include "surface_event.h"
 #include "trap.h"
 #include "vm.h"
 #include "wifi.h"
@@ -5374,11 +5375,12 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         return true;
       }
       bool async = rq.id == 2866;
+      uint64_t async_refs[8] = {};
       if (async) {
-        // (wake_port, reference[*:8], ...): the completion would go to wake_port with
-        // the reference; nothing here completes later, so both are dropped.
+        // (wake_port, reference[*:8], ...): the completion goes to wake_port with the
+        // reference, where a method here completes later.
         uint32_t nref = rd.u32();
-        for (uint32_t k = 0; k < nref && k < 8; ++k) rd.u64();
+        for (uint32_t k = 0; k < nref && k < 8; ++k) async_refs[k] = rd.u64();
       }
       uint32_t selector = rd.u32();
       // GPU calls carry at most kScalars words on the link. Copy from the (possibly
@@ -5579,6 +5581,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           return true;
         }
         out.ret = scaler::method(selector, inband);
+        if (out.ret) return true;
+      } else if (cls == "IOSurfaceRoot" && async && selector == surface_event::kAddListener) {
+        out.ret = rq.nports ? surface_event::add_listener(rq.ports[0], async_refs) : kIOReturnBadArgument;
         if (out.ret) return true;
       } else if (cls == "IOSurfaceRoot" && async) {
         // Notification registrations (surface events for this client): accepted, never

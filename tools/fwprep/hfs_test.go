@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	apfs "github.com/blacktop/go-apfs"
 	"github.com/blacktop/go-apfs/types"
@@ -144,6 +145,79 @@ func TestDecmpfsTypes(t *testing.T) {
 	binary.LittleEndian.PutUint32(bad[4:], 1<<30)
 	if err := decmpfsWrite(&bytes.Buffer{}, decmpfsAttr(8, len(content), nil), bytes.NewReader(bad), int64(len(bad))); err == nil {
 		t.Error("a bad resource table decoded")
+	}
+}
+
+// A file a guest compressed is decompressed in place, its data in the attribute, in the
+// resource fork or, for a fork longer than the host keeps, in another file; a broken one is
+// left as it was.
+func TestDecmpfsExpand(t *testing.T) {
+	text := bytes.Repeat([]byte("compressible decmpfs text "), 7000)
+	var chunks [][]byte
+	for off := 0; off < len(text); off += decmpfsChunk {
+		chunks = append(chunks, lzvnBytes(t, text[off:min(off+decmpfsChunk, len(text))]))
+	}
+	fork := tableFork(chunks)
+	inAttr, inFork := decmpfsAttr(7, 2000, lzvnBytes(t, text[:2000])), decmpfsAttr(8, len(text), nil)
+	when := time.Unix(1600000000, 0)
+	for _, c := range []struct {
+		name string
+		attr []byte
+		rsrc []byte
+		kept []byte // the fork, in a file of its own
+		want []byte // nil: an error
+	}{
+		{"attribute", inAttr, nil, nil, text[:2000]},
+		{"resource fork", inFork, fork, nil, text},
+		{"fork in a file", inFork, nil, fork, text},
+		{"short fork", inFork, nil, fork[:len(fork)-20], nil},
+		{"no fork", inFork, nil, nil, nil},
+	} {
+		path := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := unix.Setxattr(path, "user.com.apple.decmpfs", c.attr, 0); err != nil {
+			t.Skip("no user attributes here:", err)
+		}
+		if c.rsrc != nil {
+			if err := unix.Setxattr(path, "user.com.apple.ResourceFork", c.rsrc, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var kept *os.File
+		if c.kept != nil {
+			at := filepath.Join(t.TempDir(), "fork")
+			if err := os.WriteFile(at, c.kept, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			if kept, err = os.Open(at); err != nil {
+				t.Fatal(err)
+			}
+			defer kept.Close()
+		}
+		os.Chtimes(path, when, when)
+		f, err := os.OpenFile(path, os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = decmpfsExpand(f, kept)
+		f.Close()
+		got, _ := os.ReadFile(path)
+		left, _ := unix.Listxattr(path, nil)
+		if c.want == nil {
+			if err == nil || len(got) != 0 || left == 0 {
+				t.Errorf("%s: error %v, %d bytes left", c.name, err, len(got))
+			}
+			continue
+		}
+		st, _ := os.Stat(path)
+		var buf [8]byte
+		_, attrErr := unix.Getxattr(path, "user.com.apple.decmpfs", buf[:])
+		if err != nil || !bytes.Equal(got, c.want) || attrErr != unix.ENODATA || !st.ModTime().Equal(when) {
+			t.Errorf("%s: error %v, %d bytes (want %d), attribute %v, time %v", c.name, err, len(got), len(c.want), attrErr, st.ModTime())
+		}
 	}
 }
 

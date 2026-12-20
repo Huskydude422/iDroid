@@ -20,6 +20,8 @@
 //	fwprep dmg IMAGE DEST                                    a disk image's volume, for the
 //	                                                         guest to mount (hfs.go)
 //	fwprep mac-apps HOME NAME.dmg                            expand Mac apps in Downloads
+//	fwprep decmpfs [-fork 3< FORK] <> FILE                   a file the guest compressed,
+//	                                                         decompressed in place (decmpfs.go)
 //
 // Progress goes to stdout, one line at a time, for the app to show:
 //
@@ -58,6 +60,8 @@ func main() {
 		err = dataCmd(os.Args[2:])
 	case "decrypt":
 		err = decryptCmd(os.Args[2:])
+	case "decmpfs":
+		err = decmpfsCmd(os.Args[2:])
 	case "job":
 		err = jobCmd(os.Args[2:])
 	case "locale":
@@ -83,6 +87,7 @@ func usage() {
        fwprep dmg IMAGE DEST
        fwprep mac-apps HOME NAME.dmg
        fwprep decrypt IMAGE.aea OUT
+       fwprep decmpfs [-fork 3< FORK] <> FILE
        fwprep cache [-from SRC | -patch-only] [-ldar] [-nopauth] [-nolse2] DIR
        fwprep camera ROOT PROVIDER CAPABILITIES.json
        fwprep registry DEVICETREE OUT.bin

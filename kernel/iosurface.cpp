@@ -25,6 +25,7 @@
 #include "memobj.h"
 #include "path.h"
 #include "shm.h"
+#include "surface_event.h"
 #include "vm.h"
 
 namespace idroid { extern char g_exe_path[1024]; }
@@ -1212,6 +1213,8 @@ static int32_t change_bulk_attachments(uint32_t id, const uint8_t* from, uint64_
 
 int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::string& struct_in,
                const Props* props, std::vector<uint64_t>& out, std::vector<uint8_t>& struct_out) {
+  if (surface_event::is_method(selector))
+    return surface_event::method(selector, in.data(), in.size(), out.data(), out.size());
   switch (selector) {
     case 0: {  // create(parent id; serialized properties) -> lock result
       if (!props) return kIOReturnBadArgument;
@@ -1476,6 +1479,10 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
       drop_global(id);
       return 0;
     }
+    case 6:  // a shared event (port, value, milliseconds): wait for it
+      return static_cast<uint32_t>(surface_event::wait(id, p[1], p[2]));
+    case 7:  // signal it (port, value)
+      return static_cast<uint32_t>(surface_event::signal(id, p[1]));
     case 8:  // remove bridged values
       return 0;
     case 9:  // remove bulk attachments (id, which: the mask of method 27)

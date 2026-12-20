@@ -29,6 +29,7 @@
 
 #include "cred.h"
 #include "darwin.h"
+#include "decmpfs.h"
 #include "diskimage.h"
 #include "download.h"
 #include "loader.h"
@@ -1072,6 +1073,9 @@ Sys change_flags(int held, uint64_t arg, bool cas) {
   } else {
     flags.desired = static_cast<uint32_t>(arg);
   }
+  if (!cas) {
+    if (int e = decmpfs::expand(file, &flags.desired)) return Sys::fail(d::err(e));
+  }
   {
     AttrHold hold(st);
     int e = cas ? d::compare_guest_flags(file, proc::cred().euid, st.st_uid,
@@ -1103,7 +1107,7 @@ __attribute__((noinline)) int clone_tree(char (&src)[path::kMax], char (&dst)[pa
 // Finish interrupted saves first while the original name is still visible
 // through /proc/self/fd, including when another process keeps the file open.
 Sys unlink_file(const char* name) {
-  if (!d::g_macos_ssv) return host(path::unlink_file(name));
+  if (!d::g_macos_ssv) return host(decmpfs::unlink_with_fork(name, path::unlink_file));
   AttrHold order(name, name);
   int fd = open(name, O_PATH | O_NOFOLLOW | O_CLOEXEC);
   if (fd < 0) return Sys::fail(d::err(errno));
@@ -1116,7 +1120,7 @@ Sys unlink_file(const char* name) {
   }
   close(fd);
   if (e) return Sys::fail(e);
-  return host(path::unlink_file(name));
+  return host(decmpfs::unlink_with_fork(name, path::unlink_file));
 }
 
 // A document ID follows an ordinary move. A safe save instead replaces
@@ -1359,6 +1363,11 @@ Sys do_setattrlist(int held, uint64_t alist, uint64_t buf, uint64_t size, uint64
     if (int e = d::set_guest_mode(host_path, fd, new_mode, follow)) return Sys::fail(e);
   }
   if (has_flags) {
+    if (!is_link) {
+      char file[32];
+      path::format_proc_self_fd(file, sizeof file, held);
+      if (int e = decmpfs::expand(file, &new_flags)) return Sys::fail(d::err(e));
+    }
     if (int e = d::set_guest_flags(host_path, fd, new_flags, follow)) return Sys::fail(e);
   }
   // The times and the creation time, under the file's attribute stripe; the change time from
@@ -3150,6 +3159,10 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         if (sandbox::host_path_denied(hp, false)) { *out = Sys::fail(d::EPERM_); return true; }
         r = (a[5] & 1) ? lgetxattr(hp, nm, gp<void>(a[2]), a[3]) : getxattr(hp, nm, gp<void>(a[2]), a[3]);
       }
+      if (r < 0 && errno == ENODATA && !strcmp(nm, decmpfs::kFork)) {
+        if (n == B_fgetxattr) path::format_proc_self_fd(hp, sizeof hp, static_cast<int>(a[0]));
+        r = decmpfs::get_fork(hp, gp<void>(a[2]), a[3], static_cast<uint32_t>(a[4]));
+      }
       if (r < 0 && (errno == ENODATA || errno == ENOTSUP || errno == EOPNOTSUPP)) { *out = Sys::fail(d::ENOATTR_); return true; }
       *out = host(r);
       return true;
@@ -3162,15 +3175,33 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       if ((a[5] & 6) == 6) { *out = Sys::fail(d::EINVAL_); return true; }
       int flags = (a[5] & 2) ? XATTR_CREATE : (a[5] & 4) ? XATTR_REPLACE : 0;
       int r;
+      const bool fork = !strcmp(nm, decmpfs::kFork);
       if (n == B_fsetxattr) {
         if (d::is_read_only_fd(static_cast<int>(a[0]))) { *out = Sys::fail(d::EROFS_); return true; }
-        r = fsetxattr(static_cast<int>(a[0]), nm, gp<void>(a[2]), a[3], flags);
+        path::format_proc_self_fd(hp, sizeof hp, static_cast<int>(a[0]));
+        if (fork && (a[4] || decmpfs::kept_fork(hp))) r = -1, errno = E2BIG;
+        else r = fsetxattr(static_cast<int>(a[0]), nm, gp<void>(a[2]), a[3], flags);
       } else {
         if ((e = path::resolve(gstr(a[0]), !(a[5] & 1), hp))) { *out = Sys::fail(e); return true; }
         if (sandbox::host_path_denied(hp, true)) { *out = Sys::fail(d::EPERM_); return true; }
         if (d::is_read_only_host_path(hp)) { *out = Sys::fail(d::EROFS_); return true; }
-        r = (a[5] & 1) ? lsetxattr(hp, nm, gp<void>(a[2]), a[3], flags)
+        if (fork && (a[4] || decmpfs::kept_fork(hp))) r = -1, errno = E2BIG;
+        else r = (a[5] & 1) ? lsetxattr(hp, nm, gp<void>(a[2]), a[3], flags)
                        : setxattr(hp, nm, gp<void>(a[2]), a[3], flags);
+      }
+      // A resource fork longer than the host keeps in an attribute goes in a file of its own
+      // (decmpfs.h), and one that leaves the compression's own attribute no room does too.
+      const bool full = r < 0 && (errno == E2BIG || errno == ENOSPC || errno == ERANGE);
+      if (full && fork) {
+        int error = 0;
+        if (decmpfs::put_fork(hp, gp<void>(a[2]), a[3], static_cast<uint32_t>(a[4]), &error)) {
+          *out = error ? Sys::fail(d::err(error)) : Sys::ok();
+          return true;
+        }
+      } else if (full && !strcmp(nm, decmpfs::kAttr) && decmpfs::has(hp, decmpfs::kFork)) {
+        int error = 0;
+        if (decmpfs::put_fork(hp, nullptr, 0, 0, &error) && !error) r = setxattr(hp, nm, gp<void>(a[2]), a[3], flags);
+        else errno = ENOSPC;
       }
       if (r < 0 && errno == ENODATA) *out = Sys::fail(d::ENOATTR_);
       else if (r < 0 && !flags && (errno == ENOTSUP || errno == EOPNOTSUPP)) *out = Sys::ok();
@@ -3190,6 +3221,11 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         if (sandbox::host_path_denied(hp, true)) { *out = Sys::fail(d::EPERM_); return true; }
         if (d::is_read_only_host_path(hp)) { *out = Sys::fail(d::EROFS_); return true; }
         r = (a[2] & 1) ? lremovexattr(hp, nm) : removexattr(hp, nm);
+      }
+      if (r < 0 && errno == ENODATA && !strcmp(nm, decmpfs::kFork)) {
+        if (n == B_fremovexattr) path::format_proc_self_fd(hp, sizeof hp, static_cast<int>(a[0]));
+        if (decmpfs::remove_fork(hp)) r = 0;
+        else errno = ENODATA;
       }
       if (r < 0 && (errno == ENODATA || errno == ENOTSUP || errno == EOPNOTSUPP)) { *out = Sys::fail(d::ENOATTR_); return true; }
       *out = host(r);

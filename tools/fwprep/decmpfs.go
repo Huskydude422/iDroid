@@ -33,8 +33,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/blacktop/lzfse-cgo"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -218,4 +220,73 @@ func decmpfsWrite(w io.Writer, attr []byte, rsrc io.ReaderAt, rsrcSize int64) er
 		}
 	}
 	return nil
+}
+
+// decmpfsCmd decompresses the file open on standard input, which a guest program has just
+// compressed, in place (ikernel runs it: kernel/decmpfs.h, which has the attributes' names).
+// With -fork, its resource fork is the file open on descriptor 3.
+func decmpfsCmd(args []string) error {
+	switch {
+	case len(args) == 0:
+		return decmpfsExpand(os.Stdin, nil)
+	case len(args) == 1 && args[0] == "-fork":
+		return decmpfsExpand(os.Stdin, os.NewFile(3, "fork"))
+	}
+	usage()
+	return nil
+}
+
+// decmpfsExpand makes f, whose contents are in its com.apple.decmpfs attribute or its resource
+// fork, an ordinary file. The fork is kept's contents, or an attribute too when kept is nil. The
+// com.apple.decmpfs attribute goes last: without it the file is whole. On an error the file is
+// as it was.
+func decmpfsExpand(f, kept *os.File) error {
+	const attrName, forkName = "user.com.apple.decmpfs", "user.com.apple.ResourceFork"
+	fd := int(f.Fd())
+	get := func(name string) ([]byte, error) {
+		b := make([]byte, 64<<10)
+		n, err := unix.Fgetxattr(fd, name, b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+	attr, err := get(attrName)
+	if err != nil {
+		return err
+	}
+	_, size, err := decmpfsHeader(attr)
+	if err != nil {
+		return err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	fork, forkErr := get(forkName)
+	if kept != nil {
+		if fork, err = io.ReadAll(kept); err != nil {
+			return err
+		}
+	}
+	if st.Size() != 0 {
+		return errors.New("a compressed file with contents")
+	}
+	err = decmpfsWrite(io.NewOffsetWriter(f, 0), attr, bytes.NewReader(fork), int64(len(fork)))
+	if err == nil {
+		err = f.Truncate(int64(size))
+	}
+	if err != nil {
+		f.Truncate(0)
+		return err
+	}
+	// Reading it is not changing it.
+	mtime := unix.NsecToTimeval(st.ModTime().UnixNano())
+	unix.Futimes(fd, []unix.Timeval{mtime, mtime})
+	if forkErr == nil {
+		if err := unix.Fremovexattr(fd, forkName); err != nil {
+			return err
+		}
+	}
+	return unix.Fremovexattr(fd, attrName)
 }

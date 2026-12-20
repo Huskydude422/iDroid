@@ -163,33 +163,12 @@ int place_kind(const char* host) {
   return kind;
 }
 
-// fwprep beside ikernel: the app's libfwprep.so (its native libraries are ikernel's
-// directory), or a host build's fwprep.
-bool fwprep_path(char* out, size_t cap) {
-  if (g_fwprep) {
-    snprintf(out, cap, "%s", g_fwprep);
-    return access(out, X_OK) == 0;
-  }
-  char exe[path::kMax];
-  ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-  if (n <= 0) return false;
-  exe[n] = 0;
-  char* slash = strrchr(exe, '/');
-  if (!slash) return false;
-  *slash = 0;
-  for (const char* name : {"libfwprep.so", "fwprep"}) {
-    snprintf(out, cap, "%s/%s", exe, name);
-    if (access(out, X_OK) == 0) return true;
-  }
-  return false;
-}
-
 // Runs `fwprep dmg image dest`: 0, the volume's name and its size and free space, or an errno
 // and fwprep's message.
 int unpack(const char* image, const char* dest, std::string* name, uint64_t* size, uint64_t* free,
            std::string* error) {
   char prog[path::kMax];
-  if (!fwprep_path(prog, sizeof prog)) {
+  if (!path::find_fwprep(prog, sizeof prog)) {
     *error = "no fwprep to read disk images with";
     return d::ENXIO_;
   }
@@ -382,7 +361,6 @@ bool volumes_child(const char* guest) {
 
 }  // namespace
 
-const char* g_fwprep = nullptr;
 
 [[gnu::noinline]] int attach(const char* image, const char* mount_point, bool browse, char* on, size_t on_cap, char* error,
            size_t error_cap) {

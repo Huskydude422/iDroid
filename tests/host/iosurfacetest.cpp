@@ -31,6 +31,7 @@
 #include "../../kernel/ipc.h"
 #include "../../kernel/path.h"
 #include "../../kernel/shm.h"
+#include "../../kernel/surface_event.h"
 #include "../../kernel/vm.h"
 
 namespace idroid {
@@ -100,6 +101,11 @@ uint32_t g_next_port = 0;
 mig::Kobj kobject_of(uint32_t, uint64_t*) { return mig::Kobj::kNone; }
 uint32_t kobject_port(mig::Kobj, uint64_t) { return g_next_port; }
 }  // namespace ipc
+namespace surface_event {  // msgtest's
+int32_t method(uint32_t, const uint64_t*, size_t, uint64_t*, size_t) { return -1; }
+int32_t wait(uint32_t, uint64_t, uint64_t) { return -1; }
+int32_t signal(uint32_t, uint64_t) { return -1; }
+}  // namespace surface_event
 namespace gpu {
 // The GPU host's alignment of linear images' rows, as the device info gives it (64: none).
 uint32_t g_rows = 64;

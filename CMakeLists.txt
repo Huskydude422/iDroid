@@ -51,6 +51,7 @@ add_executable(ikernel
   kernel/mig.cpp
   kernel/ipc.cpp
   kernel/iosurface.cpp
+  kernel/surface_event.cpp
   kernel/scaler.cpp
   kernel/gpu.cpp
   kernel/shm.cpp

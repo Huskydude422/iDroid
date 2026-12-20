@@ -37,6 +37,8 @@
 #include <cstddef>
 #include <cstring>
 
+#include "path.h"
+
 namespace idroid::diskimage {
 
 // The room a volume's mount point and f_mntfromname have in the mount table (bsd_fs.cpp),
@@ -118,7 +120,7 @@ inline void mount_source(const char* name, char* out, size_t cap) {
 // frames (diskimage.cpp defines them noinline), not in their callers'.
 
 // The fwprep to read images with, instead of the one beside ikernel: for tests (null).
-extern const char* g_fwprep;
+inline const char*& g_fwprep = path::g_fwprep;
 
 // Attaches the image at guest path `image`. `mount_point`: where (a guest path), or null for
 // /Volumes/NAME. 0 and the mount point in `on` (an image attached already gives its

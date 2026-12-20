@@ -19,7 +19,7 @@ import (
 
 // Bump whenever the pruning rules change so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v35\n"
+const launchdPruneVersion = "p1-2-v36\n"
 
 // Daemons backed by the App cryptex (141-08824-252.dmg). When a root lacks
 // private/preboot/Cryptexes/App (e.g. an older root booting offline before backfill, or a
@@ -143,7 +143,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.contextstored",
 	"com.apple.coreduetd",
 	"com.apple.suggestd",
-	"com.apple.siriknowledged",
 	"com.apple.modelcatalogd",
 	"com.apple.modelmanagerd",
 	"com.apple.visualintelligenced",
@@ -166,8 +165,7 @@ var launchdDisabledLabels = []string{
 	// Thread.
 	"com.apple.ThreadCommissionerService",
 
-	// Siri / Speech / AI / MicroLocation / AppIntents.
-	"com.apple.sirittsd",
+	// AI / MicroLocation.
 	"com.apple.ospredictiond",
 	"com.apple.milod",
 
@@ -375,7 +373,13 @@ var accountServiceLabels = []string{
 //	com.apple.deviceaccessd: Settings keeps a DeviceAccess session open on every page. With
 //	no such service the session is invalidated at once and Settings opens it again without
 //	a pause, some 60 times a second on its main thread, in the background too.
+//
+//	com.apple.siriknowledged, com.apple.sirittsd: Siri. The first serves
+//	com.apple.siri.uaf.service, which asks for the language files Siri understands requests
+//	with on the device; the second is its voice. Both start only when asked for.
 var launchdReenabledLabels = append([]string{
+	"com.apple.siriknowledged",
+	"com.apple.sirittsd",
 	// GPUserExperienceProxy needs GamePolicy to complete gamecontrollerd's Home action.
 	"com.apple.gamepolicyd",
 	"com.apple.deviceaccessd",

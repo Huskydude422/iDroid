@@ -514,4 +514,25 @@ int unlink_file(const char* name) {
   return -1;
 }
 
+const char* g_fwprep = nullptr;
+
+bool find_fwprep(char* out, size_t cap) {
+  if (g_fwprep) {
+    snprintf(out, cap, "%s", g_fwprep);
+    return access(out, X_OK) == 0;
+  }
+  char exe[kMax];
+  ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+  if (n <= 0) return false;
+  exe[n] = 0;
+  char* slash = strrchr(exe, '/');
+  if (!slash) return false;
+  *slash = 0;
+  for (const char* name : {"libfwprep.so", "fwprep"}) {
+    snprintf(out, cap, "%s/%s", exe, name);
+    if (access(out, X_OK) == 0) return true;
+  }
+  return false;
+}
+
 }  // namespace idroid::path

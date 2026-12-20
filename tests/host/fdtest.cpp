@@ -120,7 +120,32 @@ static void download_snapshot(const char* root) {
   close(in);
 }
 
+// The microphone always fills the buffer, and gives no run of zeros.
+static void microphone() {
+  int p[2];
+  check(pipe2(p, O_NONBLOCK | O_CLOEXEC) == 0, "a microphone pipe");
+  int16_t in[4] = {1000, 0, -2000, 7}, out[512];
+  check(write(p[1], in, sizeof in) == sizeof in, "samples for the microphone");
+  for (int round = 0; round < 3; ++round) {
+    if (round == 2) close(p[1]);  // the app is gone
+    memset(out, 0x55, sizeof out);
+    bsd_fd::read_microphone(p[0], out, sizeof out);
+    bool faint = true;
+    int positive = 0, start = round ? 0 : 4;
+    for (int i = start; i < 512; ++i) {
+      faint = faint && out[i] && out[i] >= -3 && out[i] <= 3;
+      positive += out[i] > 0;
+    }
+    check(faint, "what the pipe lacks is a faint hiss, never zero");
+    check(positive > 150 && positive < 350, "the hiss has no offset");
+    if (!round)
+      check(out[0] == 1000 && out[2] == -2000 && out[3] == 7 && out[1] && abs(out[1]) <= 3, "the sound is kept");
+  }
+  close(p[0]);
+}
+
 int main() {
+  microphone();
   const char* tmp = getenv("TMPDIR");
   if (!tmp || !*tmp) tmp = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
   char root[512];
@@ -322,6 +347,30 @@ int main() {
     close(dfd);
     unlink(dp);
     rmdir(short_dir);
+  }
+
+  // F_PREALLOCATE: room past the end of the file, whose size and contents stay.
+  {
+    char p[600];
+    snprintf(p, sizeof p, "%s/room", root);
+    const int rfd = open(p, O_RDWR | O_CREAT, 0600);
+    check(rfd >= 0 && write(rfd, "hello", 5) == 5, "a file to set room aside for");
+    bsd_fd::Store s{2, 3, 0, 100001, -1};
+    struct stat st{};
+    check(bsd_fd::preallocate(rfd, &s) == 0 && s.allocated == 102400, "room is set aside in whole blocks");
+    char got[8] = {};
+    check(fstat(rfd, &st) == 0 && st.st_size == 5 && st.st_blocks * 512ll >= 102400 &&
+              pread(rfd, got, sizeof got, 0) == 5 && !memcmp(got, "hello", 5),
+          "the file has the room, and its size and contents as before");
+    s = {0, 3, 0, 0, -1};
+    check(bsd_fd::preallocate(rfd, &s) == 0 && s.allocated == 0, "no room asked for: none, and no error");
+    for (bsd_fd::Store bad : {bsd_fd::Store{0, 3, 1, 4096, 0}, {0, 4, 0, 4096, 0}, {0, 0, 0, 4096, 0},
+                              {0, 3, 0, -1, 0}, {0, 3, 0, INT64_MAX, 0}})
+      check(bsd_fd::preallocate(rfd, &bad) == darwin::EINVAL_, "a store that makes no sense is EINVAL");
+    s = {0, 3, 0, 4096, 0};
+    check(bsd_fd::preallocate(fd, &s) == darwin::EINVAL_, "so is a folder");
+    close(rfd);
+    unlink(p);
   }
 
   // Clean up.

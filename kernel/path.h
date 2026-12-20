@@ -147,4 +147,9 @@ int resolve_stat(const char* guest, bool follow_last, char* host_out, struct sta
 int link_fallback(const char* src, const char* dst, int error);
 int unlink_file(const char* name);
 
+// The host path of fwprep: the one beside ikernel (the app's libfwprep.so, or a host build's
+// fwprep), or g_fwprep when a test sets it. False when there is none to run.
+extern const char* g_fwprep;
+bool find_fwprep(char* out, size_t cap);
+
 }  // namespace idroid::path
