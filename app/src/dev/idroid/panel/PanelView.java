@@ -159,7 +159,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private boolean trackpadDrawn;     // guarded by lock
     private volatile boolean panelOn = true;
     private BootStats stats;
-    private final ColorTransform color = new ColorTransform();
     private long linkBaseline;
 
     void observe(PanelLink source, BootStats boot, boolean fresh) {
@@ -170,7 +169,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 bootShown = false;
                 post(this::keepMoving);
             }
-            if (stats != boot) color.set(null);
             stats = boot;
             linkBaseline = linkFrames;
             if (boot != null && !fresh) {
@@ -573,7 +571,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         if (!hasExternal) {
             DisplayLink.surface(this, holder.getSurface());
-            color.target(this);
             syncCursorLayer();
             placeLayer();
             applyRateNow();
@@ -609,10 +606,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 trackpadDrawn = false;
                 hasExternal = externalHolder != null;
             }
-            if (!hasExternal) {
-                color.target(null);
-                DisplayLink.surface(this, null);
-            }
+            if (!hasExternal) DisplayLink.surface(this, null);
         }
     }
 
@@ -654,7 +648,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             }
             if (targetChanged) {
                 DisplayLink.surface(this, activeView, activeSurface);
-                color.target(activeSurface != null ? activeView : null);
                 if (activeSurface != null) syncCursorLayer();
             }
         }
@@ -1565,14 +1558,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             }
             panel.draw();
             panel.keepMoving();
-        }
-    }
-
-    @Override
-    public void onColorMatrix(PanelLink source, float[] matrix) {
-        synchronized (lock) {
-            if (link != source) return;
-            color.set(matrix);
         }
     }
 
