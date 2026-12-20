@@ -24,12 +24,6 @@ final class Kernel {
     private static final String TAG = "iDroid";
     private static final long PANEL_GONE_MS = 5000;  // for a killed system's panel link to close
     static final String DEFAULT_SERIAL = "F2LXJ0NN0D27";
-    /**
-     * In the "panel" preferences: how the phone boots with iOS's Dynamic Island, "off" (the
-     * iPhone 14's notch), "activities" (the island, shown with Live Activities) or "always"
-     * (also its idle pill): --dynamic-island's mode.
-     */
-    static final String DYNAMIC_ISLAND = "dynamic_island_mode";
     private static final String DEFAULT_PAD_SERIAL = "F2LXJ0NN0J31";
     private static final String DEFAULT_MAC_SERIAL = "C02MAC00IDRD";
     private static final String DEVICE_IDENTITY_PATH = "private/var/db/idroid/device-identity";
@@ -199,15 +193,10 @@ final class Kernel {
             macPanelSpec = effectiveMacPanelSpec(c, extra);
             saveMacPanelSpec(c, macPanelSpec);
         }
-        String islandOverride = device == Device.PHONE ? BootStats.dynamicIslandOverride(extra) : null;
-        String islandMode = device == Device.PHONE
-                ? BootStats.resolveDynamicIslandMode(panelPrefs.getString(DYNAMIC_ISLAND, "off"), extra)
-                : "off";
-        boolean islandFill = "always".equals(islandMode);
         // Guest file staging, fwprep helpers, and locale sync touch different paths from gpu-host
         // startup; overlap them on a worker thread and join before reading camera/Sileo state.
         Runnable guestPrep = () -> {
-            GuestFiles.install(c, root, camera, sileoSetting, islandFill);
+            GuestFiles.install(c, root, camera, sileoSetting, false);
             syncAppliedSerial(home, bootSerial);
             if (device.ios()) Locales.apply(c, root);  // Android's languages, region, clock format
         };
@@ -264,10 +253,6 @@ final class Kernel {
             if (display != null && !extra.contains("--phone-display")) {
                 cmd.add("--phone-display");
                 cmd.add(display.spec());
-            }
-            if (!"off".equals(islandMode) && islandOverride == null) {
-                cmd.add("--dynamic-island");
-                cmd.add(islandMode);
             }
         }
         if (cpuDisplay) {
