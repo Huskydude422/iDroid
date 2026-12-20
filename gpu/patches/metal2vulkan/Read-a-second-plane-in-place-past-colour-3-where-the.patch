@@ -164,7 +164,7 @@ index 0bef2ca46308f45887d1c138178721e1e9ba42ec..f8e58d64da08bdd02fd8bed86022868a
              ),
          }
 diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
-index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6c05ec6c5 100644
+index 906b9a1cf9cd701353267a2113a24a8752b43561..d408b534f16c7aff88d8e6e9e4f1a6885e61934d 100644
 --- a/crates/metal2vulkan-runtime/src/device.rs
 +++ b/crates/metal2vulkan-runtime/src/device.rs
 @@ -309,6 +309,10 @@ pub(crate) struct Core {
@@ -178,7 +178,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
      /// `VK_EXT_attachment_feedback_loop_dynamic_state`'s command, where device creation enabled the
      /// attachment feedback loop ([`feedback_loop`](Self::feedback_loop)): each draw sets the loop's
      /// enable through it where it changes (`crate::command::Building::loop_needed`).
-@@ -1065,6 +1069,16 @@ impl Device {
+@@ -1103,6 +1107,16 @@ impl Device {
          let max_allocations = properties.properties.limits.max_memory_allocation_count;
          let granularity = properties.properties.limits.buffer_image_granularity;
          let atom = properties.properties.limits.non_coherent_atom_size;
@@ -195,7 +195,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
          let render_passes = crate::render_pass::RenderPasses::new();
          let counters = Counters::new();
          let caches = Caches::new(
-@@ -1091,11 +1105,15 @@ impl Device {
+@@ -1129,11 +1143,15 @@ impl Device {
          debug_assert_eq!(planes, capabilities.second_planes);
          // On devices using render pass input attachments (either without the feedback loop, or
          // with `raster_order` and no coherent tile images), a fragment reads colour attachments in
@@ -215,7 +215,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
          let made = unsafe {
              objects(
                  &device,
-@@ -1298,6 +1316,7 @@ impl Device {
+@@ -1336,6 +1354,7 @@ impl Device {
              calibrated,
              feedback_loop: capabilities.feedback_loop,
              render_pass_inputs: capabilities.render_pass_inputs(),
@@ -223,7 +223,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
              loop_enable,
              tile_image_color_read: capabilities.tile_image_color_read,
              unified_layouts: capabilities.unified_layouts,
-@@ -2215,7 +2234,8 @@ unsafe fn consumer_features(
+@@ -2252,7 +2271,8 @@ unsafe fn consumer_features(
  }
  
  /// The memory types the floor chooses on a new device, the completion thread's semaphores, set 1's
@@ -233,7 +233,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
  /// layouts: the one of every pipeline, whose one push range is `window` bytes and whose set 0
  /// holds `buffers` bindings of a kernel's buffers (`crate::arrays::buffer_bindings`); where the
  /// device holds set 2's layout, the same sets and push range with set 2 after them, of the
-@@ -2231,7 +2251,7 @@ unsafe fn objects(
+@@ -2268,7 +2288,7 @@ unsafe fn objects(
      device: &ash::Device,
      capabilities: &floor::Capabilities,
      counters: &Counters,
@@ -242,7 +242,7 @@ index 5eb6f5fb46698126549ffdba446ec840af6d0d4d..e9abd1556e49dc9b086f8c2b6f1329f6
  ) -> Result<(floor::MemoryTypes, Done, Arrays, Layouts), Error> {
      // SAFETY: the caller's contract.
      let memory_types =
-@@ -2241,7 +2261,7 @@ unsafe fn objects(
+@@ -2278,7 +2298,7 @@ unsafe fn objects(
          // SAFETY: the device is live, with the floor's features.
          let null_fallback = (capabilities.features.robustness2.null_descriptor != vk::TRUE)
              .then_some((&capabilities.memory, capabilities.queue_family));
