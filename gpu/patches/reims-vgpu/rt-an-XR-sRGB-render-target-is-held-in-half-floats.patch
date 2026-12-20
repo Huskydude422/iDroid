@@ -1,0 +1,249 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Sat, 19 Dec 2026 04:11:41 -0500
+Subject: [PATCH] rt: an XR sRGB render target is held in half floats
+
+metal2vulkan's runtime makes no render target of BGR10_XR_sRGB (555) or BGRA10_XR_sRGB (553), and iOS 18 draws into a full-screen one of 555: the texture was refused and every command buffer that named it failed. Such a texture the platform makes itself is now held in RGBA16Float, which holds the range and the linear values both formats read and write, and answers the format it was asked for. A pass and a pipeline take the format it is held in; 555 has no alpha, so its stand-in's alpha is cleared to 1 and never written. A texture over a surface keeps the surface's own words and is not changed.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ .../src/rt_platform/descriptor.rs             | 38 ++++++++++++++++++-
+ .../src/rt_platform/render_pipeline.rs        | 26 ++++++++++++-
+ .../src/rt_platform/texture.rs                | 29 ++++++++++++--
+ 3 files changed, 85 insertions(+), 8 deletions(-)
+
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs b/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
+index 8aa513bbf948ef84fabc0f9c751edc6d93b5f37a..2ac691a6d7ca1beddfb760cc5e295dcf0b54fd9d 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
+@@ -49,6 +49,7 @@
+ 
+ use crate::core::platform::descriptor::{RenderPassDescriptor, TextureDescriptor};
+ use crate::core::platform::rate_map::RateMapDescriptor;
++use crate::core::platform::resource::Texture as _;
+ use crate::core::platform::types::{ClearColor, MtlSamplePosition};
+ use crate::core::platform::values::{
+     AttachmentState, ColorAttachmentSet, DepthAttachmentSet, PassSet, StencilAttachmentSet,
+@@ -133,6 +134,30 @@ pub fn rt_texture_descriptor(d: &TextureDesc) -> Result<rt::TextureDescriptor, S
+     Ok(out)
+ }
+ 
++/// `MTLPixelFormatBGR10_XR_sRGB`.
++const BGR10_XR_SRGB: u64 = 555;
++
++/// `MTLPixelFormatBGRA10_XR_sRGB`.
++const BGRA10_XR_SRGB: u64 = 553;
++
++/// The format rt holds a render target of the pixel format `raw` in where it renders to none of
++/// `raw` itself: `RGBA16Float` for `BGR10_XR_sRGB` and `BGRA10_XR_sRGB`, which rt holds as their
++/// integer words, for shaders to read alone. Both are linear to a shader and to a blend, and
++/// encoded only in the texel's bytes, so a half of each channel renders, blends and reads the
++/// same values, finer than the ten-bit codes and not clamped to their range (-0.7529 to 1.2529
++/// encoded). Its bytes are not the format's: only a texture rt makes of its own takes it, none
++/// over a buffer's, heap's or surface's bytes, and a copy of its texels to or from a buffer or a
++/// texture of the codes is refused. `None` for every other format.
++pub(super) fn render_stand_in(raw: u64) -> Option<rt::PixelFormat> {
++    matches!(raw, BGR10_XR_SRGB | BGRA10_XR_SRGB).then_some(rt::PixelFormat::RGBA16Float)
++}
++
++/// Whether `raw` is a format [`render_stand_in`] holds in one with an alpha of its own, which the
++/// format has not: every read of it is 1, which its passes clear to and its pipelines never write.
++pub(super) fn stands_opaque(raw: u64) -> bool {
++    raw == BGR10_XR_SRGB
++}
++
+ /// rt's storage mode `mode` as Metal numbers it (`MTLStorageMode`), the resource options' bits 4
+ /// to 7 that [`rt_texture_descriptor`] reads it from.
+ pub fn storage_number(mode: rt::StorageMode) -> u32 {
+@@ -462,7 +487,16 @@ impl PassFields {
+             .zip(&pass.colors)
+             .zip(&pass.clear_colors);
+         for (index, ((out, a), c)) in colors.enumerate() {
+-            let a = a.rt(&format_args!("colour attachment {index}"))?;
++            let opaque = (a.texture.as_ref()).is_some_and(|t| stands_opaque(t.pixel_format()));
++            let mut a = a.rt(&format_args!("colour attachment {index}"))?;
++            let mut clear = rt::ClearColor::new(c.red, c.green, c.blue, c.alpha);
++            if opaque {
++                // The alpha the format has not is 1 from its first pass ([`stands_opaque`]).
++                clear.alpha = 1.0;
++                if a.load == rt::LoadAction::DontCare {
++                    a.load = rt::LoadAction::Clear;
++                }
++            }
+             *out = rt::RenderPassColorAttachmentDescriptor {
+                 texture: a.texture,
+                 level: a.level,
+@@ -470,7 +504,7 @@ impl PassFields {
+                 depth_plane: a.depth_plane,
+                 load_action: a.load,
+                 store_action: a.store,
+-                clear_color: rt::ClearColor::new(c.red, c.green, c.blue, c.alpha),
++                clear_color: clear,
+                 resolve_texture: a.resolve_texture,
+                 resolve_level: a.resolve_level,
+                 resolve_slice: a.resolve_slice,
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs b/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
+index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87121bbcc0 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
+@@ -61,6 +61,7 @@ use crate::core::platform::values::{
+ use crate::core::raise::RaiseResult;
+ use crate::core::trace;
+ 
++use super::descriptor::{render_stand_in, stands_opaque};
+ use super::device::RtDevice;
+ use super::diag::FunctionName;
+ use super::pipeline::{
+@@ -84,6 +85,9 @@ pub const WITH_MESH_DESCRIPTOR: &str =
+ /// `imageblockSampleLength`.
+ const IMAGEBLOCK_SAMPLE_LENGTH: &str = "imageblockSampleLength";
+ 
++/// `MTLColorWriteMaskAlpha`.
++const WRITE_ALPHA: u64 = 1;
++
+ /// `MTLBufferLayoutStrideDynamic`: a layout whose stride the encoder binds the buffer with.
+ const STRIDE_DYNAMIC: u64 = u64::MAX;
+ 
+@@ -400,7 +404,9 @@ fn color_attachment(
+     let Some(pixel_format) = format("colour pixel format", c.pixel_format)? else {
+         return Ok(None);
+     };
+-    let mut a = rt::ColorAttachmentDescriptor::new(pixel_format);
++    // As the texture it renders to is held ([`render_stand_in`]).
++    let held = render_stand_in(c.pixel_format).unwrap_or(pixel_format);
++    let mut a = rt::ColorAttachmentDescriptor::new(held);
+     a.blending_enabled = c.blending_enabled;
+     a.source_rgb_blend_factor = value::<BlendFactor>("blend factor", c.source_rgb_blend_factor)?;
+     a.destination_rgb_blend_factor =
+@@ -411,7 +417,11 @@ fn color_attachment(
+     a.destination_alpha_blend_factor =
+         value::<BlendFactor>("blend factor", c.destination_alpha_blend_factor)?;
+     a.alpha_blend_operation = value::<BlendOperation>("blend operation", c.alpha_blend_operation)?;
+-    a.write_mask = value::<ColorWriteMask>("colour write mask", c.write_mask)?;
++    let write_mask = match stands_opaque(c.pixel_format) {
++        true => c.write_mask & !WRITE_ALPHA,
++        false => c.write_mask,
++    };
++    a.write_mask = value::<ColorWriteMask>("colour write mask", write_mask)?;
+     Ok(Some(a))
+ }
+ 
+@@ -725,6 +735,18 @@ mod tests {
+         );
+ 
+         assert_eq!(color_attachment(&ColorAttachmentDesc::default()), Ok(None));
++        // Extended-range sRGB targets are held in halves, the one with no alpha's never written.
++        for (format, mask) in [(555, 0xe), (553, 0xf)] {
++            let xr = ColorAttachmentDesc {
++                pixel_format: format,
++                ..ColorAttachmentDesc::default()
++            };
++            let a = color_attachment(&xr)
++                .expect("rt's attachment")
++                .expect("a format");
++            assert_eq!(a.pixel_format, PixelFormat::RGBA16Float);
++            assert_eq!(a.write_mask.as_raw(), mask);
++        }
+         let blended = ColorAttachmentDesc {
+             pixel_format: 80,
+             blending_enabled: true,
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
+index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede80265016c3c83f8 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
+@@ -125,7 +125,7 @@ use crate::core::sync::Mutex;
+ 
+ use super::buffer::RtBuffer;
+ use super::copied::Copied;
+-use super::descriptor::rt_texture_descriptor;
++use super::descriptor::{render_stand_in, rt_texture_descriptor};
+ use super::device::RtDevice;
+ use super::diag::{Call, Made, Shape};
+ use super::fault::Flights;
+@@ -295,6 +295,9 @@ pub struct RtTexture {
+     /// `new_ycbcr_texture`): a copy's write tracking reads it as sampled
+     /// ([`Self::shader_writes`]).
+     planes_alone: bool,
++    /// The pixel format it answers where rt holds it in another
++    /// ([`super::descriptor::render_stand_in`]); `None` for any other texture.
++    stands_for: Option<u64>,
+     /// The descriptor's `protectionOptions`, 0 where none was set.
+     protection_options: u64,
+     /// Its index where it is one of the platform's own ([`OwnIndices`]), which its drop gives
+@@ -547,9 +550,14 @@ impl RtObj<RtTexture> {
+         resource_index: u64,
+     ) -> Option<RtObj<RtTexture>> {
+         let d = self.rt().descriptor();
+-        let Some(format) = crate::gpu::runtime_pixel_format(pixel_format) else {
++        let Some(mut format) = crate::gpu::runtime_pixel_format(pixel_format) else {
+             return refused_metal(sel, &format!("pixel format {pixel_format}"));
+         };
++        // A view of a stand-in in the format it stands for is one of what it is held in.
++        let stands_for = self.stands_for.filter(|&asked| asked == pixel_format);
++        if stands_for.is_some() {
++            format = d.pixel_format;
++        }
+         let raw_type = texture_type.unwrap_or(u64::from(d.texture_type.as_raw()));
+         let Some(view_type) =
+             (u32::try_from(raw_type).ok()).and_then(|raw| rt::TextureType::try_from(raw).ok())
+@@ -650,6 +658,7 @@ impl RtObj<RtTexture> {
+             options: self.options,
+             usage,
+             planes_alone: self.planes_alone,
++            stands_for,
+             protection_options: self.protection_options,
+             own,
+             purgeable: purgeable_state(),
+@@ -831,8 +840,14 @@ pub fn make_or_cause(
+ ) -> Result<RtObj<RtTexture>, NilCause> {
+     let options = desc.resource_options.unwrap_or(0);
+     let cause = std::cell::Cell::new(NilCause::Other);
++    let stand_in = match desc.usage & USAGE_RENDER_TARGET {
++        0 => None,
++        _ => render_stand_in(desc.pixel_format),
++    };
+     let make = |d: &rt::TextureDescriptor, index: Option<u32>| {
+-        let made = device.rt().new_texture(d, index);
++        let mut d = *d;
++        d.pixel_format = stand_in.unwrap_or(d.pixel_format);
++        let made = device.rt().new_texture(&d, index);
+         super::device::note_private_peak(&device.rt().counters().gauges());
+         if let Err(error) = &made {
+             cause.set(super::unbuilt::nil_cause(error));
+@@ -1012,6 +1027,9 @@ fn answered(
+         .and_then(|pf| metal2vulkan::metal::PixelFormat::try_from(pf).ok())
+         .and_then(crate::gpu::device::plane_facts_taken)
+         == Some(crate::gpu::device::PlaneFacts::YCbCr);
++    let stands_for = (made.as_ref().ok())
++        .filter(|t| render_stand_in(desc.pixel_format) == Some(t.descriptor().pixel_format))
++        .map(|_| desc.pixel_format);
+     if let Err(error) = &made {
+         let what = TextureDetail { desc, options };
+         super::unbuilt::refusal_detail(sel, error, Some(&what));
+@@ -1025,6 +1043,7 @@ fn answered(
+         options: tracked(options),
+         usage,
+         planes_alone,
++        stands_for,
+         protection_options: desc.protection_options.unwrap_or(0),
+         own,
+         purgeable: purgeable_state(),
+@@ -1093,6 +1112,7 @@ pub(super) fn drawable(
+         options: tracked(STORAGE_PRIVATE),
+         usage: USAGE_RENDER_TARGET,
+         planes_alone: false,
++        stands_for: None,
+         protection_options: 0,
+         own,
+         purgeable: purgeable_state(),
+@@ -1864,7 +1884,8 @@ impl Texture<RtPlatform> for RtObj<RtTexture> {
+     }
+ 
+     fn pixel_format(&self) -> u64 {
+-        u64::from(self.rt().descriptor().pixel_format.as_raw())
++        self.stands_for
++            .unwrap_or_else(|| u64::from(self.rt().descriptor().pixel_format.as_raw()))
+     }
+ 
+     /// The descriptor's, 0 where none was set.

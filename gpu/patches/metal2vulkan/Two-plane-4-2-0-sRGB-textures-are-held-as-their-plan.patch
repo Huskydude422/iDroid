@@ -1,0 +1,339 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Sat, 19 Dec 2026 04:11:40 -0500
+Subject: [PATCH] Two-plane 4:2:0 sRGB textures are held as their planes
+
+YCBCR8_420_2P_sRGB (520) and YCBCR10_420_2P_sRGB (525), which iOS 18 makes over a decoded photo's 420f surface for the News widget's thumbnails, had no texture: every command buffer that named one failed. They are now held as their twins without the curve are, the same two planes read and converted by the surface's range and matrix, and their red, green and blue then taken through the sRGB curve. A fifth shape bit of a heap handle tells them from their twins.
+
+Metal joins the curve's knots by straight lines; this is the curve itself, within 1 / 8192 of that. A pass into one stays refused, as before. SEMANTICS_VERSION bumps.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ .../metal2vulkan/src/lower/texture/planes.rs  | 92 +++++++++++++++----
+ .../metal2vulkan/src/metal/format/planes.rs   | 10 +-
+ crates/metal2vulkan/tests/resource_words.tsv  | 12 +++
+ docs/RESOURCE-ID.md                           | 13 ++-
+ 5 files changed, 100 insertions(+), 29 deletions(-)
+
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index a3d0fa1ee0abc53c2967f3eb7acac02686f5744e..4c1bc54157bc90864de4cb0a1eb3a1c68577d361 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -60,7 +60,7 @@ mod tests;
+ /// unchanged version, and its bless records the version. Independent of the crate's version and of
+ /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
+ /// history.
+-pub const SEMANTICS_VERSION: u32 = 2492;
++pub const SEMANTICS_VERSION: u32 = 2493;
+ 
+ /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
+ /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
+diff --git a/crates/metal2vulkan/src/lower/texture/planes.rs b/crates/metal2vulkan/src/lower/texture/planes.rs
+index 9b23747c3bed8296dbd84ce5aa501bdb284d7f0e..0ca14193b41d6e47ec26482d85a7c06c413eef84 100644
+--- a/crates/metal2vulkan/src/lower/texture/planes.rs
++++ b/crates/metal2vulkan/src/lower/texture/planes.rs
+@@ -24,7 +24,8 @@
+ //! own pair). A `YCBCR*` format then converts in integers by the range and matrix, the codes
+ //! counted as 10-bit, each channel `v / 2048`, alpha 1; an `RGB*_2P` format reads the codes
+ //! themselves, red `Cr`, green `Y` and blue `Cb`, each `code / 255`, alpha 1, whatever the range
+-//! and matrix.
++//! and matrix. A `YCBCR*_sRGB` format converts as its twin does, on a grid of `1 / 8192`, and takes
++//! red, green and blue through the sRGB curve ([`curved`]).
+ //!
+ //! **A read** ([`read`]) and a pixel fetch compute it exactly: the luma fetch the access makes,
+ //! four chroma fetches, the codes of the device's values (a byte's `floor(255 v + 1/2)`, a 16-bit
+@@ -140,6 +141,10 @@ pub(crate) const HANDLE_COLUMNS_WHOLE: u32 = 1 << (HANDLE_WORD_SHIFT + 5);
+ /// the word's bit 6.
+ pub(crate) const HANDLE_CODES: u32 = 1 << (HANDLE_WORD_SHIFT + 6);
+ 
++/// A shape bit: the converted texels are read through the sRGB curve (`YCBCR*_sRGB`). The place of
++/// the word's bit 7.
++pub(crate) const HANDLE_SRGB: u32 = 1 << (HANDLE_WORD_SHIFT + 7);
++
+ /// The marks of an `RGB10A8_2P_XR10` texture's handle: [`HANDLE_PLANES`] with the extended-range
+ /// mark, which `extended_unorm::handle_marks` sets where the function maps extended-range codes;
+ /// the handle keeps its word's bits 0-12. Its reader tests these two bits alone.
+@@ -147,12 +152,12 @@ pub(crate) const ALPHA_MARKS: u32 = HANDLE_PLANES | super::extended_unorm::HANDL
+ 
+ /// The shape bits, which with [`HANDLE_KIND`] tell the formats held as their planes apart.
+ pub(crate) const HANDLE_SHAPE: u32 =
+-    HANDLE_EIGHT | HANDLE_ROWS_WHOLE | HANDLE_COLUMNS_WHOLE | HANDLE_CODES;
++    HANDLE_EIGHT | HANDLE_ROWS_WHOLE | HANDLE_COLUMNS_WHOLE | HANDLE_CODES | HANDLE_SRGB;
+ 
+ const _: () = assert!(
+     HANDLE_SHAPE & (HANDLE_WORD << HANDLE_WORD_SHIFT) == HANDLE_SHAPE
+         && HANDLE_SHAPE & (HANDLE_KIND | HANDLE_FULL_RANGE | 0b11 << HANDLE_MATRIX_SHIFT) == 0
+-        && HANDLE_SHAPE.count_ones() == 4
++        && HANDLE_SHAPE.count_ones() == 5
+ );
+ 
+ const _: () = assert!(
+@@ -375,6 +380,25 @@ fn reads_codes(f: &YCbCrFormat) -> bool {
+     f.reads == YCbCrReads::Codes
+ }
+ 
++/// Whether a two-plane format's converted texels are read through the sRGB curve.
++fn reads_srgb(f: &YCbCrFormat) -> bool {
++    f.reads == YCbCrReads::Srgb
++}
++
++/// `v` (a `vec4` of `f32`, a converted texel), its red, green and blue through the sRGB curve where
++/// the site's format reads so. Metal joins the curve's knots at every 512th of the unit by straight
++/// lines (`bind::ycbcr_convert`); this is the curve itself, within `1 / 8192` of that.
++fn curved(fb: &mut FunctionBuilder<'_>, held: &Held, v: SValue) -> BResult<SValue> {
++    let srgb = held.flag(fb, reads_srgb, |f| !reads_codes(f))?;
++    either(
++        fb,
++        srgb,
++        4,
++        |fb| crate::lower::arith::pack::srgb_decode_texel(fb, v, [true, true, true, false]),
++        |_| Ok(v),
++    )
++}
++
+ /// The formats held as their planes (`metal::format::plane_formats`), each with its layout.
+ fn held_formats() -> impl Iterator<Item = (PixelFormat, YCbCrFormat)> {
+     PixelFormat::ALL.iter().filter_map(|&pf| {
+@@ -384,7 +408,8 @@ fn held_formats() -> impl Iterator<Item = (PixelFormat, YCbCrFormat)> {
+ }
+ 
+ /// The shape bits of a handle whose texture is of format `f`, held as its planes
+-/// ([`HANDLE_EIGHT`], [`HANDLE_ROWS_WHOLE`], [`HANDLE_COLUMNS_WHOLE`], [`HANDLE_CODES`]).
++/// ([`HANDLE_EIGHT`], [`HANDLE_ROWS_WHOLE`], [`HANDLE_COLUMNS_WHOLE`], [`HANDLE_CODES`],
++/// [`HANDLE_SRGB`]).
+ pub(crate) fn shape_bits(f: &YCbCrFormat) -> u32 {
+     let [columns, rows] = f.subsampling.halved();
+     let mut bits = 0;
+@@ -400,6 +425,9 @@ pub(crate) fn shape_bits(f: &YCbCrFormat) -> u32 {
+     if reads_codes(f) {
+         bits |= HANDLE_CODES;
+     }
++    if reads_srgb(f) {
++        bits |= HANDLE_SRGB;
++    }
+     bits
+ }
+ 
+@@ -720,7 +748,8 @@ fn as_ten(fb: &mut FunctionBuilder<'_>, eight: Flag, c: SValue) -> BResult<SValu
+ /// `256 floor((32768 Y + floor(m / 2)) / m)` with `m = 2^b - 1`; the sums
+ /// `T = L + kb Cb' + kr Cr'` in integers, green's as `L - (|kb| Cb' + |kr| Cr')`
+ /// ([`selected_coefficients`]), `Cb' = (Cb << u) - 512`; each channel
+-/// `clamp((T + 2048) >> 12, 0, 2048) / 2048`, alpha 1 (`bind::ycbcr_convert`).
++/// `clamp((T + 2048) >> 12, 0, 2048) / 2048`, or `clamp((T + 512) >> 10, 0, 8192) / 8192` of a
++/// format read through the sRGB curve, which [`curved`] applies; alpha 1 (`bind::ycbcr_convert`).
+ fn converted_codes(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+@@ -770,15 +799,27 @@ fn converted_codes(
+     let added = fb.binary(BinOp::IAdd, l, chroma)?;
+     let subtracted = fb.binary(BinOp::ISub, l, chroma)?;
+     let t = fb.vector_shuffle(added, subtracted, &[0, 4, 2])?;
+-    let half = lanes(fb, i, &[2048; 3])?;
+-    let t = fb.binary(BinOp::IAdd, t, half)?;
+-    let twelve = lanes(fb, i, &[12; 3])?;
+-    let v = fb.binary(BinOp::ShiftRightArithmetic, t, twelve)?;
+-    let lo = lanes(fb, i, &[0; 3])?;
+-    let v = fb.glsl(GlslOp::SClamp, &[v, lo, half])?;
+-    let v = fb.convert(ConvOp::ConvertSToF, v, fv3)?;
+-    let step = lanes(fb, f, &[u64::from((1.0f32 / 2048.0).to_bits()); 3])?;
+-    let v = fb.binary(BinOp::FMul, v, step)?;
++    // The channels on the grid of `1 / top`, `1 << shift` of the sums to the step.
++    let grid = |fb: &mut FunctionBuilder<'_>, top: u16, shift: u32| -> BResult<SValue> {
++        let half = lanes(fb, i, &[1 << (shift - 1); 3])?;
++        let t = fb.binary(BinOp::IAdd, t, half)?;
++        let by = lanes(fb, i, &[u64::from(shift); 3])?;
++        let v = fb.binary(BinOp::ShiftRightArithmetic, t, by)?;
++        let lo = lanes(fb, i, &[0; 3])?;
++        let hi = lanes(fb, i, &[u64::from(top); 3])?;
++        let v = fb.glsl(GlslOp::SClamp, &[v, lo, hi])?;
++        let v = fb.convert(ConvOp::ConvertSToF, v, fv3)?;
++        let step = lanes(fb, f, &[u64::from((1.0 / f32::from(top)).to_bits()); 3])?;
++        fb.binary(BinOp::FMul, v, step)
++    };
++    let srgb = held.flag(fb, reads_srgb, |f| !reads_codes(f))?;
++    let v = either(
++        fb,
++        srgb,
++        3,
++        |fb| grid(fb, 8192, 10),
++        |fb| grid(fb, 2048, 12),
++    )?;
+     let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
+     let red = fb.composite_extract(v, &[0])?;
+     let green = fb.composite_extract(v, &[1])?;
+@@ -934,7 +975,8 @@ pub(crate) fn sampled_texel(
+         },
+         |fb| {
+             let eight = held.eight(fb, |f| !reads_codes(f))?;
+-            converted_values(fb, held, eight, ycbcr)
++            let v = converted_values(fb, held, eight, ycbcr)?;
++            curved(fb, held, v)
+         },
+     )
+ }
+@@ -1409,7 +1451,9 @@ pub(crate) fn sampled(
+             },
+             |fb| {
+                 let eight = held.eight(fb, |f| !reads_codes(f))?;
+-                converted_bordered(fb, held, (eight, subsampled), [y, cb, cr], (weights, k))
++                let of = (eight, subsampled);
++                let v = converted_bordered(fb, held, of, [y, cb, cr], (weights, k))?;
++                curved(fb, held, v)
+             },
+         )
+     };
+@@ -1545,7 +1589,8 @@ pub(crate) fn texel(
+         },
+         |fb| {
+             let eight = held.eight(fb, |f| !reads_codes(f))?;
+-            converted_codes(fb, held, eight, [y, cb, cr])
++            let v = converted_codes(fb, held, eight, [y, cb, cr])?;
++            curved(fb, held, v)
+         },
+     )
+ }
+@@ -1700,7 +1745,7 @@ mod tests {
+ 
+     /// The two-plane formats whose handles carry shape bits: those held as their planes and those
+     /// the next to be held, by raw value.
+-    const SHAPED: [(PixelFormat, u32); 5] = [
++    const SHAPED: [(PixelFormat, u32); 7] = [
+         (PixelFormat::YCBCR104202P, 0),
+         (PixelFormat::YCBCR84202P, 1 << 19),
+         (PixelFormat::RGB84202P, 1 << 19 | 1 << 22),
+@@ -1709,10 +1754,13 @@ mod tests {
+             1 << 19 | 1 << 20 | 1 << 21 | 1 << 22,
+         ),
+         (PixelFormat::YCBCR84442P, 1 << 19 | 1 << 20 | 1 << 21),
++        (PixelFormat::YCBCR104202PSRGB, 1 << 23),
++        (PixelFormat::YCBCR84202PSRGB, 1 << 19 | 1 << 23),
+     ];
+ 
+     /// The shape bits of each format are the ruled ones: bit 19 for byte codes, 20 for chroma rows
+-    /// not halved, 21 for chroma columns not halved, 22 for codes read unconverted; and the
++    /// not halved, 21 for chroma columns not halved, 22 for codes read unconverted, 23 for texels read
++    /// through the sRGB curve; and the
+     /// documented vectors (`docs/RESOURCE-ID.md`) are each format's handle of element 5 over a
+     /// full-range BT.601 surface.
+     #[test]
+@@ -1730,6 +1778,8 @@ mod tests {
+         assert_eq!(vector(PixelFormat::RGB84202P), 0x3049_0005);
+         assert_eq!(vector(PixelFormat::RGB84442P), 0x3079_0005);
+         assert_eq!(vector(PixelFormat::YCBCR84442P), 0x3039_0005);
++        assert_eq!(vector(PixelFormat::YCBCR104202PSRGB), 0x3081_0005);
++        assert_eq!(vector(PixelFormat::YCBCR84202PSRGB), 0x3089_0005);
+     }
+ 
+     /// One kind of texture handle a function lowered under both `LoweringInputs::chroma_handles`
+@@ -1842,12 +1892,14 @@ mod tests {
+             M::Repeat,
+             M::MirrorRepeat,
+         ];
+-        let rows: [(PixelFormat, &[M], &[M]); 5] = [
++        let rows: [(PixelFormat, &[M], &[M]); 7] = [
+             (PixelFormat::RGB84202P, &MODES, &[]),
+             (PixelFormat::RGB84442P, &BORDER, &[]),
+             (PixelFormat::YCBCR84442P, &[], &BORDER),
+             (PixelFormat::YCBCR84202P, non_border, &BORDER),
+             (PixelFormat::YCBCR104202P, non_border, &BORDER),
++            (PixelFormat::YCBCR84202PSRGB, non_border, &BORDER),
++            (PixelFormat::YCBCR104202PSRGB, non_border, &BORDER),
+         ];
+         let mut b = ModuleBuilder::new();
+         let void = b.ty(SType::Void).expect("void");
+diff --git a/crates/metal2vulkan/src/metal/format/planes.rs b/crates/metal2vulkan/src/metal/format/planes.rs
+index c83bbc96a4d62837a06314a8a000194754672a5b..3ae8e454493e0050fcf81045422d9ad27d9b0369 100644
+--- a/crates/metal2vulkan/src/metal/format/planes.rs
++++ b/crates/metal2vulkan/src/metal/format/planes.rs
+@@ -43,14 +43,18 @@ pub enum YCbCrMatrix {
+ /// x 2 luma texels of a 4:2:0 format and for each luma texel of a 4:4:4 one
+ /// (`ChromaSubsampling::halved`): `R16Unorm` and `RG16Unorm` for `YCBCR10_420_2P`, whose codes are
+ /// the high 10 bits of 16-bit words, and `R8Unorm` and `RG8Unorm`, a byte a code, for
+-/// `YCBCR8_420_2P`, `RGB8_420_2P`, `RGB8_444_2P` and `YCBCR8_444_2P`. `None` for every other
+-/// format.
++/// `YCBCR8_420_2P`, `RGB8_420_2P`, `RGB8_444_2P` and `YCBCR8_444_2P`; the two 4:2:0 formats read
++/// through the sRGB curve (`YCBCR10_420_2P_sRGB`, `YCBCR8_420_2P_sRGB`) as their twins without it.
++/// `None` for every other format.
+ pub fn plane_formats(pf: PixelFormat) -> Option<[PixelFormat; 2]> {
+     let f = ycbcr_format(pf)?;
+     match (f.bits, f.packed, f.subsampling, f.reads) {
+-        (10, false, ChromaSubsampling::Chroma420, YCbCrReads::Converted) => {
++        (10, false, ChromaSubsampling::Chroma420, YCbCrReads::Converted | YCbCrReads::Srgb) => {
+             Some([PixelFormat::R16Unorm, PixelFormat::RG16Unorm])
+         }
++        (8, false, ChromaSubsampling::Chroma420, YCbCrReads::Srgb) => {
++            Some([PixelFormat::R8Unorm, PixelFormat::RG8Unorm])
++        }
+         (
+             8,
+             false,
+diff --git a/crates/metal2vulkan/tests/resource_words.tsv b/crates/metal2vulkan/tests/resource_words.tsv
+index aff83fcbdde247b889a97d5f18e8b385d1ded48d..6209109d5ec6481f6439e45b68b118b4553ca61d 100644
+--- a/crates/metal2vulkan/tests/resource_words.tsv
++++ b/crates/metal2vulkan/tests/resource_words.tsv
+@@ -1301,6 +1301,18 @@ ycbcr	505	2	3	4	5	0	2	0x01f99f24
+ ycbcr	505	2	3	4	5	1	0	0x01f93f24
+ ycbcr	505	2	3	4	5	1	1	0x01f97f24
+ ycbcr	505	2	3	4	5	1	2	0x01f9bf24
++ycbcr	520	2	3	4	5	0	0	0x02081f24
++ycbcr	520	2	3	4	5	0	1	0x02085f24
++ycbcr	520	2	3	4	5	0	2	0x02089f24
++ycbcr	520	2	3	4	5	1	0	0x02083f24
++ycbcr	520	2	3	4	5	1	1	0x02087f24
++ycbcr	520	2	3	4	5	1	2	0x0208bf24
++ycbcr	525	2	3	4	5	0	0	0x020d1f24
++ycbcr	525	2	3	4	5	0	1	0x020d5f24
++ycbcr	525	2	3	4	5	0	2	0x020d9f24
++ycbcr	525	2	3	4	5	1	0	0x020d3f24
++ycbcr	525	2	3	4	5	1	1	0x020d7f24
++ycbcr	525	2	3	4	5	1	2	0x020dbf24
+ ycbcr	540	2	3	4	5	0	0	0x021c1f24
+ ycbcr	540	2	3	4	5	0	1	0x021c5f24
+ ycbcr	540	2	3	4	5	0	2	0x021c9f24
+diff --git a/docs/RESOURCE-ID.md b/docs/RESOURCE-ID.md
+index 70129830c1d6b87f022f92fef38e034b0e13911f..08d4a7d61f44b1817a9460894a670fa13eef3898 100644
+--- a/docs/RESOURCE-ID.md
++++ b/docs/RESOURCE-ID.md
+@@ -155,7 +155,7 @@ format held rotated (`ARGB8Unorm`) reads red from the color's green, green from
+ its alpha and alpha from its red; a depth or stencil format reads as red, green and blue, alpha 1.
+ Bits 13-15 are 0 for every format but a two-plane YCbCr one held as its planes
+ (`metal::format::plane_formats`: `YCBCR10_420_2P`, `YCBCR8_420_2P`, `RGB8_420_2P`, `RGB8_444_2P`,
+-`YCBCR8_444_2P`), whose format code scopes them:
++`YCBCR8_444_2P`, `YCBCR10_420_2P_sRGB`, `YCBCR8_420_2P_sRGB`), whose format code scopes them:
+ `TextureWord::of_ycbcr(pixelFormat, swizzle, range, matrix)` takes the surface's range and matrix
+ beside the descriptor, as Metal makes such a texture only over a surface, and
+ `TextureWord::ycbcr_conversion` reads them back, refusing the reserved matrix value 3
+@@ -172,17 +172,18 @@ function's lookup is flagged, the word's out-of-bounds alpha in bit 31. Where th
+ lowered for the textures that need it, the load replaces the word's bits with marks its readers
+ test. The marks are the translator's own, formed in the shader from the word; no ID carries them.
+ 
+-| Texture | Bits 28-30 | Bits 16-22 |
++| Texture | Bits 28-30 | Bits 16-23 |
+ |---|---|---|
+ | 4:2:2 (`LoweringInputs::chroma_handles`) | 29 | 16: `BGRG422`; the rest 0 |
+ | `RGB10A8_2P_XR10` | 29 and 30 | the word's bits 0-12 in bits 16-28 |
+-| two-plane, held as its planes (`LoweringInputs::two_plane_handles`) | 28 and 29 | 16: full range; 17-18: the matrix as the word's bits 14-15; 19-22: the shape |
++| two-plane, held as its planes (`LoweringInputs::two_plane_handles`) | 28 and 29 | 16: full range; 17-18: the matrix as the word's bits 14-15; 19-23: the shape |
+ 
+ The shape bits of a two-plane format: 19, its codes are bytes (else the high 10 bits of 16-bit
+ words); 20, its chroma plane holds a pair for each luma row (4:2:2, 4:4:4); 21, for each luma
+-column (4:4:4); 22, its texels read the codes themselves (`RGB*_2P`), not converted. A 4:2:2 or
++column (4:4:4); 22, its texels read the codes themselves (`RGB*_2P`), not converted; 23,
++its converted texels are read through the sRGB curve (`_sRGB`). A 4:2:2 or
+ two-plane reader tests bits 28-30 together, never bit 28 alone, which an `RGB10A8_2P_XR10` handle
+-may carry; a two-plane reader tests its format's shape bits with them (mask `0x7078_0000`), and an
++may carry; a two-plane reader tests its format's shape bits with them (mask `0x70f8_0000`), and an
+ `RGB10A8_2P_XR10` reader bits 29 and 30. The handle of element 5 over a full-range BT.601 surface:
+ 
+ | Format | Handle |
+@@ -192,6 +193,8 @@ may carry; a two-plane reader tests its format's shape bits with them (mask `0x7
+ | `RGB8_420_2P` (540) | `0x3049_0005` |
+ | `RGB8_444_2P` (542) | `0x3079_0005` |
+ | `YCBCR8_444_2P` (503) | `0x3039_0005` |
++| `YCBCR10_420_2P_sRGB` (525) | `0x3081_0005` |
++| `YCBCR8_420_2P_sRGB` (520) | `0x3089_0005` |
+ 
+ ## The texture buffer word
+ 

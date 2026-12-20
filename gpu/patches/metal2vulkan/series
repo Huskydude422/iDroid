@@ -113,3 +113,5 @@ Forward-scalar-fragment-colors-from-known-struct-mem.patch
 Runtime-cache-permanent-graphics-pipeline-creation-f.patch
 Runtime-disable-optimal-color-AFBC-on-PanVK.patch
 Read-a-second-plane-in-place-past-colour-3-where-the.patch
+BGRA10_XR-beside-other-attachments-reads-no-second-o.patch
+Two-plane-4-2-0-sRGB-textures-are-held-as-their-plan.patch

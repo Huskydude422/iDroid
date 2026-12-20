@@ -185,6 +185,14 @@ public class GpuDriverTest {
         }
     }
 
+    /** Only the chip measured draws without the frame pace, and only at a high rate. */
+    private static void checkFramePace() {
+        if (Gpu.pacesFrames("Mediatek", 120) || Gpu.pacesFrames("MediaTek", 90))
+            throw new AssertionError("MediaTek at a high rate holds its frames");
+        if (!Gpu.pacesFrames("Mediatek", 60) || !Gpu.pacesFrames("QTI", 120) || !Gpu.pacesFrames("", 120))
+            throw new AssertionError("frame pace lost");
+    }
+
     private static void checkDriverOrder() {
         List<Gpu.Driver> bundled = Arrays.asList(
                 Gpu.Driver.SYSTEM, Gpu.Driver.TURNIP, Gpu.Driver.PANVK);
@@ -408,6 +416,7 @@ public class GpuDriverTest {
         checkDriverPolicy();
         checkProbeMessages();
         checkAttempts();
+        checkFramePace();
         checkDriverOrder();
         checkRenderBoxGpu();
         Gpu.Attempt system = new Gpu.Attempt(Gpu.Driver.SYSTEM, false, false, Gpu.Probe.YES);

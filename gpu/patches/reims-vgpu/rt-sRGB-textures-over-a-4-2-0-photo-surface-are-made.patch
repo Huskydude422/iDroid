@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Sat, 19 Dec 2026 04:11:41 -0500
+Subject: [PATCH] rt: sRGB textures over a 4:2:0 photo surface are made
+
+YCBCR8_420_2P_sRGB (520) and YCBCR10_420_2P_sRGB (525) over plane 0 of a surface take its range and matrix as their twins without the curve do. The line that refuses a texture over a surface's plane names its format, usage and surface.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ .../src/rt_platform/buffer.rs                 | 30 ++++++++++++++-----
+ .../src/rt_platform/unbuilt.rs                |  7 +++++
+ 2 files changed, 29 insertions(+), 8 deletions(-)
+
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs b/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
+index b5e573728de98b281a62ac308aa7c5dffee9a991..22848d60bbb78ecad5e991e1bbd707c71fe556a4 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
+@@ -268,7 +268,9 @@ use super::device::RtDevice;
+ use super::diag::{Call, ImportPath, InBuffer, Made, Shape};
+ use super::texture::{self, RtTexture, refused_metal};
+ use super::tiled::{self, Tiled};
+-use super::unbuilt::{Unbuilt, refuse_create, rt_refused, rt_refused_create, rt_refused_nil};
++use super::unbuilt::{
++    Unbuilt, refuse_create, refuse_create_with, rt_refused, rt_refused_create, rt_refused_nil,
++};
+ use super::{RtObj, RtPlatform, TextureFields};
+ 
+ /// The log target of the buffers' lines.
+@@ -3414,7 +3416,8 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+     /// `crate::gpu::device::plane_facts_taken`) is unbuilt: nil ([`Unbuilt::IosurfaceTexture`]),
+     /// as rt's texture over a buffer reads one plane; but over plane 0, a format rt holds as its
+     /// planes, `RGB8_420_2P` (540), `RGB8_444_2P` (542), `YCBCR8_420_2P` (500),
+-    /// `YCBCR8_444_2P` (503) or `YCBCR10_420_2P` (505), is rt's texture over both planes, plane 1 where the facts place it,
++    /// `YCBCR8_444_2P` (503), `YCBCR10_420_2P` (505) or an sRGB twin of a 4:2:0 one (520, 525), is
++    /// rt's texture over both planes, plane 1 where the facts place it,
+     /// read by the surface's range and matrix ([`ycbcr_conversion`], which says where it stays
+     /// unbuilt), and so is `RGB10A8_2P_XR10` (550), its colour words over plane 0 and its alpha
+     /// bytes over plane 1; each nil where rt refuses it, counted under rt's kind. Metal makes
+@@ -3451,7 +3454,17 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+                     let conversion = (pf.filter(|_| plane.plane == 0))
+                         .and_then(|pf| ycbcr_conversion(pf, &facts));
+                     let Some(conversion) = conversion else {
+-                        refuse_create(Unbuilt::IosurfaceTexture, sel);
++                        let desc = descriptor.desc();
++                        let os_type = facts.pixel_format.to_be_bytes();
++                        let what = format!(
++                            "format {}, usage {:#x}, over plane {} of a {} surface, matrix {:?}",
++                            desc.pixel_format,
++                            desc.usage,
++                            plane.plane,
++                            os_type.escape_ascii(),
++                            facts.ycbcr_matrix,
++                        );
++                        refuse_create_with(Unbuilt::IosurfaceTexture, sel, &what);
+                         return Ok(None);
+                     };
+                     let planes = [
+@@ -3469,11 +3482,12 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+ }
+ 
+ /// The range and matrix of rt's texture of `pf` over plane 0 of a two-plane surface of `facts`
+-/// (rt's `Buffer::new_ycbcr_texture`), for the five formats rt holds as their planes
++/// (rt's `Buffer::new_ycbcr_texture`), for the seven formats rt holds as their planes
+ /// (`metal2vulkan::metal::format::plane_formats`): `RGB8_420_2P` (540) and `RGB8_444_2P` (542),
+ /// whose texels are their codes, and `YCBCR8_420_2P` (500), `YCBCR8_444_2P` (503) and `YCBCR10_420_2P` (505), whose
+-/// texels are their codes converted by the range and matrix; and for `RGB10A8_2P_XR10` (550),
+-/// whose texture reads neither. `None` for any other format, and for 500, 503 or 505 over a surface whose OSType names no range here or whose matrix
++/// texels are their codes converted by the range and matrix, as are those of `YCBCR8_420_2P_sRGB`
++/// (520) and `YCBCR10_420_2P_sRGB` (525), then through the sRGB curve; and for `RGB10A8_2P_XR10` (550),
++/// whose texture reads neither. `None` for any other format, and for a converted one over a surface whose OSType names no range here or whose matrix
+ /// has no value here, each of which stays unbuilt.
+ ///
+ /// `RGB10A8_2P_XR10` (550), a format with a second plane of its own
+@@ -3533,11 +3547,11 @@ fn ycbcr_conversion(
+     // The OSTypes of the format's video and full range, whether its texels are its codes, and
+     // whether a surface with no matrix reads as BT.601 (the doc above).
+     let (video, full, codes, unmatrixed) = match pf {
+-        P::YCBCR84202P => (*b"420v", *b"420f", false, true),
++        P::YCBCR84202P | P::YCBCR84202PSRGB => (*b"420v", *b"420f", false, true),
+         P::RGB84202P => (*b"420v", *b"420f", true, false),
+         P::RGB84442P => (*b"444v", *b"444f", true, false),
+         P::YCBCR84442P => (*b"444v", *b"444f", false, true),
+-        P::YCBCR104202P => (*b"x420", *b"xf20", false, true),
++        P::YCBCR104202P | P::YCBCR104202PSRGB => (*b"x420", *b"xf20", false, true),
+         // RGB10A8_2P_XR10: its texture reads neither (the doc above says why).
+         P::RGB10A82PXR10 => return Some((rt::YCbCrRange::Video, rt::YCbCrMatrix::Bt601)),
+         _ => return None,
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs b/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
+index 9c229ce5e6805f1698747e726941f95733310b59..87be53f46c1ee49f2c2578b3a8d491a583ccfc37 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
+@@ -252,6 +252,13 @@ pub fn refuse_create(piece: Unbuilt, sel: &'static str) {
+     refuse(piece, sel);
+ }
+ 
++/// Refuses the creator `sel` for the unbuilt `piece` as [`refuse_create`] does, its line naming
++/// `what` the call asked of the piece as [`refuse_with`]'s does.
++pub fn refuse_create_with(piece: Unbuilt, sel: &'static str, what: &dyn std::fmt::Display) {
++    crate::core::platform::device::note_relayed_gap();
++    refuse_with(piece, sel, what);
++}
++
+ /// Refuses the creator `sel` for the unbuilt `piece` ([`refuse_create`]) where it has an `error:`
+ /// out-parameter: the `NSError` it answers, in [`RT_DOMAIN`], code 0, naming the piece and its
+ /// code.

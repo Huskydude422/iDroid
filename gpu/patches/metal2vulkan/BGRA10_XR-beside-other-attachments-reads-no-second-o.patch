@@ -1,0 +1,271 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Sat, 19 Dec 2026 03:20:06 -0500
+Subject: [PATCH] BGRA10_XR beside other attachments reads no second output
+
+A BGRA10_XR attachment that blends by the source's alpha takes a second fragment output (SRC1_ALPHA). BGR10_XR already avoids one in a pass of several colour attachments, since a driver that reports dual-source blending for them all need not compile it. BGRA10_XR did not: on a Mali-G720 (MT6899, r49p1, which reports maxFragmentDualSrcAttachments 8) the driver faults on every compile of Core Animation's pass of BGR10A2, RG16F and BGRA10_XR, which iOS 18 draws as Home Screen pages are flicked.
+
+Such a pipeline now blends that attachment in the fragment function, through its in-place read, as on a device without dualSrcBlend: BGRA10_XR stores its own alpha, so its first output's alpha lane is not free to carry the factor as BGR10_XR's is. The form with no in-place read is refused by name and the runtime keeps the other alone. SEMANTICS_VERSION bumps.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ .../metal2vulkan/src/pipeline/color_writes.rs |  4 +-
+ .../src/pipeline/extended_blend.rs            | 36 +++++++++++----
+ .../src/pipeline/extended_blend/tests.rs      | 45 ++++++++++++++++---
+ .../src/pipeline/link/graphics.rs             |  2 +-
+ .../metal2vulkan/src/pipeline/lower_inputs.rs |  3 +-
+ 6 files changed, 73 insertions(+), 19 deletions(-)
+
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index 6d0adbb8dba1c88068ce948e216ca34d554ba9ee..a3d0fa1ee0abc53c2967f3eb7acac02686f5744e 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -60,7 +60,7 @@ mod tests;
+ /// unchanged version, and its bless records the version. Independent of the crate's version and of
+ /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
+ /// history.
+-pub const SEMANTICS_VERSION: u32 = 2491;
++pub const SEMANTICS_VERSION: u32 = 2492;
+ 
+ /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
+ /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
+diff --git a/crates/metal2vulkan/src/pipeline/color_writes.rs b/crates/metal2vulkan/src/pipeline/color_writes.rs
+index 7a255cf27e1ecea5c20e2e9477d4d97b3583a798..5c8391cdb2f54f2b8c2eea396f6121a417b733cc 100644
+--- a/crates/metal2vulkan/src/pipeline/color_writes.rs
++++ b/crates/metal2vulkan/src/pipeline/color_writes.rs
+@@ -604,7 +604,7 @@ pub(crate) fn extended_unorm_colors(
+                 None => write,
+             };
+             let first_alpha =
+-                crate::pipeline::extended_blend::bgr10_first_alpha_blend(i as u32, colors, p);
++                crate::pipeline::extended_blend::first_alpha_blend(i as u32, colors, p);
+             let write = write.with_first_alpha(first_alpha);
+             Some((i as u32, write))
+         })
+@@ -944,7 +944,7 @@ pub(crate) fn rotated_factors(
+                     return None;
+                 }
+                 let first_alpha =
+-                    crate::pipeline::extended_blend::bgr10_uses_first_alpha(i as u32, colors, p);
++                    crate::pipeline::extended_blend::uses_first_alpha(i as u32, colors, p);
+                 let blend = crate::pipeline::extended_blend::extended_blend_for(c, first_alpha, p)
+                     .ok()??;
+                 return blend.lanes.map(|lanes| (i as u32, lanes));
+diff --git a/crates/metal2vulkan/src/pipeline/extended_blend.rs b/crates/metal2vulkan/src/pipeline/extended_blend.rs
+index 57722be8813953f94fbdc040e39625b6bb8a5e8b..3c3dbf190982b6da70264474b8214fd6b773a5e0 100644
+--- a/crates/metal2vulkan/src/pipeline/extended_blend.rs
++++ b/crates/metal2vulkan/src/pipeline/extended_blend.rs
+@@ -160,7 +160,7 @@ pub(crate) fn folds(pf: PixelFormat, f: BlendFactor) -> bool {
+     factor_value(pf, f, false, 0.0, 0.0).is_some()
+ }
+ 
+-/// Whether a `BGR10_XR` attachment at `index` in a render pipeline whose color attachments are
++/// Whether a `BGR10_XR` or `BGRA10_XR` attachment at `index` in a render pipeline whose color attachments are
+ /// `colors` on `p` avoids dual-source blending (`SRC1_ALPHA`) by carrying its clamped source
+ /// alpha in output 0's alpha lane (`SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA`): whenever dual-source
+ /// blending is unavailable for this pipeline shape (the device lacks `dualSrcBlend`, `index`
+@@ -170,7 +170,12 @@ pub(crate) fn folds(pf: PixelFormat, f: BlendFactor) -> bool {
+ /// more than one: the alpha lane gives these factors exactly, with no second output, and a
+ /// driver that reports dual-source blending for several attachments need not compile it (the
+ /// Mali-G715's compiler crashes on Core Animation's three-attachment passes).
+-pub(crate) fn bgr10_uses_first_alpha(
++///
++/// A `BGRA10_XR` attachment stores its own alpha, so its alpha lane is not free to carry the
++/// factor: there this says only that the pipeline reads no second output ([`second_output`]), and
++/// the function blends in the shader ([`shader_blend_supported`]), as on a device without
++/// `dualSrcBlend` (the Mali-G720's compiler crashes on the same passes).
++pub(crate) fn uses_first_alpha(
+     index: u32,
+     colors: &[Option<ColorAttachmentDescriptor>],
+     p: &DeviceProfile,
+@@ -178,7 +183,10 @@ pub(crate) fn bgr10_uses_first_alpha(
+     let Some(a) = colors.get(index as usize).copied().flatten() else {
+         return false;
+     };
+-    if a.pixel_format != PixelFormat::BGR10XR {
++    if !matches!(
++        a.pixel_format,
++        PixelFormat::BGR10XR | PixelFormat::BGRA10XR
++    ) {
+         return false;
+     }
+     let max = u64::from(p.fields().limits.max_fragment_dual_src_attachments);
+@@ -187,14 +195,14 @@ pub(crate) fn bgr10_uses_first_alpha(
+ }
+ 
+ /// Whether `BGR10_XR` attachment `index` of `colors` on `p` actually writes clamped source alpha
+-/// into output 0's alpha lane for its blend: [`bgr10_uses_first_alpha`] holds, blending is active
++/// into output 0's alpha lane for its blend (for `BGRA10_XR`, blends with no second output): [`uses_first_alpha`] holds, blending is active
+ /// beyond storing the source, and the color destination factor reads the source alpha.
+-pub(crate) fn bgr10_first_alpha_blend(
++pub(crate) fn first_alpha_blend(
+     index: u32,
+     colors: &[Option<ColorAttachmentDescriptor>],
+     p: &DeviceProfile,
+ ) -> bool {
+-    if !bgr10_uses_first_alpha(index, colors, p) {
++    if !uses_first_alpha(index, colors, p) {
+         return false;
+     }
+     let Some(a) = colors.get(index as usize).copied().flatten() else {
+@@ -204,6 +212,9 @@ pub(crate) fn bgr10_first_alpha_blend(
+         return false;
+     }
+     let b = ExtendedUnormBlend::of(&a);
++    if four(a.pixel_format) {
++        return !b.stores_source(a.pixel_format);
++    }
+     !b.stores_source(a.pixel_format)
+         && weighs(b.rgb_operation)
+         && matches!(
+@@ -212,6 +223,13 @@ pub(crate) fn bgr10_first_alpha_blend(
+         )
+ }
+ 
++/// Whether a blend of an attachment of `pf` may read a second output on `p`: the device has
++/// dual-source blending, and the pipeline's shape does not keep `BGRA10_XR` from it
++/// (`first_alpha`, [`uses_first_alpha`]).
++fn second_output(pf: PixelFormat, first_alpha: bool, p: &DeviceProfile) -> bool {
++    p.fields().fragment.dual_src_blend && !(first_alpha && four(pf))
++}
++
+ /// Where Vulkan reads Metal's destination factor `f` of the color (`alpha` false) or alpha
+ /// terms at an attachment of `pf`; `None` where it does not. Where `first_alpha` holds on
+ /// `BGR10_XR`, source-alpha destination factors read output 0's alpha lane (`Read::Alpha`)
+@@ -324,7 +342,7 @@ pub(crate) fn covered_on(
+ ) -> bool {
+     fixed_plane_multiply(pf, b, p)
+         || reads(pf, b, first_alpha).is_some_and(|(reads, _)| {
+-            p.fields().fragment.dual_src_blend
++            second_output(pf, first_alpha, p)
+                 || !reads.iter().any(|r| matches!(r, Read::Synthesized(..)))
+         })
+ }
+@@ -543,7 +561,7 @@ pub(crate) fn extended_blend(
+ 
+ /// [`extended_blend`] where `first_alpha` lets `BGR10_XR` read source-alpha destination factors
+ /// from output 0's alpha lane (`SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA`) without dual-source blending
+-/// ([`bgr10_uses_first_alpha`]).
++/// ([`uses_first_alpha`]).
+ pub(crate) fn extended_blend_for(
+     a: &ColorAttachmentDescriptor,
+     first_alpha: bool,
+@@ -626,7 +644,7 @@ pub(crate) fn extended_blend_with(
+         dst_alpha,
+         alpha_op,
+     };
+-    if state.reads_second_output() && !p.fields().fragment.dual_src_blend {
++    if state.reads_second_output() && !second_output(pf, first_alpha, p) {
+         return Err(Unsupported::needs(
+             Feature::DualSourceBlending,
+             Capability::Feature(VkFeature::DualSrcBlend),
+diff --git a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
+index 3f4a7659ec337fc0349cc8300a46c2c54f632f90..15b4eeba448758f1df474a95a20fdfcaa061f0ae 100644
+--- a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
++++ b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
+@@ -411,7 +411,7 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
+ 
+     // Single BGR10_XR attachment on a dual-source profile keeps dual-source blending.
+     let single = [Some(bgr)];
+-    assert!(!bgr10_uses_first_alpha(0, &single, &p));
++    assert!(!uses_first_alpha(0, &single, &p));
+ 
+     // Two attachments, within a driver's reported limit, still take the first alpha: a driver
+     // reporting dual-source blending for several attachments need not compile it (Mali-G715).
+@@ -421,8 +421,8 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
+         Some(bgr),
+         Some(ColorAttachmentDescriptor::new(PixelFormat::RGBA16Float)),
+     ];
+-    assert!(bgr10_uses_first_alpha(0, &two, &wide));
+-    assert!(!bgr10_uses_first_alpha(0, &single, &wide));
++    assert!(uses_first_alpha(0, &two, &wide));
++    assert!(!uses_first_alpha(0, &single, &wide));
+ 
+     // Three-attachment pass (e.g. CoreGraphics [BGR10_XR, RGBA16Float, R32Float]) exceeds
+     // max_dual_src_attachments = 1 and switches to first_alpha.
+@@ -431,7 +431,7 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
+         Some(ColorAttachmentDescriptor::new(PixelFormat::RGBA16Float)),
+         Some(ColorAttachmentDescriptor::new(PixelFormat::R32Float)),
+     ];
+-    assert!(bgr10_uses_first_alpha(0, &three, &p));
++    assert!(uses_first_alpha(0, &three, &p));
+ 
+     for (name, dst_f, want_dst) in [
+         (
+@@ -472,7 +472,7 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
+         crate::pipeline::testing::profile_without("runtime-floor", &[VkFeature::DualSrcBlend])
+             .expect("profile");
+     assert!(!floor.fields().fragment.dual_src_blend);
+-    assert!(bgr10_uses_first_alpha(0, &single, &floor));
++    assert!(uses_first_alpha(0, &single, &floor));
+     let b = extended_blend_for(&bgr, true, &floor)
+         .expect("no dual_src_blend")
+         .expect("a blend");
+@@ -559,3 +559,38 @@ fn bgra10_xr_source_over_takes_the_shader_s_blend_without_dual_source_blending()
+     let constant = ExtendedUnormBlend::of(&a);
+     assert!(!shader_blend_supported(pf, &constant, false, &without));
+ }
++
++/// `BGRA10_XR`'s source-over in a pass of several color attachments takes the shader's blend even
++/// where the driver reports dual-source blending for them all; alone, it stays Vulkan's.
++#[test]
++fn bgra10_xr_beside_other_attachments_reads_no_second_output() {
++    use BlendFactor as F;
++    let pf = PixelFormat::BGRA10XR;
++    let mut p = crate::pipeline::testing::profile("moltenvk-m3").expect("profile");
++    p.edit(|f| f.limits.max_fragment_dual_src_attachments = 8);
++    let mut a = ColorAttachmentDescriptor::new(pf);
++    a.blending_enabled = true;
++    a.source_rgb_blend_factor = F::One;
++    a.destination_rgb_blend_factor = F::OneMinusSourceAlpha;
++    a.source_alpha_blend_factor = F::One;
++    a.destination_alpha_blend_factor = F::OneMinusSourceAlpha;
++    let alone = [Some(a)];
++    assert!(!uses_first_alpha(0, &alone, &p));
++    assert!(!first_alpha_blend(0, &alone, &p));
++    let beside = [
++        Some(ColorAttachmentDescriptor::new(PixelFormat::BGR10A2Unorm)),
++        Some(ColorAttachmentDescriptor::new(PixelFormat::RG16Float)),
++        Some(a),
++    ];
++    assert!(uses_first_alpha(2, &beside, &p));
++    assert!(first_alpha_blend(2, &beside, &p));
++    let b = ExtendedUnormBlend::of(&a);
++    assert!(covered_on(pf, &b, false, &p));
++    assert!(!covered_on(pf, &b, true, &p));
++    assert!(shader_blend_supported(pf, &b, true, &p));
++    // The form with no in-place read is refused by name, and the runtime keeps the other alone.
++    let Err(Error::Unsupported(u)) = extended_blend_for(&a, true, &p) else {
++        panic!("a second output");
++    };
++    assert_eq!(u.feature, Feature::DualSourceBlending);
++}
+diff --git a/crates/metal2vulkan/src/pipeline/link/graphics.rs b/crates/metal2vulkan/src/pipeline/link/graphics.rs
+index a34d43b371014760ccfd86a05dfb12aeb1e48cd5..e56aabf3e9229f84e259cda8118b7cdd82f239f4 100644
+--- a/crates/metal2vulkan/src/pipeline/link/graphics.rs
++++ b/crates/metal2vulkan/src/pipeline/link/graphics.rs
+@@ -422,7 +422,7 @@ pub fn graphics_state(
+                         use vk::ColorComponentFlags as C;
+                         let color = index as u32;
+                         let written_here = written.contains(&color);
+-                        let first_alpha = crate::pipeline::extended_blend::bgr10_uses_first_alpha(
++                        let first_alpha = crate::pipeline::extended_blend::uses_first_alpha(
+                             color,
+                             &r.color_attachments,
+                             p,
+diff --git a/crates/metal2vulkan/src/pipeline/lower_inputs.rs b/crates/metal2vulkan/src/pipeline/lower_inputs.rs
+index c6f57582f7708f0d88b7a17ab4797ad3aba804e4..5cbe598de664530b88cc53b40002917b01454e2c 100644
+--- a/crates/metal2vulkan/src/pipeline/lower_inputs.rs
++++ b/crates/metal2vulkan/src/pipeline/lower_inputs.rs
+@@ -871,7 +871,8 @@ pub struct ExtendedUnormColor {
+     /// Whether a blended `BGR10_XR` output writes the clamped source alpha in its first output's
+     /// alpha lane (`SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA`) instead of synthesizing a dual-source
+     /// second output (`SRC1_ALPHA`), used when the pipeline shape cannot take dual-source
+-    /// blending (`pipeline::extended_blend::bgr10_uses_first_alpha`).
++    /// blending (`pipeline::extended_blend::uses_first_alpha`). On `BGRA10_XR`, whose alpha lane
++    /// is its own, whether that shape keeps the blend from a second output.
+     #[cfg_attr(feature = "serde", serde(default))]
+     pub first_alpha: bool,
+ }

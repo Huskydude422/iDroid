@@ -793,7 +793,21 @@ final class Gpu {
         int limit = RefreshMode.current(c).hz;
         if (limit > 0 && allowed > limit) allowed = limit;
         if (allowed >= 10) Collections.addAll(o, "--refresh", String.valueOf(Math.round(allowed)));
+        String soc = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MANUFACTURER : "";
+        if (!pacesFrames(soc, Math.round(allowed))) o.add("--no-frame-pace");
         return o;
+    }
+
+    /**
+     * Whether ikernel holds each picture for a later refresh when delivery looks late
+     * (kernel/frame_pace.h). On MediaTek's MT6899 (Mali-G720) at 120 Hz it kept pictures that were
+     * ready in 2 ms for one or two refreshes more: swiping between Home Screen pages ran at 107
+     * frames a second with it and without it, and answered a touch 8 to 17 ms sooner without. At
+     * 60 Hz the same phone needs it (59 frames a second with it, 49 without), and other chips at a
+     * high rate were not measured, so both keep it.
+     */
+    static boolean pacesFrames(String socManufacturer, int hz) {
+        return hz < 90 || !"mediatek".equalsIgnoreCase(socManufacturer);
     }
 
     /**

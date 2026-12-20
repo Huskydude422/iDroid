@@ -62,3 +62,5 @@ bundle-retain-command-buffer-handlers-via-_Block_cop.patch
 Android-give-the-Vulkan-platform-a-pipeline-answers-.patch
 test-model-single-sample-2D-render-attachments-in-th.patch
 bundle-read-a-thin-Mach-O-of-an-Apple-GPU-as-a-Metal.patch
+rt-an-XR-sRGB-render-target-is-held-in-half-floats.patch
+rt-sRGB-textures-over-a-4-2-0-photo-surface-are-made.patch
