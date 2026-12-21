@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "gpu.h"
+#include "identity.h"
 #include "ipc.h"
 #include "log.h"
 #include "memobj.h"
@@ -44,9 +45,25 @@ constexpr uint64_t kState2 = 0x2000;        // the second shared block (timestam
 
 // State every client reads through the pointer at reply + 8 (offsets from
 // IOSurface.framework's accessors).
-constexpr uint64_t kStRegistryId = 0x0, kStSeed = 0xc, kStUseCount = 0x18,
-                   kStAttachSeed = 0x20, kStAttachSize = 0x28, kStDisplayable = 0x2d,
-                   kStBulk = 0x34;  // the bulk attachments: kBulkAttachments bytes
+constexpr uint64_t kStRegistryId = 0x0, kStSeed = 0xc;
+// The rest moved after iOS 15 (Darwin 21), whose framework reads a 32-bit use count at 0x14, the
+// values' seed and size at 0x18 and 0x20, the displayable byte at 0x25, the protection options
+// at 0x28 and the bulk attachments, the first 0x70 bytes of today's, at 0x30. Its methods
+// differ too: the values' argument (IOSurfaceValueArgs) has no flags (an 8-byte header), method
+// 27 takes the 0x70 bytes, how many the caller has at 0x70, which changed at 0x78 and the
+// surface at 0x80, and the lock and unlock are methods 2 and 3, not traps.
+struct StateLayout {
+  bool v1;  // iOS 15
+  uint64_t use_count;
+  bool use_count_64;
+  uint64_t attach_seed, attach_size, displayable, bulk, bulk_size, value_header;
+};
+const StateLayout& st() {
+  static const StateLayout layout = identity::ios() && identity::darwin_major() < 22
+                                        ? StateLayout{true, 0x14, false, 0x18, 0x20, 0x25, 0x30, 0x70, 8}
+                                        : StateLayout{false, 0x18, true, 0x20, 0x28, 0x2d, 0x34, kBulkAttachments, 12};
+  return layout;
+}
 // ikernel's own word at the state page's end, which no client reads: nonzero once the GPU was
 // asked to work on the surface in place, so its CPU locks go to the GPU's host.
 constexpr uint64_t kStOnGpu = kStatePage - 8;
@@ -892,15 +909,15 @@ struct SurfacePin {
 
   // Callers check state_addr != 0 before updating or reading attachment metadata.
   uint32_t bump_attach_state(uint32_t size) const {
-    uint32_t cur = word(state_addr, kStAttachSeed)->load();
+    uint32_t cur = word(state_addr, st().attach_seed)->load();
     uint32_t seed = (cur | 1u) + 2u;
-    word(state_addr, kStAttachSize)->store(size);
-    word(state_addr, kStAttachSeed)->store(seed);
+    word(state_addr, st().attach_size)->store(size);
+    word(state_addr, st().attach_seed)->store(seed);
     return seed;
   }
 
   uint32_t read_attach_seed() const {
-    uint32_t s = word(state_addr, kStAttachSeed)->load();
+    uint32_t s = word(state_addr, st().attach_seed)->load();
     return s ? s : 3;
   }
 
@@ -922,6 +939,22 @@ int32_t lookup(uint32_t id, std::vector<uint8_t>& out) {
   }
   Local l;
   if (!attach(id, p.alloc_size, false, &l, in_ram, ram_at)) { drop_global(id); return kIOReturnNoMemory; }
+  reply(p, id, l, out);
+  return 0;
+}
+
+// The lock result of a surface this process has mapped, taking no reference (iOS 15's lock
+// returns it).
+int32_t current_reply(uint32_t id, std::vector<uint8_t>& out) {
+  Props p;
+  {
+    shm::Hold h(g->lock);
+    Surface* s = find(id);
+    if (!s) return kIOReturnNotFound;
+    p = s->p;
+  }
+  Local l;
+  if (!local(id, &l)) return kIOReturnNotFound;
   reply(p, id, l, out);
   return 0;
 }
@@ -1203,12 +1236,78 @@ void set_bulk_attachments(uint8_t* at, const uint8_t* from, uint64_t have, uint6
 
 // The same in the state page of surface id, where every client reads them.
 static int32_t change_bulk_attachments(uint32_t id, const uint8_t* from, uint64_t have, uint64_t changed) {
-  if (have > kBulkAttachments) return kIOReturnBadArgument;
+  if (have > st().bulk_size) return kIOReturnBadArgument;
   Local l;
   if (!local(id, &l)) return kIOReturnNotFound;
   shm::Hold h(g->lock);  // two processes changing different ones
-  set_bulk_attachments(reinterpret_cast<uint8_t*>(l.addr + kStBulk), from, have, changed);
+  set_bulk_attachments(reinterpret_cast<uint8_t*>(l.addr + st().bulk), from, have, changed);
   return 0;
+}
+
+void fit_limits(std::vector<uint8_t>& limits, size_t size) {
+  // Method 13's record before the 64-bit sizes (iOS 15 asks for 24 bytes): the two alignment
+  // masks, then the bytes per row, width and height as 32-bit values, and the version at 0x16.
+  if (size != 24 || limits.size() != 40) return;
+  std::vector<uint8_t> v1(24, 0);
+  memcpy(v1.data(), limits.data(), 8);
+  for (int i = 0; i < 3; ++i) {
+    uint64_t wide;
+    memcpy(&wide, limits.data() + 8 + 8 * i, 8);
+    const uint32_t narrow = wide > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(wide);
+    memcpy(v1.data() + 8 + 4 * i, &narrow, 4);
+  }
+  memcpy(v1.data() + 0x16, limits.data() + 0x22, 2);
+  limits.swap(v1);
+}
+
+void fit_lock_result(std::vector<uint8_t>& reply, size_t size) {
+  // The lock result before the 64-bit sizes (iOS 15 asks for 0xf60 bytes: a 0x60-byte header
+  // and up to 32 plane records of 0x78), at the offsets its IOSurface.framework's accessors read
+  // (the client keeps it at +0x60): the pixels, state and second block as now, then 32-bit
+  // values, and the planes' width, height, base, offset, bytes per row and size.
+  if (size != 0xf60 || reply.size() < 0x88 + 0x98) return;
+  const uint8_t* b = reply.data();
+  auto get64 = [&](size_t off) { uint64_t v; memcpy(&v, b + off, 8); return v; };
+  auto get32 = [&](size_t off) { uint32_t v; memcpy(&v, b + off, 4); return v; };
+  auto narrow = [](uint64_t v) { return v > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(v); };
+  const uint32_t planes = get32(0x58);
+  const uint32_t n = planes ? (planes > 32 ? 32 : planes) : 1;
+  if (reply.size() < 0x88 + n * 0x98ull) return;
+  std::vector<uint8_t> v1(0x60 + n * 0x78ull, 0);
+  uint8_t* o = v1.data();
+  auto put64 = [&](size_t off, uint64_t v) { memcpy(o + off, &v, 8); };
+  auto put32 = [&](size_t off, uint32_t v) { memcpy(o + off, &v, 4); };
+  memcpy(o, b, 0x18);                  // pixels, state, second block
+  put32(0x18, get32(0x18));            // id
+  put32(0x1c, narrow(get64(0x20)));    // allocation size
+  put32(0x20, narrow(get64(0x28)));    // width
+  put32(0x24, narrow(get64(0x30)));    // height
+  put32(0x28, narrow(get64(0x38)));    // bytes per row
+  put32(0x2c, narrow(get64(0x40)));    // offset
+  put32(0x30, get32(0x48));            // pixel format
+  put32(0x38, planes);                 // plane count
+  memcpy(o + 0x40, b + 0x60, 4);       // bytes per element, element width and height
+  put32(0x44, get32(0x64));            // cache mode
+  if (const uint64_t state = get64(0x08))  // the seed, which unlock also gives
+    put32(0x48, reinterpret_cast<std::atomic<uint32_t>*>(state + kStSeed)->load());
+  put64(0x58, get64(0x78));            // trace id
+  for (uint32_t i = 0; i < n; ++i) {
+    const size_t from = 0x88 + i * 0x98ull, to = 0x60 + i * 0x78ull;
+    // Extended pixels (right, bottom, left, top), which IOSurfaceClientGetExtendedPixelsOfPlane
+    // reads at 0x68: in record zero even with no planes, as above. Without them a process
+    // that looks the surface up (mediaserverd decoding HEIC tiles for Settings) sees a
+    // buffer too narrow for the padded tile and fails it.
+    memcpy(o + to + 0x68, b + from + 0x88, 16);
+    if (!planes) break;
+    put32(to + 0x00, narrow(get64(from + 0x00)));  // width
+    put32(to + 0x04, narrow(get64(from + 0x08)));  // height
+    put32(to + 0x08, narrow(get64(from + 0x10)));  // base
+    put32(to + 0x0c, narrow(get64(from + 0x18)));  // offset
+    put32(to + 0x10, narrow(get64(from + 0x20)));  // bytes per row
+    put32(to + 0x14, narrow(get64(from + 0x28)));  // size
+    memcpy(o + to + 0x18, b + from + 0x30, 4);     // bytes per element, element width and height
+  }
+  reply.swap(v1);
 }
 
 int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::string& struct_in,
@@ -1264,7 +1363,7 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       }
       uint64_t rid = 0x100001000ull + id;
       memcpy(reinterpret_cast<void*>(l.addr + kStRegistryId), &rid, 8);
-      *reinterpret_cast<uint8_t*>(l.addr + kStDisplayable) = 1;
+      *reinterpret_cast<uint8_t*>(l.addr + st().displayable) = 1;
       word(l, kStSeed)->store(1);
       reply(p, id, l, struct_out);
       ILOG(kMissing, "IOSurface create id %u %llux%llu fmt %#x planes %u size %#llx at %#llx", id,
@@ -1313,12 +1412,36 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       out[0] = port;
       return 0;
     }
+    case 1: case 14: case 15: {  // iOS 15: release, increment and decrement the use count (id)
+      if (!st().v1 || in.empty()) {
+        ILOG(kMissing, "IOSurface: unsupported selector %u (in=%zu struct_in=%zu)", selector, in.size(), struct_in.size());
+        return kIOReturnUnsupported;
+      }
+      const uint64_t p[3] = {in[0], 0, 0};
+      return static_cast<int32_t>(trap(selector == 1 ? 5 : selector - 14, p));
+    }
+    case 2: case 3: {  // iOS 15: lock -> lock result, unlock -> u32 seed ({u32 id, u32 options, u32})
+      if (!st().v1 || struct_in.size() < 8) {
+        ILOG(kMissing, "IOSurface: unsupported selector %u (in=%zu struct_in=%zu)", selector, in.size(), struct_in.size());
+        return kIOReturnUnsupported;
+      }
+      uint32_t args[2];
+      memcpy(args, struct_in.data(), sizeof args);
+      uint32_t seed = 0;
+      const uint64_t p[3] = {args[0], args[1], reinterpret_cast<uint64_t>(&seed)};
+      if (uint64_t r = trap(selector, p)) return static_cast<int32_t>(r);
+      if (selector == 2) return current_reply(args[0], struct_out);
+      struct_out.resize(4);
+      memcpy(struct_out.data(), &seed, 4);
+      return 0;
+    }
     case 9: {  // set_value(IOSurfaceValueArgs: u32 id, u32 pad, u32 flags, OSSerializeBinary) -> u32 seed
-      if (struct_in.size() < 16) return kIOReturnBadArgument;
+      const size_t hdr = st().value_header;
+      if (struct_in.size() < hdr + 4) return kIOReturnBadArgument;
       uint32_t id = 0;
       memcpy(&id, struct_in.data(), 4);
       std::vector<KvEntry> updates;
-      if (!oss_parse_set_value(reinterpret_cast<const uint8_t*>(struct_in.data() + 12), struct_in.size() - 12,
+      if (!oss_parse_set_value(reinterpret_cast<const uint8_t*>(struct_in.data() + hdr), struct_in.size() - hdr,
                                updates)) {
         return kIOReturnBadArgument;
       }
@@ -1346,13 +1469,14 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       memcpy(struct_out.data(), &seed, 4);
       return 0;
     }
-    case 10: {  // get_value(IOSurfaceValueArgs: u32 id, u32 pad, u32 flags, cstr key) -> 12B hdr + OSSerialize
-      if (struct_in.size() < 13) return kIOReturnBadArgument;
+    case 10: {  // get_value(IOSurfaceValueArgs: u32 id, u32 pad, u32 flags, cstr key) -> header + OSSerialize
+      const size_t hdr = st().value_header;
+      if (struct_in.size() < hdr + 1) return kIOReturnBadArgument;
       uint32_t id = 0;
       memcpy(&id, struct_in.data(), 4);
-      size_t max_k = struct_in.size() - 12;
-      size_t klen = strnlen(reinterpret_cast<const char*>(struct_in.data() + 12), max_k);
-      std::string key(reinterpret_cast<const char*>(struct_in.data() + 12), klen);
+      size_t max_k = struct_in.size() - hdr;
+      size_t klen = strnlen(reinterpret_cast<const char*>(struct_in.data() + hdr), max_k);
+      std::string key(reinterpret_cast<const char*>(struct_in.data() + hdr), klen);
       uint32_t seed = 3;
       std::vector<KvEntry> entries;
       {
@@ -1375,19 +1499,22 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
         struct_out.clear();
         return 0;
       }
-      struct_out.resize(12 + payload.size());
-      uint32_t hdr[3] = {seed, seed, 0};
-      memcpy(struct_out.data(), hdr, 12);
-      memcpy(struct_out.data() + 12, payload.data(), payload.size());
+      // The reply's header is as long as the argument's: iOS 15's framework reads the values
+      // from byte 8 and the seed at 4, today's from 12.
+      struct_out.resize(hdr + payload.size());
+      uint32_t out_hdr[3] = {seed, seed, 0};
+      memcpy(struct_out.data(), out_hdr, hdr);
+      memcpy(struct_out.data() + hdr, payload.data(), payload.size());
       return 0;
     }
     case 11: {  // remove_value(IOSurfaceValueArgs: u32 id, u32 pad, u32 flags, cstr key) -> u32 seed
-      if (struct_in.size() < 13) return kIOReturnBadArgument;
+      const size_t hdr = st().value_header;
+      if (struct_in.size() < hdr + 1) return kIOReturnBadArgument;
       uint32_t id = 0;
       memcpy(&id, struct_in.data(), 4);
-      size_t max_k = struct_in.size() - 12;
-      size_t klen = strnlen(reinterpret_cast<const char*>(struct_in.data() + 12), max_k);
-      std::string key(reinterpret_cast<const char*>(struct_in.data() + 12), klen);
+      size_t max_k = struct_in.size() - hdr;
+      size_t klen = strnlen(reinterpret_cast<const char*>(struct_in.data() + hdr), max_k);
+      std::string key(reinterpret_cast<const char*>(struct_in.data() + hdr), klen);
       uint32_t seed = 3;
       {
         SurfacePin pin(id);
@@ -1418,12 +1545,13 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       // IOSurface.framework's argument (IOSurfaceClientSetBulkAttachments): the attachments, how
       // many of their bytes the caller has at 0x88, which of them changed at 0x90, the surface at
       // 0x98. There is no call to read them: every client does so in the state page.
-      if (struct_in.size() < 0xa0) return kIOReturnBadArgument;
+      const size_t at = st().v1 ? 0x70 : 0x88;  // where the attachments end
+      if (struct_in.size() < at + 0x14) return kIOReturnBadArgument;
       uint64_t have, changed;
       uint32_t id;
-      memcpy(&have, struct_in.data() + 0x88, 8);
-      memcpy(&changed, struct_in.data() + 0x90, 8);
-      memcpy(&id, struct_in.data() + 0x98, 4);
+      memcpy(&have, struct_in.data() + at, 8);
+      memcpy(&changed, struct_in.data() + at + 8, 8);
+      memcpy(&id, struct_in.data() + at + 0x10, 4);
       return change_bulk_attachments(id, reinterpret_cast<const uint8_t*>(struct_in.data()), have, changed);
     }
     // Properties and bookkeeping the kernel only stores: purgeable state, ownership,
@@ -1443,14 +1571,17 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
     case 0: case 1: {  // increment / decrement the global use count (id, category)
       Local l;
       if (!local(id, &l)) return static_cast<uint32_t>(kIOReturnNotFound);
-      auto* n = reinterpret_cast<std::atomic<uint64_t>*>(l.addr + kStUseCount);
-      if (index == 0) {
-        n->fetch_add(1);
-      } else {
-        uint64_t cur = n->load(std::memory_order_acquire);
-        while (cur != 0 && !n->compare_exchange_weak(cur, cur - 1, std::memory_order_acq_rel,
-                                                     std::memory_order_acquire)) {}
-      }
+      auto count = [&](auto* n) {
+        if (index == 0) {
+          n->fetch_add(1);
+        } else {
+          auto cur = n->load(std::memory_order_acquire);
+          while (cur != 0 && !n->compare_exchange_weak(cur, cur - 1, std::memory_order_acq_rel,
+                                                       std::memory_order_acquire)) {}
+        }
+      };
+      if (st().use_count_64) count(reinterpret_cast<std::atomic<uint64_t>*>(l.addr + st().use_count));
+      else count(word(l, st().use_count));
       return 0;
     }
     case 2: case 3: {  // lock / unlock (id, options, seed*): writers change the seed
@@ -1486,7 +1617,7 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
     case 8:  // remove bridged values
       return 0;
     case 9:  // remove bulk attachments (id, which: the mask of method 27)
-      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, kBulkAttachments, p[1]));
+      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, st().bulk_size, p[1]));
     default:
       ILOG(kMissing, "IOSurface trap %u", index);
       return static_cast<uint32_t>(kIOReturnUnsupported);

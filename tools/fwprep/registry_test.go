@@ -405,6 +405,59 @@ func TestFuseStateIsThePhonesAlone(t *testing.T) {
 	}
 }
 
+// The first iPhone SE is a phone at @2x whose iOS 15 asks the product node whether it may
+// hactivate; no other device is told it may, and only the SE's registry has its stamp.
+func TestSEHactivation(t *testing.T) {
+	tree := func(model string) *dtNode {
+		return &dtNode{
+			props: []dtProp{{name: "model", value: []byte(model + "\x00")}},
+			children: []*dtNode{
+				{props: []dtProp{{name: "name", value: []byte("chosen\x00")}}},
+				{props: []dtProp{{name: "name", value: []byte("product\x00")}}},
+			},
+		}
+	}
+	var find func(n *regNode, name string) *regNode
+	find = func(n *regNode, name string) *regNode {
+		if n.name == name {
+			return n
+		}
+		for _, c := range n.children {
+			if f := find(c, name); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	node := func(model, name string) vDict {
+		n := find(buildRegistry(tree(model), false), name)
+		if n == nil {
+			t.Fatalf("%s: no %s", model, name)
+		}
+		return n.props
+	}
+	if v, i := node(seDevice, "product").get("allow-hactivation"); i < 0 || !bytes.Equal([]byte(v.(vData)), u32(1)) {
+		t.Errorf("SE: allow-hactivation = %v, want 1", v)
+	}
+	if v, i := node(seDevice, "chosen").get("display-scale"); i < 0 || !bytes.Equal([]byte(v.(vData)), u32(2)) {
+		t.Errorf("SE: display-scale = %v, want 2", v)
+	}
+	if v, i := node(seDevice, "chosen").get("effective-production-status-ap"); i < 0 || !bytes.Equal([]byte(v.(vData)), u32(0)) {
+		t.Errorf("SE: effective-production-status-ap = %v, want the demoted state", v)
+	}
+	for _, model := range []string{"iPhone14,7", "iPhone11,8", "iPad14,1", "Watch7,1"} {
+		if _, i := node(model, "product").get("allow-hactivation"); i >= 0 {
+			t.Errorf("%s: allow-hactivation was added", model)
+		}
+	}
+	if got := stampFor(tree(seDevice)); got != seRegistryVersion {
+		t.Errorf("stampFor(SE) = %q, want %q", got, seRegistryVersion)
+	}
+	if got := stampFor(tree("iPhone11,8")); got != registryVersion {
+		t.Errorf("stampFor(XR) = %q, want %q", got, registryVersion)
+	}
+}
+
 // The motion sensors' services are the phone's: nothing feeds a watch's.
 func TestMotionServicesAreThePhonesAlone(t *testing.T) {
 	tree := func(model string) *dtNode {

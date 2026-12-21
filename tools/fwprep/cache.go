@@ -55,6 +55,7 @@ type codePatch struct {
 	cpuSubcache string // when set, validate here and apply privately on the CPU only
 	cpuApp      bool   // gate on the app's Metal device, not the window server's
 	always      bool   // apply privately on iOS with or without a GPU (alwaysFile), with cpuSubcache
+	withGPU     bool   // not a GPU disable: kept where ikernel restores a cache's list for its GPU
 	phone       bool   // only on the known phone cache, plus the known pad if alsoPad
 	alsoPad     bool   // the same target verified in padCacheUUID
 	addr        uint64
@@ -938,6 +939,15 @@ var seCodePatches = []codePatch{
 	{addr: 0x183EB6950, expect: []uint32{0xD10143FF}, words: []uint32{branch(0x183EB6950, 0x184093BEC)}},
 	// CAMetalContextCreate() waits for an accelerator service there is none of: NULL at once.
 	{addr: 0x183F71D04, expect: []uint32{0xA9BE4FF4, 0xA9017BFD}, words: []uint32{0xD2800000, 0xD65F03C0}},
+	// WallpaperKit WKLogicalScreenClassString names the wallpapers made for this screen from its
+	// size in points: "320w-568h@2x~iphone" on the SE. The panel takes the phone's own shape, a
+	// taller screen of 320 points by more than 568, and no still is made for that class: the
+	// default resolves to none ("falling back to synthesized wallpaper", Solid Black) and
+	// Settings' Stills collection is empty. Take the height as 568 points, in place of the
+	// Display Zoom branch the SE has none of (cbz w21; bl; mov v8, v0; mov v9, v1 becomes
+	// movz/movk x9 = 568.0; fmov d9, x9; nop). SpringBoard fills the taller screen with it.
+	{addr: 0x1AECBDA38, withGPU: true, expect: []uint32{0x34000095, 0x9400003F, 0x4EA01C08, 0x4EA11C29},
+		words: []uint32{0xD2E81029, 0xF2D80009, 0x9E670129, 0xD503201F}},
 }
 
 // The patches of 22H390's cache (iPhone11,8), by unslid address in it.
@@ -1071,7 +1081,7 @@ var replaced struct {
 func saveReplaced(dir string) error {
 	replaced.Lock()
 	defer replaced.Unlock()
-	if replaced.uuid == "" || len(replaced.words) == 0 {
+	if replaced.uuid == "" {
 		return nil
 	}
 	path := filepath.Join(dir, restoreFile)
@@ -1079,7 +1089,11 @@ func saveReplaced(dir string) error {
 	for a, w := range replaced.words {
 		words[a] = w
 	}
-	if b, err := os.ReadFile(path); err == nil {
+	b, err := os.ReadFile(path)
+	if err != nil && len(words) == 0 {
+		return nil
+	}
+	if err == nil {
 		lines := strings.Split(string(b), "\n")
 		if len(lines) > 0 && lines[0] == "uuid "+replaced.uuid {
 			for _, l := range lines[1:] {
@@ -1088,6 +1102,14 @@ func saveReplaced(dir string) error {
 				if n, _ := fmt.Sscanf(l, "%x %x", &a, &w); n == 2 {
 					words[a] = w
 				}
+			}
+		}
+	}
+	// A patch kept with the GPU is never put back, also where an earlier fwprep kept its words.
+	for _, p := range patchesByCache[replaced.uuid] {
+		if p.withGPU {
+			for i := range p.words {
+				delete(words, p.addr+uint64(i)*4)
 			}
 		}
 	}
@@ -1326,7 +1348,7 @@ func applyCodePatches(b []byte) (int, error) {
 	replaced.Lock()
 	for _, l := range todo {
 		for i, w := range l.p.words {
-			if replaced.uuid != "" {
+			if replaced.uuid != "" && !l.p.withGPU {
 				replaced.words[l.p.addr+uint64(i)*4] = le.Uint32(b[l.off+uint64(i)*4:])
 			}
 			le.PutUint32(b[l.off+uint64(i)*4:], w)
@@ -1575,7 +1597,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-12\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device
+	phoneCachePatchVersion = "phone-13\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen
 )
 
 func refreshCachePatches(root string) error {

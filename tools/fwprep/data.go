@@ -151,7 +151,7 @@ func prepareData(root, ikernel string, lockscreen bool, islandFill string) error
 	if err := ensureOwnJobs(root); err != nil {
 		return err
 	}
-	return disableDaemons(filepath.Join(v, "db/com.apple.xpc.launchd"), isWatch(root))
+	return disableDaemonsBut(filepath.Join(v, "db/com.apple.xpc.launchd"), isWatch(root), launchdKeptLabels(root))
 }
 
 const (

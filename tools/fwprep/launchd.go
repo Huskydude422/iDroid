@@ -576,10 +576,24 @@ func hasAppCryptex(root string) bool {
 }
 
 func launchdPruneStamp(root string) string {
+	stamp := launchdPruneVersion
 	if !isWatch(root) && !hasAppCryptex(root) {
-		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp\n"
+		stamp = strings.TrimSuffix(stamp, "\n") + "-noapp\n"
 	}
-	return launchdPruneVersion
+	if len(launchdKeptLabels(root)) > 0 {
+		stamp = strings.TrimSuffix(stamp, "\n") + "-kept\n"
+	}
+	return stamp
+}
+
+// launchdKeptLabels are disabled labels a root's system still needs. iOS 15's heard also
+// answers the RTT (TTY) settings, which SpringBoard asks for on its main thread at each status
+// bar update and waits 3 s for each answer: without it SpringBoard never gets to draw.
+func launchdKeptLabels(root string) map[string]bool {
+	if m := systemMajor(root); m > 0 && m < 16 && !isWatch(root) && !isMac(root) {
+		return map[string]bool{"com.apple.accessibility.heard": true}
+	}
+	return nil
 }
 
 func jobProgram(job map[string]any) string {
@@ -673,7 +687,7 @@ func pruneLaunchdCache(root string) error {
 		return origErr
 	}
 
-	pruneLaunchdDocWith(doc, watch, appCryptex)
+	pruneLaunchdDocKeeping(doc, watch, appCryptex, launchdKeptLabels(root))
 	if jobs, ok := doc["LaunchDaemons"].(map[string]any); origErr == nil && !watch && (!ok || !hasNativeJobs(jobs)) {
 		return fmt.Errorf("launchd.plist.orig has no usable LaunchDaemons after pruning; restore the matching firmware's original and retry")
 	}
@@ -767,10 +781,18 @@ func pruneLaunchdDoc(doc map[string]any) { pruneLaunchdDocWith(doc, false, true)
 func pruneLaunchdDocFor(doc map[string]any, watch bool) { pruneLaunchdDocWith(doc, watch, true) }
 
 func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
+	pruneLaunchdDocKeeping(doc, watch, appCryptex, nil)
+}
+
+// pruneLaunchdDocKeeping prunes as pruneLaunchdDocWith, leaving the jobs of kept (disabled
+// labels the system still needs) in place to start on demand.
+func pruneLaunchdDocKeeping(doc map[string]any, watch, appCryptex bool, kept map[string]bool) {
 	if lds, ok := doc["LaunchDaemons"].(map[string]any); ok {
 		disabled := map[string]bool{}
 		for _, l := range disabledLabels(watch) {
-			disabled[l] = true
+			if !kept[l] {
+				disabled[l] = true
+			}
 		}
 		for key, rawJob := range lds {
 			job, ok := rawJob.(map[string]any)
@@ -1057,7 +1079,14 @@ func jobCmd(args []string) (result error) {
 		}
 	}
 	stageErr := stageSystemApps(*root)
-	jobErr := disableDaemonsBut(filepath.Join(*root, "private/var/db/com.apple.xpc.launchd"), isWatch(*root), restored)
+	enabled := map[string]bool{}
+	for l := range restored {
+		enabled[l] = true
+	}
+	for l := range launchdKeptLabels(*root) {
+		enabled[l] = true
+	}
+	jobErr := disableDaemonsBut(filepath.Join(*root, "private/var/db/com.apple.xpc.launchd"), isWatch(*root), enabled)
 	if jobErr == nil {
 		jobErr = pruneLaunchdCache(*root)
 	}

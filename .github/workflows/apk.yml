@@ -125,6 +125,8 @@ jobs:
               IOS_MIN=27.0 scripts/build-$s.sh
             }
           done
+          # The iPhone SE's (iOS 15, arm64): what does not build there it goes without.
+          scripts/build-guest-ios15.sh
       - name: Metal bundles
         if: steps.bundle.outputs.cache-hit != 'true'
         run: |
@@ -145,7 +147,7 @@ jobs:
         run: |
           mkdir -p build/ios
           tar -cf build/ios/ios.tar -C build camera guest-audio guest-audio-mac guest-gamepad guest-installer guest-dns \
-            guest-location guest-notify \
+            guest-location guest-notify guest-ios15 \
             gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
             gpu/bundle-mac/reims-graphics.bundle \
             $(cd build && ls -d gpu/bundle-ios15/reims-graphics.bundle 2>/dev/null)

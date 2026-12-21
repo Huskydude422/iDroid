@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -981,6 +982,28 @@ func TestReplacedWordsAreKeptBesideTheCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := read(), "uuid bb\n1000 00000044\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	// The SE's wallpaper screen-class patch is not a GPU disable: never put back, also where
+	// an earlier fwprep kept its words, and with nothing replaced in this run.
+	var kept codePatch
+	for _, p := range seCodePatches {
+		if p.withGPU {
+			kept = p
+		}
+	}
+	if kept.addr == 0 {
+		t.Fatal("the SE's list has no patch kept with the GPU")
+	}
+	old := fmt.Sprintf("uuid %s\n%x 00000011\n%x 00000077\n", seCacheUUID, 0x183EB6950, kept.addr)
+	if err := os.WriteFile(filepath.Join(dir, restoreFile), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set(seCacheUUID, map[uint64]uint32{})
+	if err := saveReplaced(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(), fmt.Sprintf("uuid %s\n%x 00000011\n", seCacheUUID, 0x183EB6950); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
@@ -4138,5 +4161,46 @@ func TestPruneSpaceAttributiondClearsDeviceTreeLimit(t *testing.T) {
 	other := daemons["/System/Library/LaunchDaemons/com.apple.otherd.plist"].(map[string]any)
 	if _, ok := other["_LimitLoadToDeviceTree"]; !ok {
 		t.Fatalf("unrelated daemon lost _LimitLoadToDeviceTree: %#v", other)
+	}
+}
+
+// iOS 15's heard answers the RTT settings SpringBoard waits for: kept there, on demand, and
+// still taken out of a newer system's cache.
+func TestHeardKeptOnIOS15(t *testing.T) {
+	const label = "com.apple.accessibility.heard"
+	for _, tc := range []struct {
+		version string
+		kept    bool
+	}{{"15.8.8", true}, {"18.7.12", false}, {"27.2.1", false}} {
+		root := t.TempDir()
+		cs := filepath.Join(root, "System/Library/CoreServices")
+		if err := os.MkdirAll(cs, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		sv := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>ProductName</key><string>iPhone OS</string><key>ProductVersion</key><string>` +
+			tc.version + `</string></dict></plist>`
+		if err := os.WriteFile(filepath.Join(cs, "SystemVersion.plist"), []byte(sv), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := launchdKeptLabels(root)[label]; got != tc.kept {
+			t.Errorf("%s: heard kept = %v, want %v", tc.version, got, tc.kept)
+		}
+		doc := map[string]any{"LaunchDaemons": map[string]any{
+			"heard.plist": map[string]any{"Label": label, "RunAtLoad": true,
+				"MachServices": map[string]any{label: true}},
+		}}
+		pruneLaunchdDocKeeping(doc, false, true, launchdKeptLabels(root))
+		job, ok := doc["LaunchDaemons"].(map[string]any)["heard.plist"].(map[string]any)
+		if ok != tc.kept {
+			t.Errorf("%s: heard in the cache = %v, want %v", tc.version, ok, tc.kept)
+		}
+		if ok {
+			if _, eager := job["RunAtLoad"]; eager {
+				t.Errorf("%s: heard kept RunAtLoad", tc.version)
+			}
+		}
+		if strings.Contains(launchdPruneStamp(root), "-kept") != tc.kept {
+			t.Errorf("%s: stamp %q", tc.version, launchdPruneStamp(root))
+		}
 	}
 }

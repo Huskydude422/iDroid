@@ -287,7 +287,11 @@ func syncRestoredJobs(root string, restored map[string]bool) error {
 	}
 	disabled := map[string]bool{}
 	there := false
+	kept := launchdKeptLabels(root)
 	for _, l := range disabledLabels(isWatch(root)) {
+		if kept[l] {
+			continue // pruneLaunchdCache leaves it in the cache: the system needs it
+		}
 		disabled[l] = true
 		// (A label is ASCII, and stored as it is written: most caches have none of them.)
 		there = there || bytes.Contains(raw, []byte(l))

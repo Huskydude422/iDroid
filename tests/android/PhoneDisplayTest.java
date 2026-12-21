@@ -170,14 +170,23 @@ public final class PhoneDisplayTest {
             throw new AssertionError("stock sizes");
     }
 
-    /** The first iPhone SE's display: 320 pt at 2x, its own 640 x 1136, on any panel. */
+    /**
+     * The first iPhone SE's display: 320 pt at 2x, as tall as the phone's screen is for that
+     * width (as the iPhone 14's), from 844:390 to 21:9.
+     */
     private static void checkSe() {
         PhoneDisplay.Model se = PhoneDisplay.Model.SE;
-        PhoneDisplay stock = new PhoneDisplay(-1, 0, false, 1268, 2756, se);
-        if (stock.points != 320 || stock.scale != 2 || !stock.spec().equals("640x1136@2") || !stock.standard()
-                || stock.xr || stock.model != se)
-            throw new AssertionError("SE stock " + stock.spec());
-        if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError("SE stock is no override");
+        PhoneDisplay tall = new PhoneDisplay(-1, 0, false, 1268, 2756, se);
+        if (tall.points != 320 || tall.scale != 2 || !tall.spec().equals("640x1392@2") || tall.standard()
+                || tall.xr || tall.model != se)
+            throw new AssertionError("SE on a 1268 x 2756 phone " + tall.spec());
+        PhoneDisplay passed = tall.effective(java.util.Collections.emptyList());
+        if (passed == null || !passed.spec().equals("640x1392@2"))
+            throw new AssertionError("the SE's tall screen is passed to ikernel");
+        if (!new PhoneDisplay(320, 2, false, 1080, 1920, se).spec().equals("640x1384@2"))
+            throw new AssertionError("SE on a 16:9 phone: no shorter than 844:390");
+        if (!new PhoneDisplay(320, 2, false, 1080, 2400, se).spec().equals("640x1424@2"))
+            throw new AssertionError("SE on a 20:9 phone");
         if (new PhoneDisplay(390, PhoneDisplay.AUTO, false, 1080, 2340, se).points != 320)
             throw new AssertionError("SE has its one width");
         if (new PhoneDisplay(320, 2).standard() || new PhoneDisplay(414, 2, false, 0, 0, PhoneDisplay.Model.XR)

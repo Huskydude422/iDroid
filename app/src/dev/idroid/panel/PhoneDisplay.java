@@ -114,9 +114,12 @@ final class PhoneDisplay {
         // Round in points first so both backing scales have the same layout and even pixels.
         // Extend the iPhone layout on tall phones, up to 21:9. Keep the stock
         // layout on tablets, foldable inner displays and unusually long screens, and always on
-        // the XR and the SE, whose screens are their own.
-        float ratio = shortSide > 0 && own ? (float) longSide / shortSide : 0;
-        if (!own) ratio = (float) model.height / model.points;
+        // the XR, whose iOS 18 lays its status bar out only for screens it knows. The SE's
+        // 4-inch screen (16:9) would fill a phone's with wide bars above and below: its iOS 15
+        // takes a taller one as the iPhone 14's does, with the X's artwork subtype or without.
+        boolean tall = own || model == Model.SE;
+        float ratio = shortSide > 0 && tall ? (float) longSide / shortSide : 0;
+        if (!tall) ratio = (float) model.height / model.points;
         else if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
         height = 2 * Math.round(points * ratio / 2) * scale;
     }

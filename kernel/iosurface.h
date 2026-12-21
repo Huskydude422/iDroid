@@ -63,6 +63,12 @@ void port_gone(uint32_t id);
 // Returns an IOReturn; struct_out is resized to the bytes produced.
 int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::string& struct_in,
                const Props* props, std::vector<uint64_t>& out, std::vector<uint8_t>& struct_out);
+// Method 13's limits in the layout of a caller that asks for `size` bytes (24: before the
+// sizes were 64-bit).
+void fit_limits(std::vector<uint8_t>& limits, size_t size);
+// A create or lookup reply (lock result) in the layout of a caller that asks for `size` bytes
+// (0xf60: before the sizes were 64-bit).
+void fit_lock_result(std::vector<uint8_t>& reply, size_t size);
 
 // iokit_user_client_trap on IOSurfaceRoot: index and its arguments. Returns an IOReturn.
 uint64_t trap(uint32_t index, const uint64_t* p);

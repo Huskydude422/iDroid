@@ -368,6 +368,8 @@ bool audit_session_in_use(int32_t asid);
 // Whether a sandbox profile has been applied to a process (at spawn, or by itself).
 void set_sandboxed();
 bool sandboxed(int32_t pid);
+// Whether the Sandbox policy refuses the process a lookup of this global Mach service name.
+bool mach_lookup_denied(int32_t pid, const char* name);
 // Whether the running executable image carries a container-bypass entitlement (published at
 // exec in shared process state so remote sandbox_check queries use the running image's policy
 // even if the executable on disk is later replaced).

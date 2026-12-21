@@ -5021,7 +5021,22 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         options = rd.u32();
       }
       Value snapshot;
-      const Value* v = node_properties(node, snapshot, &object_generation).get(nm.c_str());
+      const Value& props = node_properties(node, snapshot, &object_generation);
+      const Value* v = props.get(nm.c_str());
+      // XNU answers this name with the entry's property names, an array (copyPropertyKeys).
+      // iOS 15's MobileGestalt asks chosen, product and sep for it before it reads their
+      // properties (the fuse state among them), and takes none for no properties.
+      Value keys;
+      if (!v && nm == "IORegistryEntryPropertyKeys") {
+        keys.t = Value::kArray;
+        for (const DictEntry& e : props.dict) {
+          Value k;
+          k.t = Value::kString;
+          k.s = e.first;
+          keys.arr.push_back(std::move(k));
+        }
+        v = &keys;
+      }
       if (options & 2) {
         for (int c = g_nodes[node].parent; c >= 0 && !v; c = g_nodes[c].parent)
           v = node_properties(c, snapshot).get(nm.c_str());
@@ -5600,6 +5615,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           out.ret = r;
           return true;
         }
+        if (selector == 0 || selector == 2 || selector == 4 || selector == 34)
+          iosurface::fit_lock_result(so, ool_addr && ool_out ? ool_out : inband_out);
         if (ool_addr && ool_out) {
           if (so.size() > ool_out) {
             out.ret = kIOReturnNoSpace;
@@ -5612,6 +5629,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           ool_written = so.size();
           inband_out = 0;
         } else {
+          if (selector == 13) iosurface::fit_limits(so, inband_out);
           if (selector == 10 && so.size() > inband_out) {
             out.ret = kIOReturnNoSpace;
             return true;

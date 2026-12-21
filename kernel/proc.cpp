@@ -179,6 +179,8 @@ struct Proc {
   bool task_gone;                 // its task (port space) has been destroyed
   bool sandboxed;                 // a sandbox profile was applied to it (inherited); see set_sandboxed
   bool sandbox_bypass;            // running executable has container-bypass entitlement (set at exec)
+  bool daemon_profile;            // running executable's signature names a profile of its own, not an
+                                  // app's container profile (set at exec); see mach_lookup_denied
   bool tweak_injected;            // managed opt-in injector applied by ikernel
   uint8_t tweak_daemon;           // 1 + its entry in Table::tweak_daemons, where it was applied as to a
                                   // daemon a tweak names (by the name it was started under)
@@ -506,6 +508,20 @@ void adopt_persona(Proc& p, const uint32_t* info) {
   p.persona = info[0];
   if (info[1] & 0x10000) p.cred.ruid = p.cred.euid = p.cred.svuid = info[2];
   if (info[1] & 0x20000) p.cred.rgid = p.cred.egid = p.cred.svgid = info[3];
+}
+
+// posix_spawn's POSIX credentials (_posix_spawn_posix_cred_info: flags, uid, gid, ngroups,
+// groups[16], login), how launchd gives a job its UserName/GroupName where it puts the process
+// in no persona (iOS 15's launchd: SpringBoard and Setup as mobile). Flags as the persona's:
+// POSIX_SPAWN_POSIX_CRED_UID 0x10000, _GID 0x20000, _GROUPS 0x40000 (_LOGIN 0x80000).
+void adopt_posix_cred(Proc& p, const uint32_t* info) {
+  if (info[0] & 0x10000) p.cred.ruid = p.cred.euid = p.cred.svuid = info[1];
+  if (info[0] & 0x20000) p.cred.rgid = p.cred.egid = p.cred.svgid = info[2];
+  if (info[0] & 0x40000) {
+    const uint32_t n = std::min<uint32_t>(info[3], 16);
+    p.cred.ngroups = n;
+    for (uint32_t i = 0; i < n; ++i) p.cred.groups[i] = info[4 + i];
+  }
 }
 
 Proc* by_host_pid(int32_t hp) {
@@ -1333,12 +1349,14 @@ static void publish_dyld(const loader::Image& dyld, bool notify_exec) {
   // such a process does not count as sandboxed (LaunchServices lets it map its database).
   static const char* const kProfileKeys[] = {"com.apple.private.sandbox.profile:embedded",
                                              "com.apple.private.sandbox.profile", "seatbelt-profiles"};
-  bool profile = strstr(resolved, kAppsDir) != nullptr;
+  const bool app = strstr(resolved, kAppsDir) != nullptr;
+  bool named = false, container = false;
   char value[128];
   for (const char* key : kProfileKeys)
-    if (trap::entitlement(resolved, key, value, sizeof value) && strcmp(value, "temporary-sandbox")) profile = true;
-  if (trap::entitlement(resolved, "com.apple.private.security.container-required", value, sizeof value)) profile = true;
-  if (profile) set_sandboxed();
+    if (trap::entitlement(resolved, key, value, sizeof value) && strcmp(value, "temporary-sandbox")) named = true;
+  if (trap::entitlement(resolved, "com.apple.private.security.container-required", value, sizeof value)) container = true;
+  if (app || named || container) set_sandboxed();
+  self().daemon_profile = named && !app && !container;
   sandbox::on_exec(resolved);
   probes_enable(only_matches(resolved));
   ThreadHost* th = current_thread();
@@ -2287,7 +2305,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
   char gpath[1024];
   if (int e = copy_in_spawn_path(a[1], gpath)) return trap::Sys::fail(e);
   char hpath[path::kMax], canonical[path::kMax], effective_cwd[path::kMax] = {};
-  uint64_t desc[12] = {};
+  uint64_t desc[14] = {};
   uint64_t attr = 0, fa_size = 0, fa = 0, pa = 0;
   short flags = 0;
   uint32_t sigdefault = 0;
@@ -2351,6 +2369,8 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
 
   uint32_t persona[4] = {};
   bool have_persona = false;
+  uint32_t posix_cred[20] = {};  // flags, uid, gid, ngroups, groups[16]
+  bool have_posix_cred = false;
   uint64_t spawn_coal[2] = {};
   bool spawn_sandbox = false;
   char spawn_container[512] = {};
@@ -2406,6 +2426,12 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
       have_persona = true;
       ILOG(kLoad, "posix_spawn %s: persona id %u flags %#x uid %u gid %u", gpath, persona[0], persona[1],
            persona[2], persona[3]);
+    }
+    if (desc[12] >= sizeof posix_cred && desc[13] && vm::range_in_guest(desc[13], sizeof posix_cred)) {
+      memcpy(posix_cred, reinterpret_cast<void*>(desc[13]), sizeof posix_cred);
+      have_posix_cred = posix_cred[0] != 0;
+      ILOG(kLoad, "posix_spawn %s: posix cred flags %#x uid %u gid %u groups %u", gpath, posix_cred[0],
+           posix_cred[1], posix_cred[2], posix_cred[3]);
     }
   }
   bool setexec = flags & 0x40;
@@ -2472,9 +2498,10 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
     pid = self().pid;
     slot = self().task;
     pslot = g_self;
-    if (have_persona) {
+    if (have_persona || have_posix_cred) {
       shm::Hold h(g->lock);
-      adopt_persona(self(), persona);
+      if (have_persona) adopt_persona(self(), persona);
+      if (have_posix_cred) adopt_posix_cred(self(), posix_cred);
     }
     if (spawn_sandbox) self().sandboxed = true;
     if (spawn_container[0]) {
@@ -2519,6 +2546,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
     }
     p.has_container.store(p.container[0] != '\0', std::memory_order_release);
     if (have_persona) adopt_persona(p, persona);
+    if (have_posix_cred) adopt_posix_cred(p, posix_cred);
     reset_watch_slot(pslot);
     self().forks++;
     fork_wakes.add_watchers(self());  // NOTE_FORK for the processes that follow this one
@@ -2776,6 +2804,7 @@ trap::Sys fork() {
     snprintf(p.cwd, sizeof p.cwd, "%s", (cur_cwd && cur_cwd[0]) ? cur_cwd : "/");
     p.sandboxed = self().sandboxed;
     p.sandbox_bypass = self().sandbox_bypass;
+    p.daemon_profile = self().daemon_profile;
     {
       shm::Hold ch(self().container_lock);
       memcpy(p.container, self().container, sizeof p.container);
@@ -2959,6 +2988,21 @@ bool sandboxed(int32_t pid) {
       !strcmp(p->path, "/usr/libexec/locationd"))
     return false;
   return p && p->sandboxed;
+}
+
+// A daemon's own profile allows the Mach services the daemon uses, and no others. Profiles
+// are not evaluated here, so every lookup is answered as allowed, with one exception that
+// programs act on. Before Foundation saves a file atomically, it asks whether the process
+// may look up com.apple.FileCoordination, and it coordinates the save only if so. App
+// containers allow that lookup. A daemon's profile does not unless the daemon uses file
+// coordination. installd's does not: on its first boot, its coordinated saves would wait
+// on filecoordinationd, filecoordinationd on lsd for the file's type, and lsd, which
+// is building its database, on installd.
+bool mach_lookup_denied(int32_t pid, const char* name) {
+  if (strcmp(name, "com.apple.FileCoordination")) return false;
+  shm::Hold h(g->lock);
+  Proc* p = by_pid(pid);
+  return p && p->daemon_profile;
 }
 
 void set_sandbox_bypass(bool bypass) {

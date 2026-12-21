@@ -290,6 +290,18 @@ func xrAdded() map[string][]kv {
 	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
 }
 
+// What the first iPhone SE (iPhone8,4: the A9) adds to the phone's: iOS 15's activation asks the
+// product node whether the device may "hactivate", where the later firmware goes by the fuse
+// state alone. Without it the SE is not activated and SpringBoard stays in Setup. Its panel is
+// at @2x (640 x 1136, 320 x 568 points).
+func seAdded() map[string][]kv {
+	chosen := append([]kv{}, phoneAdded["chosen"]...)
+	return map[string][]kv{
+		"chosen":  append(chosen, kv{"display-scale", vData(u32(2))}),
+		"product": {{"allow-hactivation", vData(u32(1))}},
+	}
+}
+
 var deviceFills map[string][]byte
 var deviceAdded map[string][]kv
 
@@ -413,6 +425,9 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	}
 	if cstr(m) == "iPhone11,8" {
 		deviceFills, deviceAdded = xrFills, xrAdded()
+	}
+	if cstr(m) == seDevice {
+		deviceAdded = seAdded()
 	}
 	if devID != nil {
 		deviceFills = applyIdentityFills(deviceFills, devID)
@@ -923,9 +938,14 @@ const macRegistryVersion = "mac-6\n"
 // And of an iPad's tree.
 const padRegistryVersion = "pad-8\n"
 
+// And of the first iPhone SE's (seAdded), so that a change to it leaves the other phones' alone.
+const seRegistryVersion = "se-1\n"
+
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {
-	if m, _ := dt.prop("model"); strings.HasPrefix(cstr(m), "Watch") {
+	if m, _ := dt.prop("model"); cstr(m) == seDevice {
+		return seRegistryVersion
+	} else if strings.HasPrefix(cstr(m), "Watch") {
 		return watchRegistryVersion
 	} else if strings.HasPrefix(cstr(m), "Mac") {
 		return macRegistryVersion

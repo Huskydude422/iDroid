@@ -1233,7 +1233,11 @@ Sys do_mmap(const uint64_t* a) {
     return p > 0 ? static_cast<uint64_t>(p) : 4096ull;
   }();
   const bool code = !anon && !(flags & d::MAP_SHARED_) && (prot & PROT_EXEC);
-  const bool need_meta = !anon && !shared && off >= 0 && (code || host_page < vm::kPage);
+  // A read-only shared mapping gets the zero tail below too (SBRendererService on iOS 15 copies a
+  // wallpaper bitmap it maps so through the end of its last 16 KiB page); a writable one keeps the
+  // file's pages, through which the file can grow.
+  const bool tail_ok = !shared || !(prot & PROT_WRITE);
+  const bool need_meta = !anon && off >= 0 && (code || (host_page < vm::kPage && tail_ok));
   MapFileMeta meta{};
   void* r = map_file(reinterpret_cast<void*>(addr), len, code ? prot | PROT_WRITE : prot, lflags,
                      anon ? -1 : fd, anon ? 0 : off, need_meta ? &meta : nullptr);
@@ -1257,7 +1261,7 @@ Sys do_mmap(const uint64_t* a) {
   // mapping 8 KiB Spotlight index files with MAP_PRIVATE and a guard page at +16 KiB). Overlay
   // those sub-pages with private anonymous zero pages while leaving pages at or past
   // round_up(in_file) file-backed so out-of-range accesses still raise SIGBUS as on XNU.
-  if (meta.is_reg && meta.size > off && host_page < vm::kPage) {
+  if (meta.is_reg && meta.size > off && host_page < vm::kPage && tail_ok) {
     const vm::Range tail = vm::private_file_tail(static_cast<uint64_t>(meta.size - off), len, host_page);
     if (tail.hi > tail.lo) {
       void* p = reinterpret_cast<void*>(addr + tail.lo);
@@ -3718,6 +3722,15 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
         } else {
           char op[64];
           if (int e = copy_in_str(args[2], op, sizeof op)) return Sys::fail(e);
+          if (strcmp(op, "mach-lookup") == 0) {
+            // {filter type, service name}: libsandbox passes the filter as the kernel numbers it
+            // (iOS 15: 6 for a global name), so the name alone decides.
+            uint64_t extra[2] = {};
+            char name[128];
+            if (copy_in(extra, a[2] + sizeof args, sizeof extra) && extra[1] &&
+                copy_in_str(extra[1], name, sizeof name) == 0 && proc::mach_lookup_denied(target_pid, name))
+              result = 1;
+          }
           const bool is_read = strncmp(op, "file-read", 9) == 0;
           const bool is_write = strncmp(op, "file-write", 10) == 0;
           if (is_read || is_write) {

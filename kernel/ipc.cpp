@@ -3840,9 +3840,14 @@ int port_set_attributes(uint32_t name, int32_t flavor, const int32_t* info, uint
   if (!e->recv) return 17;  // KERN_INVALID_RIGHT
   if (flavor == 1 /*MACH_PORT_LIMITS_INFO*/) {
     if (!info || count < 1) return 4;  // KERN_INVALID_ARGUMENT
-    const uint32_t ql = static_cast<uint32_t>(info[0]);
-    if (ql > kMaxQlimit) return 18;  // KERN_INVALID_VALUE
+    uint32_t ql = static_cast<uint32_t>(info[0]);
     Port& p = g->ports[e->port];
+    // A new port's limit here is already the most XNU allows (its default is 5). A caller that
+    // reads the limit and asks for more (iOS 15's CoreMedia FigRPC client: the default plus 10)
+    // would get KERN_INVALID_VALUE where XNU grants it, and gives up on its connection to
+    // mediaserverd: keep such a port at the most. Any other value above it fails as on XNU.
+    if (ql > kMaxQlimit && p.qlimit == kDefaultQlimit && ql <= kDefaultQlimit + 1024) ql = kMaxQlimit;
+    if (ql > kMaxQlimit) return 18;  // KERN_INVALID_VALUE
     const uint32_t prev = p.qlimit;
     p.qlimit = ql;
     if (ql > prev && p.count < ql) on_queue_space(e->port);

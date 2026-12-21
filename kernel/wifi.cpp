@@ -592,9 +592,13 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
       req.req_val = 1;
       memcpy(gp<void>(arg), &req, sizeof req);
       return Sys::ok();
+    case 96:  // VIRTUAL_IF_ROLE
+      // en0 is the primary interface, not a virtual one, and a driver has no role to give for
+      // it. Apple80211GetIfListCopy (iOS 15's CoreWiFi, behind Settings' Wi-Fi switch) drops
+      // every interface that answers this, and with en0 gone it finds no Wi-Fi at all.
+      return Sys::fail(d::EOPNOTSUPP_);
     case 5:   // POWERSAVE
     case 18:  // INT_MIT
-    case 96:  // VIRTUAL_IF_ROLE (0 = primary infrastructure interface)
       req.req_val = 0;
       memcpy(gp<void>(arg), &req, sizeof req);
       return Sys::ok();

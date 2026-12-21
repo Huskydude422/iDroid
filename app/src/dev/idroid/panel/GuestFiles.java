@@ -64,9 +64,12 @@ final class GuestFiles {
             return;
         }
         if (device.iPhone()) MicLink.prepare(c, root.getParentFile());
-        copyCached(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
-        copyCached(c, "assets/daemons/", new File(root, "usr/libexec"));
-        copyCached(c, "assets/gamepad/", new File(root, "System/Library/HIDPlugins/ServiceFilters"));
+        // The iPhone SE's iOS 15 cannot load the arm64e builds for newer systems: it has its own
+        // (scripts/build-guest-ios15.sh), and goes without what a build of the app lacks.
+        String variant = device == Device.SE ? "-ios15" : "";
+        copyCached(c, "assets/audio" + variant + "/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
+        copyCached(c, "assets/daemons" + variant + "/", new File(root, "usr/libexec"));
+        copyCached(c, "assets/gamepad" + variant + "/", new File(root, "System/Library/HIDPlugins/ServiceFilters"));
         appCryptex(c, root, device);
         // With the launch daemons of the bootstrap's packages where that setting is on: a
         // boot without it (off, or a safe boot) runs none of them.
