@@ -50,7 +50,7 @@ enum { kSpeaker, kDeviceCount };
 #else
 enum {
   kObjPlugIn = kAudioObjectPlugInObject, kObjDevice = 2, kObjStream = 3, kObjActuator, kObjActuatorStream,
-  kObjMic, kObjInput, kObjSource, kObjTap, kObjTapAccess
+  kObjMic, kObjInput, kObjSource, kObjTap, kObjTapAccess, kObjMicGain
 };
 enum { kSpeaker, kActuator, kInput, kDeviceCount };  // the devices, as the arrays below have them
 #endif
@@ -73,6 +73,17 @@ enum { kSpeaker, kActuator, kInput, kDeviceCount };  // the devices, as the arra
 static atomic_uint gTapAccess;                    // the control's value, as last set
 #else
 #define HAS_TAP 0
+#endif
+
+// The microphone's gain, for the same server: a route that records sets the input's volume to
+// its tuning's default in decibels (25 for the built-in microphone), and with no volume control
+// on the device the range is [0, 0] and the route fails ("desiredVolume (25.000000) is greater
+// than the maximum decibel volume of the device"). The device has one, input, over a range
+// that takes it; the host's capture is already at its own level, so the value changes nothing.
+#define HAS_MIC_GAIN HAS_TAP
+#if HAS_MIC_GAIN
+#define kMicGainMaxDB 40.0f
+static _Atomic float gMicGainDB = 25.0f;
 #endif
 
 #define kDeviceUID CFSTR("Speaker")
@@ -446,6 +457,42 @@ static OSStatus tap_access_property(const AudioObjectPropertyAddress* a, UInt32 
 }
 #endif
 
+#if HAS_MIC_GAIN
+// The microphone's gain control (see HAS_MIC_GAIN): 0 to kMicGainMaxDB, the scalar linear in it.
+static OSStatus mic_gain_property(const AudioObjectPropertyAddress* a, UInt32 inSize, UInt32* outSize, void* out) {
+  switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass: PUT(AudioClassID, kAudioLevelControlClassID);
+    case kAudioObjectPropertyClass: PUT(AudioClassID, kAudioVolumeControlClassID);
+    case kAudioObjectPropertyOwner: PUT(AudioObjectID, kObjInput);
+    case kAudioObjectPropertyOwnedObjects: return put_array(a, 0, sizeof(AudioObjectID), inSize, outSize, out);
+    case kAudioControlPropertyScope: PUT(AudioObjectPropertyScope, kAudioObjectPropertyScopeInput);
+    case kAudioControlPropertyElement: PUT(AudioObjectPropertyElement, kAudioObjectPropertyElementMain);
+    case kAudioLevelControlPropertyScalarValue: PUT(Float32, atomic_load(&gMicGainDB) / kMicGainMaxDB);
+    case kAudioLevelControlPropertyDecibelValue: PUT(Float32, atomic_load(&gMicGainDB));
+    case kAudioLevelControlPropertyDecibelRange: {
+      static const AudioValueRange kRange = {0.0, (Float64)kMicGainMaxDB};
+      PUT(AudioValueRange, kRange);
+    }
+    case kAudioLevelControlPropertyConvertScalarToDecibels:
+    case kAudioLevelControlPropertyConvertDecibelsToScalar: {
+      *outSize = sizeof(Float32);
+      if (out) {
+        if (inSize < sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+        Float32 v = *(const Float32*)out;
+        if (a->mSelector == kAudioLevelControlPropertyConvertScalarToDecibels) {
+          v = (v < 0 ? 0 : v > 1 ? 1 : v) * kMicGainMaxDB;
+        } else {
+          v = (v < 0 ? 0 : v > kMicGainMaxDB ? kMicGainMaxDB : v) / kMicGainMaxDB;
+        }
+        *(Float32*)out = v;
+      }
+      return kAudioHardwareNoError;
+    }
+  }
+  return kAudioHardwareUnknownPropertyError;
+}
+#endif
+
 // The value of a property, or with out == NULL its size; kAudioHardwareUnknownPropertyError
 // for what the object does not have.
 static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress* a, UInt32 qualifierSize,
@@ -453,6 +500,12 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
 #if HAS_TAP
   if (object == kObjTap) return tap_property(a, inSize, outSize, out);
   if (object == kObjTapAccess) return tap_access_property(a, inSize, outSize, out);
+#endif
+#if HAS_MIC_GAIN
+  if (object == kObjMicGain) {
+    if (!mic_available()) return kAudioHardwareBadObjectError;
+    return mic_gain_property(a, inSize, outSize, out);
+  }
 #endif
   const bool output_side = a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeOutput;
 #if IDROID_AUDIO_MAC
@@ -574,8 +627,13 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
 #else
         case kAudioObjectPropertyOwnedObjects:
           if (input) {
+#if HAS_MIC_GAIN
+            static const AudioObjectID children[] = {kObjMic, kObjSource, kObjMicGain};
+#else
             static const AudioObjectID children[] = {kObjMic, kObjSource};
-            return put_array(children, present ? 2 : 0, sizeof(AudioObjectID), inSize, outSize, out);
+#endif
+            const UInt32 n = sizeof children / sizeof children[0];
+            return put_array(children, present ? n : 0, sizeof(AudioObjectID), inSize, outSize, out);
           }
 #if HAS_TAP
           if (index == kSpeaker) {  // the streams, then the tap's control (global)
@@ -606,8 +664,13 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
                              outSize, out);
           }
 #endif
+#if HAS_MIC_GAIN
+          static const AudioObjectID controls[2] = {kObjSource, kObjMicGain};
+          return put_array(controls, input && present ? 2 : 0, sizeof(AudioObjectID), inSize, outSize, out);
+#else
           static const AudioObjectID source = kObjSource;
           return put_array(&source, input && present, sizeof(AudioObjectID), inSize, outSize, out);
+#endif
         }
 #endif
         case kAudioDevicePropertyNominalSampleRate: PUT(Float64, kSampleRate);
@@ -756,6 +819,9 @@ static bool settable(AudioObjectID object, AudioObjectPropertySelector selector)
 #else
   if ((object == kObjInput || object == kObjMic) && !mic_available()) return false;
   if (HAS_TAP && object == kObjTapAccess) return selector == kAudioBooleanControlPropertyValue;
+  if (HAS_MIC_GAIN && object == kObjMicGain)
+    return mic_available() &&
+           (selector == kAudioLevelControlPropertyScalarValue || selector == kAudioLevelControlPropertyDecibelValue);
   if (object == kObjDevice || object == kObjActuator || object == kObjInput)
     return selector == kAudioDevicePropertyNominalSampleRate;
   if (object == kObjStream || object == kObjActuatorStream || object == kObjMic || (HAS_TAP && object == kObjTap))
@@ -871,6 +937,22 @@ static OSStatus SetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
       atomic_store(&gTapAccess, *(const UInt32*)inData != 0);
       os_log(gLog, "tap access %u", *(const UInt32*)inData != 0);
       return kAudioHardwareNoError;
+#endif
+#if HAS_MIC_GAIN
+    case kAudioLevelControlPropertyScalarValue:  // the microphone's gain: kept, not applied
+    case kAudioLevelControlPropertyDecibelValue: {
+      if (inDataSize != sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+      Float32 v = *(const Float32*)inData;
+      if (address->mSelector == kAudioLevelControlPropertyScalarValue) v *= kMicGainMaxDB;
+      atomic_store(&gMicGainDB, v < 0 ? 0 : v > kMicGainMaxDB ? kMicGainMaxDB : v);
+      if (gHost) {
+        const AudioObjectPropertyAddress changed[2] = {
+            {kAudioLevelControlPropertyScalarValue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+            {kAudioLevelControlPropertyDecibelValue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain}};
+        gHost->PropertiesChanged(gHost, kObjMicGain, 2, changed);
+      }
+      return kAudioHardwareNoError;
+    }
 #endif
     default: {  // the stream's format: there is one
       if (inDataSize != sizeof(AudioStreamBasicDescription)) return kAudioHardwareBadPropertySizeError;
