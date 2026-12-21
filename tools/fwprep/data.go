@@ -412,6 +412,9 @@ func clearLaunchServicesCaches(root string) error {
 // placeholder-backed apps still in /Applications are migrated into bundle containers once
 // and stale LaunchServices caches are cleared so lsd picks up their new container paths.
 func stageSystemApps(root string) error {
+	if systemMajor(root) == 15 {
+		return stageSystemAppsInApplications(root)
+	}
 	staged := filepath.Join(root, "private/var/staged_system_apps")
 	pruned := filepath.Join(staged, ".pruned")
 	apps := filepath.Join(root, "Applications")
@@ -490,6 +493,86 @@ func stageSystemApps(root string) error {
 		return err
 	}
 	return indexErr
+}
+
+// stageSystemAppsInApplications is stageSystemApps for iOS 15. Its installd lists an app in
+// a bundle container only with the install type SystemAppMigrator records when it installs
+// one (the container's BundleMetadata.plist, or the com.apple.installd.installType extended
+// attribute of the bundle); an app without it is left out, LaunchServices keeps the system's
+// placeholder for it, and the Home Screen and App Library show nothing. In /Applications
+// installd lists the removable apps with the system's own, ahead of their placeholders. So
+// there they go, and those an earlier fwprep put in bundle containers come back from them.
+// The price: like the system's own apps, they cannot be deleted from the Home Screen.
+func stageSystemAppsInApplications(root string) error {
+	staged := filepath.Join(root, "private/var/staged_system_apps")
+	pruned := filepath.Join(staged, ".pruned")
+	apps := filepath.Join(root, "Applications")
+	bundles := filepath.Join(root, "private/var/containers/Bundle/Application")
+	placeholders := filepath.Join(root, "System/Library/AppPlaceholders")
+
+	if entries, err := os.ReadDir(staged); err == nil {
+		for _, e := range entries {
+			if !strings.HasSuffix(e.Name(), ".app") {
+				continue
+			}
+			dst := filepath.Join(apps, e.Name())
+			if prunedPosterApps[e.Name()] {
+				dst = filepath.Join(pruned, e.Name())
+			}
+			if err := moveReplace(filepath.Join(staged, e.Name()), dst); err != nil {
+				return err
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+
+	entries, err := os.ReadDir(placeholders)
+	if os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	var existing map[string]string
+	cleared := false
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".app") || prunedPosterApps[name] {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(apps, name)); err == nil {
+			continue
+		}
+		id, err := appBundleID(filepath.Join(placeholders, name))
+		if err != nil {
+			continue
+		}
+		if existing == nil {
+			existing = existingBundleContainers(bundles)
+		}
+		dir, ok := existing[id]
+		if !ok {
+			continue
+		}
+		src := filepath.Join(dir, name)
+		if fi, err := os.Lstat(src); err != nil || !fi.IsDir() {
+			continue
+		}
+		// LaunchServices' database names the container: it is made again from installd's list.
+		if !cleared {
+			if err := clearLaunchServicesCaches(root); err != nil {
+				return fmt.Errorf("%w: %w", errLaunchIndex, err)
+			}
+			cleared = true
+		}
+		if err := os.Rename(src, filepath.Join(apps, name)); err != nil {
+			return err
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // markMigrated records the current firmware build as already migrated when no migration

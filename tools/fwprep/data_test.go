@@ -27,6 +27,76 @@ func writeTestApp(t *testing.T, dir, bundleID, version string) {
 	}
 }
 
+// On iOS 15 the removable apps live in /Applications: staged ones go there, and those an
+// earlier fwprep put in bundle containers come back, once, with LaunchServices' cache cleared.
+func TestStageSystemAppsIOS15(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "System/Library/CoreServices"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePlist(filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist"),
+		map[string]any{"ProductVersion": "15.8.8", "ProductBuildVersion": "19H422"}); err != nil {
+		t.Fatal(err)
+	}
+	staged := filepath.Join(root, "private/var/staged_system_apps")
+	bundles := filepath.Join(root, "private/var/containers/Bundle/Application")
+	placeholders := filepath.Join(root, "System/Library/AppPlaceholders")
+	writeTestApp(t, filepath.Join(staged, "Calculator.app"), "com.apple.calculator", "1")
+	writeTestApp(t, filepath.Join(staged, "EmojiPoster.app"), "com.apple.EmojiPoster", "1")
+	writeTestApp(t, filepath.Join(placeholders, "Calculator.app"), "com.apple.calculator", "1")
+	writeTestApp(t, filepath.Join(placeholders, "Weather.app"), "com.apple.weather", "1")
+	// Weather in a bundle container, as an earlier fwprep left it; a user's app beside it.
+	writeTestApp(t, filepath.Join(staged, "Weather.app"), "com.apple.weather", "1")
+	existing := existingBundleContainers(bundles)
+	if err := stageIntoBundleContainer(filepath.Join(staged, "Weather.app"), bundles, "com.apple.weather", existing, true); err != nil {
+		t.Fatal(err)
+	}
+	writeTestApp(t, filepath.Join(staged, "Apollo.app"), "com.example.apollo", "1")
+	if err := stageIntoBundleContainer(filepath.Join(staged, "Apollo.app"), bundles, "com.example.apollo", existing, true); err != nil {
+		t.Fatal(err)
+	}
+	weatherDir := existing["com.apple.weather"]
+	lsCache := filepath.Join(root, "private/var/containers/Data/System/UUID/Library/Caches/com.apple.LaunchServices-3027-v2.csstore")
+	if err := os.MkdirAll(filepath.Dir(lsCache), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lsCache, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := stageSystemApps(root); err != nil {
+		t.Fatalf("stageSystemApps: %v", err)
+	}
+	for _, app := range []string{"Calculator.app", "Weather.app"} {
+		if _, err := os.Stat(filepath.Join(root, "Applications", app, "Info.plist")); err != nil {
+			t.Errorf("%s not in /Applications: %v", app, err)
+		}
+	}
+	if _, err := os.Stat(weatherDir); !os.IsNotExist(err) {
+		t.Errorf("Weather's bundle container still there: %v", err)
+	}
+	if _, ok := existingBundleContainers(bundles)["com.example.apollo"]; !ok {
+		t.Error("a user's app left its bundle container")
+	}
+	if _, err := os.Stat(filepath.Join(staged, ".pruned", "EmojiPoster.app")); err != nil {
+		t.Errorf("poster proxy not pruned: %v", err)
+	}
+	if _, err := os.Stat(lsCache); !os.IsNotExist(err) {
+		t.Errorf("LaunchServices cache not cleared after the move: %v", err)
+	}
+
+	// Nothing left to move: the new cache stays.
+	if err := os.WriteFile(lsCache, []byte("fresh"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := stageSystemApps(root); err != nil {
+		t.Fatalf("second stageSystemApps: %v", err)
+	}
+	if _, err := os.Stat(lsCache); err != nil {
+		t.Errorf("fresh LaunchServices cache cleared on a run with nothing to move: %v", err)
+	}
+}
+
 func TestStageSystemApps(t *testing.T) {
 	root := t.TempDir()
 	staged := filepath.Join(root, "private/var/staged_system_apps")
