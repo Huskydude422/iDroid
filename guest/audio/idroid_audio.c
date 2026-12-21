@@ -50,7 +50,7 @@ enum { kSpeaker, kDeviceCount };
 #else
 enum {
   kObjPlugIn = kAudioObjectPlugInObject, kObjDevice = 2, kObjStream = 3, kObjActuator, kObjActuatorStream,
-  kObjMic, kObjInput, kObjSource, kObjTap
+  kObjMic, kObjInput, kObjSource, kObjTap, kObjTapAccess
 };
 enum { kSpeaker, kActuator, kInput, kDeviceCount };  // the devices, as the arrays below have them
 #endif
@@ -60,9 +60,17 @@ enum { kSpeaker, kActuator, kInput, kDeviceCount };  // the devices, as the arra
 // not add a speaker without one, as its policy has it ("TapStream is enabled by policy but
 // not found"); a phone's speaker amplifier gives back what it plays there. Here it is silence.
 // Built in only for iOS 15 (scripts/build-guest-ios15.sh): later servers want no such stream.
+//
+// A tap is hidden from a client the HAL has not let see it, and the server's aggregate device
+// then counts one input stream fewer than its route wants ("reported a different number of
+// streams than our internal usage template"). The server lets itself see it by setting the
+// device's kAudioDevicePropertyReferenceStreamEnabled ('tapd'), which the HAL turns into the
+// value of the device's boolean control of class 'evis': so the speaker has one, global.
 #if !IDROID_AUDIO_MAC && defined(IDROID_AUDIO_TAP) && IDROID_AUDIO_TAP
 #define HAS_TAP 1
-#define kAudioStreamPropertyIsTap 0x74617073  // 'taps'
+#define kAudioStreamPropertyIsTap 0x74617073      // 'taps'
+#define kTapAccessControlClassID 0x65766973       // 'evis'
+static atomic_uint gTapAccess;                    // the control's value, as last set
 #else
 #define HAS_TAP 0
 #endif
@@ -422,6 +430,20 @@ static OSStatus tap_property(const AudioObjectPropertyAddress* a, UInt32 inSize,
   }
   return kAudioHardwareUnknownPropertyError;
 }
+
+// The control that lets a client see the tap (see HAS_TAP).
+static OSStatus tap_access_property(const AudioObjectPropertyAddress* a, UInt32 inSize, UInt32* outSize, void* out) {
+  switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass: PUT(AudioClassID, kAudioBooleanControlClassID);
+    case kAudioObjectPropertyClass: PUT(AudioClassID, kTapAccessControlClassID);
+    case kAudioObjectPropertyOwner: PUT(AudioObjectID, kObjDevice);
+    case kAudioObjectPropertyOwnedObjects: return put_array(a, 0, sizeof(AudioObjectID), inSize, outSize, out);
+    case kAudioControlPropertyScope: PUT(AudioObjectPropertyScope, kAudioObjectPropertyScopeGlobal);
+    case kAudioControlPropertyElement: PUT(AudioObjectPropertyElement, kAudioObjectPropertyElementMain);
+    case kAudioBooleanControlPropertyValue: PUT(UInt32, atomic_load(&gTapAccess));
+  }
+  return kAudioHardwareUnknownPropertyError;
+}
 #endif
 
 // The value of a property, or with out == NULL its size; kAudioHardwareUnknownPropertyError
@@ -430,6 +452,7 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
                          const void* qualifier, UInt32 inSize, UInt32* outSize, void* out) {
 #if HAS_TAP
   if (object == kObjTap) return tap_property(a, inSize, outSize, out);
+  if (object == kObjTapAccess) return tap_access_property(a, inSize, outSize, out);
 #endif
   const bool output_side = a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeOutput;
 #if IDROID_AUDIO_MAC
@@ -554,6 +577,15 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
             static const AudioObjectID children[] = {kObjMic, kObjSource};
             return put_array(children, present ? 2 : 0, sizeof(AudioObjectID), inSize, outSize, out);
           }
+#if HAS_TAP
+          if (index == kSpeaker) {  // the streams, then the tap's control (global)
+            static const AudioObjectID all[3] = {kObjStream, kObjTap, kObjTapAccess};
+            if (a->mScope == kAudioObjectPropertyScopeInput)
+              return put_array(&all[1], 1, sizeof(AudioObjectID), inSize, outSize, out);
+            const UInt32 n = a->mScope == kAudioObjectPropertyScopeGlobal ? 3 : present;
+            return put_array(all, n, sizeof(AudioObjectID), inSize, outSize, out);
+          }
+#endif
           // fall through
         case kAudioDevicePropertyStreams:
 #if HAS_TAP
@@ -567,6 +599,13 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
 #endif
           return put_array(stream, present, sizeof(AudioObjectID), inSize, outSize, out);
         case kAudioObjectPropertyControlList: {
+#if HAS_TAP
+          if (index == kSpeaker) {
+            static const AudioObjectID access = kObjTapAccess;
+            return put_array(&access, a->mScope == kAudioObjectPropertyScopeGlobal, sizeof(AudioObjectID), inSize,
+                             outSize, out);
+          }
+#endif
           static const AudioObjectID source = kObjSource;
           return put_array(&source, input && present, sizeof(AudioObjectID), inSize, outSize, out);
         }
@@ -716,6 +755,7 @@ static bool settable(AudioObjectID object, AudioObjectPropertySelector selector)
   if (object == kObjMute) return selector == kAudioBooleanControlPropertyValue;
 #else
   if ((object == kObjInput || object == kObjMic) && !mic_available()) return false;
+  if (HAS_TAP && object == kObjTapAccess) return selector == kAudioBooleanControlPropertyValue;
   if (object == kObjDevice || object == kObjActuator || object == kObjInput)
     return selector == kAudioDevicePropertyNominalSampleRate;
   if (object == kObjStream || object == kObjActuatorStream || object == kObjMic || (HAS_TAP && object == kObjTap))
@@ -824,6 +864,13 @@ static OSStatus SetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
       if (prev != muted) notify_mute_changed();
       return kAudioHardwareNoError;
     }
+#endif
+#if HAS_TAP
+    case kAudioBooleanControlPropertyValue:  // the tap's control: the HAL keeps who may see it
+      if (inDataSize != sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
+      atomic_store(&gTapAccess, *(const UInt32*)inData != 0);
+      os_log(gLog, "tap access %u", *(const UInt32*)inData != 0);
+      return kAudioHardwareNoError;
 #endif
     default: {  // the stream's format: there is one
       if (inDataSize != sizeof(AudioStreamBasicDescription)) return kAudioHardwareBadPropertySizeError;
