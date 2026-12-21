@@ -458,6 +458,41 @@ func TestSEHactivation(t *testing.T) {
 	}
 }
 
+// Only the SE's registry leaves out the bluetooth node (iOS 15's bluetoothd would boot the chip
+// through BlueTool again every 30 s); the XR's and the phone's keep it.
+func TestSEBluetoothNode(t *testing.T) {
+	tree := func(model string) *dtNode {
+		return &dtNode{
+			props: []dtProp{{name: "model", value: []byte(model + "\x00")}},
+			children: []*dtNode{{
+				props: []dtProp{{name: "name", value: []byte("arm-io\x00")}},
+				children: []*dtNode{{props: []dtProp{{name: "name", value: []byte("bluetooth\x00")},
+					{name: "transport-encoding", value: u32(3)}}}},
+			}},
+		}
+	}
+	var has func(n *regNode, name string) bool
+	has = func(n *regNode, name string) bool {
+		if n.name == name {
+			return true
+		}
+		for _, c := range n.children {
+			if has(c, name) {
+				return true
+			}
+		}
+		return false
+	}
+	if has(buildRegistry(tree(seDevice), false), "bluetooth") {
+		t.Error("SE: the bluetooth node is still there")
+	}
+	for _, model := range []string{"iPhone14,7", "iPhone11,8"} {
+		if !has(buildRegistry(tree(model), false), "bluetooth") {
+			t.Errorf("%s: the bluetooth node was left out", model)
+		}
+	}
+}
+
 // The motion sensors' services are the phone's: nothing feeds a watch's.
 func TestMotionServicesAreThePhonesAlone(t *testing.T) {
 	tree := func(model string) *dtNode {

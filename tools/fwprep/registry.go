@@ -563,6 +563,13 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	// job and the telephony stack answers as on a Wi-Fi-only device, instead of waiting
 	// for a baseband that never boots.
 	drop(tree, "baseband")
+	// Nor a Bluetooth chip on iOS 15 (the SE): its bluetoothd boots the chip the tree's
+	// bluetooth node names through BlueTool, whose boot script waits for the Wi-Fi chip, times
+	// out after 30 s and is run again, forever. Later systems stay idle in a VM instead
+	// (kern.hv_vmm_present), which this bluetoothd does not ask.
+	if cstr(m) == seDevice {
+		drop(tree, "bluetooth")
+	}
 	// Display: the framebuffer service sits on the DeviceTree's display pipe (disp0), where
 	// IOMobileFramebuffer.framework looks for device_type and the panel properties.
 	if disp0 := find(tree, "disp0"); disp0 != nil {
@@ -939,7 +946,7 @@ const macRegistryVersion = "mac-6\n"
 const padRegistryVersion = "pad-8\n"
 
 // And of the first iPhone SE's (seAdded), so that a change to it leaves the other phones' alone.
-const seRegistryVersion = "se-1\n"
+const seRegistryVersion = "se-2\n" // 2: no bluetooth node
 
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {
