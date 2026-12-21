@@ -330,7 +330,7 @@ Sys open_camera(int flags, uint8_t stream) {
 // iOS starts the actuator: with no app there the haptics go nowhere. Each write is one IO
 // cycle of 16-bit samples, 48000 a second in one channel, taken whole or not at all.
 Sys open_haptic(int flags) {
-  if (strcmp(g_exe_path, "/usr/libexec/audiomxd") || (flags & O_ACCMODE) != O_WRONLY)
+  if (!identity::audio_server(g_exe_path) || (flags & O_ACCMODE) != O_WRONLY)
     return Sys::fail(d::EACCES_);
   sockaddr_un address{};
   address.sun_family = AF_UNIX;
@@ -375,7 +375,7 @@ bool is_microphone(int fd) {
 Sys open_microphone(int dflags, bool demand) {
   // Keep a reader on the demand pipe even when the panel loses focus. PCM is read-only.
   const int mode = demand ? d::O_RDWR_ : d::O_RDONLY_;
-  if (!identity::phone() || strcmp(g_exe_path, "/usr/libexec/audiomxd") ||
+  if (!identity::phone() || !identity::audio_server(g_exe_path) ||
       dflags != (mode | d::O_NONBLOCK_ | d::O_CLOEXEC_))
     return Sys::fail(d::EACCES_);
   char fifo[path::kMax];
@@ -973,7 +973,7 @@ Sys do_open(ThreadHost* th, int64_t dirfd, uint64_t p, int dflags, int mode) {
         "com.apple.audio.Core-Audio-Driver-Service.helper";
     bool allowed = identity::mac()
                        ? (!strcmp(g_exe_path, "/usr/sbin/coreaudiod") || !strcmp(g_exe_path, kMacDriverHelper))
-                       : !strcmp(g_exe_path, "/usr/libexec/audiomxd");
+                       : identity::audio_server(g_exe_path);
     if (!allowed) return Sys::fail(d::EPERM_);
     return host(hostlink::audio_open(lflags & O_CLOEXEC));
   }

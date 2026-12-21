@@ -28,6 +28,7 @@
 #include "darwin.h"
 #include "fileport.h"
 #include "gen/trap_names.inc"
+#include "identity.h"
 #include "shm.h"
 #include "trap.h"
 #include "vm.h"
@@ -378,7 +379,7 @@ void reset_after_fork() {
 }
 
 bool call(const char* path, int number, const uint64_t* args, Sys* result) {
-  if (!pipe || (!daemon(path) && strcmp(path, "/usr/libexec/audiomxd"))) return false;
+  if (!pipe || (!daemon(path) && !identity::audio_server(path))) return false;
   uint64_t release = 0;
   {
     shm::Hold hold(pipe->lock);

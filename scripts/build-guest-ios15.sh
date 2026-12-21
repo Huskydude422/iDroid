@@ -72,7 +72,8 @@ audio() {
     EXTRA="-idirafter $O/hal-headers"
   fi
   # shellcheck disable=SC2086
-  $CC $EXTRA -O1 -Wall -Wno-unused-parameter -bundle -framework CoreFoundation -framework CoreAudio -lobjc \
+  # IDROID_AUDIO_TAP: iOS 15's server takes no speaker without a tap stream (guest/audio).
+  $CC $EXTRA -DIDROID_AUDIO_TAP=1 -O1 -Wall -Wno-unused-parameter -bundle -framework CoreFoundation -framework CoreAudio -lobjc \
     guest/audio/idroid_audio.c -o "$D/iDroidAudio" &&
   codesign -f -s - "$D/iDroidAudio" &&
   cp guest/audio/Info.plist "$D/Info.plist"

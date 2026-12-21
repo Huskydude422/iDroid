@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The phone's audio devices, as the iOS audio server sees it: a CoreAudio server plug-in (the
-// public AudioServerPlugIn interface) that audiomxd's HAL loads from
+// public AudioServerPlugIn interface) that audiomxd's HAL (mediaserverd's before iOS 16) loads from
 // /Library/Audio/Plug-Ins/HAL beside the firmware's own drivers. On a phone the built-in
 // devices come from BuiltinAudioPlugin, over the kernel's IOAudio2 family; here there is no
 // such hardware, and this driver stands for it. The optional iPhone input is a separate
@@ -50,9 +50,21 @@ enum { kSpeaker, kDeviceCount };
 #else
 enum {
   kObjPlugIn = kAudioObjectPlugInObject, kObjDevice = 2, kObjStream = 3, kObjActuator, kObjActuatorStream,
-  kObjMic, kObjInput, kObjSource
+  kObjMic, kObjInput, kObjSource, kObjTap
 };
 enum { kSpeaker, kActuator, kInput, kDeviceCount };  // the devices, as the arrays below have them
+#endif
+
+// The speaker's tap: an input stream on the speaker device that says so with the property
+// 'taps' (global, a UInt32 that is not 0). iOS 15's audio server (Device_Speaker_Aspen) will
+// not add a speaker without one, as its policy has it ("TapStream is enabled by policy but
+// not found"); a phone's speaker amplifier gives back what it plays there. Here it is silence.
+// Built in only for iOS 15 (scripts/build-guest-ios15.sh): later servers want no such stream.
+#if !IDROID_AUDIO_MAC && defined(IDROID_AUDIO_TAP) && IDROID_AUDIO_TAP
+#define HAS_TAP 1
+#define kAudioStreamPropertyIsTap 0x74617073  // 'taps'
+#else
+#define HAS_TAP 0
 #endif
 
 #define kDeviceUID CFSTR("Speaker")
@@ -385,10 +397,40 @@ static OSStatus put_array(const void* items, UInt32 count, UInt32 item_size, UIn
   return kAudioHardwareNoError;
 }
 
+#if HAS_TAP
+// The speaker's tap stream: an input of the speaker's format, marked with 'taps'.
+static OSStatus tap_property(const AudioObjectPropertyAddress* a, UInt32 inSize, UInt32* outSize, void* out) {
+  const AudioStreamBasicDescription* format = speaker_format();
+  switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass: PUT(AudioClassID, kAudioObjectClassID);
+    case kAudioObjectPropertyClass: PUT(AudioClassID, kAudioStreamClassID);
+    case kAudioObjectPropertyOwner: PUT(AudioObjectID, kObjDevice);
+    case kAudioObjectPropertyOwnedObjects: return put_array(&format, 0, sizeof(AudioObjectID), inSize, outSize, out);
+    case kAudioStreamPropertyIsActive: PUT(UInt32, 1);
+    case kAudioStreamPropertyDirection: PUT(UInt32, 1);
+    case kAudioStreamPropertyTerminalType: PUT(UInt32, kAudioStreamTerminalTypeUnknown);
+    case kAudioStreamPropertyStartingChannel: PUT(UInt32, 1);
+    case kAudioStreamPropertyLatency: PUT(UInt32, 0);
+    case kAudioStreamPropertyIsTap: PUT(UInt32, 1);
+    case kAudioStreamPropertyVirtualFormat:
+    case kAudioStreamPropertyPhysicalFormat: PUT(AudioStreamBasicDescription, *format);
+    case kAudioStreamPropertyAvailableVirtualFormats:
+    case kAudioStreamPropertyAvailablePhysicalFormats: {
+      const AudioStreamRangedDescription kFormats[1] = {{*format, {kSampleRate, kSampleRate}}};
+      return put_array(kFormats, 1, sizeof(AudioStreamRangedDescription), inSize, outSize, out);
+    }
+  }
+  return kAudioHardwareUnknownPropertyError;
+}
+#endif
+
 // The value of a property, or with out == NULL its size; kAudioHardwareUnknownPropertyError
 // for what the object does not have.
 static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress* a, UInt32 qualifierSize,
                          const void* qualifier, UInt32 inSize, UInt32* outSize, void* out) {
+#if HAS_TAP
+  if (object == kObjTap) return tap_property(a, inSize, outSize, out);
+#endif
   const bool output_side = a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeOutput;
 #if IDROID_AUDIO_MAC
   static const AudioObjectID kDevices[kDeviceCount] = {kObjDevice};
@@ -513,7 +555,17 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
             return put_array(children, present ? 2 : 0, sizeof(AudioObjectID), inSize, outSize, out);
           }
           // fall through
-        case kAudioDevicePropertyStreams: return put_array(stream, present, sizeof(AudioObjectID), inSize, outSize, out);
+        case kAudioDevicePropertyStreams:
+#if HAS_TAP
+          if (index == kSpeaker) {  // the output, then the tap: the input side's one stream
+            static const AudioObjectID both[2] = {kObjStream, kObjTap};
+            if (a->mScope == kAudioObjectPropertyScopeInput)
+              return put_array(&both[1], 1, sizeof(AudioObjectID), inSize, outSize, out);
+            const UInt32 n = a->mScope == kAudioObjectPropertyScopeGlobal ? 2 : present;
+            return put_array(both, n, sizeof(AudioObjectID), inSize, outSize, out);
+          }
+#endif
+          return put_array(stream, present, sizeof(AudioObjectID), inSize, outSize, out);
         case kAudioObjectPropertyControlList: {
           static const AudioObjectID source = kObjSource;
           return put_array(&source, input && present, sizeof(AudioObjectID), inSize, outSize, out);
@@ -666,7 +718,7 @@ static bool settable(AudioObjectID object, AudioObjectPropertySelector selector)
   if ((object == kObjInput || object == kObjMic) && !mic_available()) return false;
   if (object == kObjDevice || object == kObjActuator || object == kObjInput)
     return selector == kAudioDevicePropertyNominalSampleRate;
-  if (object == kObjStream || object == kObjActuatorStream || object == kObjMic)
+  if (object == kObjStream || object == kObjActuatorStream || object == kObjMic || (HAS_TAP && object == kObjTap))
     return selector == kAudioStreamPropertyIsActive || selector == kAudioStreamPropertyVirtualFormat ||
            selector == kAudioStreamPropertyPhysicalFormat;
 #endif
@@ -952,6 +1004,9 @@ static OSStatus WillDoIOOperation(AudioServerPlugInDriverRef driver, AudioObject
 #if !IDROID_AUDIO_MAC
   if (device == kObjInput) *outWillDo = mic_available() && operation == kAudioServerPlugInIOOperationReadInput;
 #endif
+#if HAS_TAP
+  if (device == kObjDevice && operation == kAudioServerPlugInIOOperationReadInput) *outWillDo = true;  // the tap
+#endif
   *outWillDoInPlace = true;
   return kAudioHardwareNoError;
 }
@@ -982,6 +1037,12 @@ static OSStatus DoIOOperation(AudioServerPlugInDriverRef driver, AudioObjectID d
       write(gDemand, "R", 1);
       read(gMic, mainBuffer, size);
     }
+    return kAudioHardwareNoError;
+  }
+#endif
+#if HAS_TAP
+  if (operation == kAudioServerPlugInIOOperationReadInput && device == kObjDevice && stream == kObjTap) {
+    if (mainBuffer && frames) memset(mainBuffer, 0, (size_t)frames * speaker_format()->mBytesPerFrame);
     return kAudioHardwareNoError;
   }
 #endif

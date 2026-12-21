@@ -110,4 +110,8 @@ bool ios() { return phone() || strncmp(get().machine, "iPad", 4) == 0; }
 
 unsigned darwin_major() { return static_cast<unsigned>(atoi(get().os_release)); }
 
+bool audio_server(const char* path) {
+  return !strcmp(path, ios() && darwin_major() < 22 ? "/usr/sbin/mediaserverd" : "/usr/libexec/audiomxd");
+}
+
 }  // namespace idroid::identity

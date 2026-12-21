@@ -48,5 +48,8 @@ bool mac();
 bool ios();
 // Darwin's major version (kern.osrelease's first number): 24 for iOS 18, 27 for iOS 27.
 unsigned darwin_major();
+// Whether path is the program that hosts the audio HAL and its drivers (guest/audio): audiomxd
+// from iOS 16 (Darwin 22), mediaserverd before it.
+bool audio_server(const char* path);
 
 }  // namespace idroid::identity
