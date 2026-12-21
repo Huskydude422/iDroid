@@ -63,11 +63,26 @@ func prepareData(root, ikernel string, lockscreen bool, islandFill string) error
 	}
 
 	// The persona manifest restore leaves for usermanagerd: version 1, no users yet (it
-	// treats that as a first boot after erase install). Kept where it is. iOS 15's keybagd
-	// reads this file as its own and stops on this form of it; it writes one itself.
-	persona := filepath.Join(v, "keybags/persona.kb")
-	if _, err := os.Lstat(persona); os.IsNotExist(err) && systemMajor(root) != 15 {
-		if err := writePlist(persona, map[string]any{
+	// treats that as a first boot after erase install). Kept where it is.
+	//
+	// iOS 15 has no usermanagerd: keybagd keeps the personas, in a persona.kb of another form
+	// (a count and a blob), and makes them itself at its early-boot step (keybagd --init) when
+	// there is none. That step first reads the system keybag restore leaves: without one it
+	// asks for a reboot and stops, and nothing gets a persona (containermanagerd then waits
+	// for them for ever, and the window server for it). A keybag file with an xART entry is
+	// read as it is, unencrypted; its keys go to AppleKeyStore only when the kernel has no
+	// system keybag, and ikernel answers that it has one.
+	keybags := filepath.Join(v, "keybags")
+	if systemMajor(root) == 15 {
+		systembag := filepath.Join(keybags, "systembag.kb")
+		if _, err := os.Lstat(systembag); os.IsNotExist(err) {
+			if err := writePlist(systembag, map[string]any{
+				"KeybagxART": []byte{}, "KeyBagKeys": make([]byte, 32)}); err != nil {
+				return err
+			}
+		}
+	} else if _, err := os.Lstat(filepath.Join(keybags, "persona.kb")); os.IsNotExist(err) {
+		if err := writePlist(filepath.Join(keybags, "persona.kb"), map[string]any{
 			"UsePersonaManifestVersion": 1, "UsePersonaGenerationID": 1, "UserPersonaDictionary": map[string]any{}}); err != nil {
 			return err
 		}
