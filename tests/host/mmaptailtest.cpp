@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Unit tests for vm::private_file_tail() and the 16 KiB guest-page zero-fill tail overlay
-// applied by do_mmap() on 4 KiB Linux hosts.
+// applied by do_mmap() on 4 KiB Linux hosts, at once (private) or when read (shared, vm_tail.h).
 #include "../../kernel/vm.h"
+#include "../../kernel/vm_tail.h"
 
 #include <signal.h>
 #include <stdint.h>
@@ -10,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -132,11 +134,75 @@ void test_live_private_mmap_tail() {
   close(fd);
 }
 
+void on_sigbus(int sig, siginfo_t* si, void*) {
+  if (si->si_code == BUS_ADRERR &&
+      idroid::vm::fill_shared_tail(reinterpret_cast<uint64_t>(si->si_addr), static_cast<uint64_t>(getpagesize())))
+    return;
+  signal(sig, SIG_DFL);
+}
+
+// A read-only shared mapping of a file that grows after it is mapped (searchd's Spotlight
+// journals): what is written into the tail reads back through the mapping; the rest of the tail,
+// still past the file's end, reads as zeros when read; the next 16 KiB page still raises SIGBUS.
+void test_live_shared_growing_tail() {
+  const uint64_t host_page = static_cast<uint64_t>(getpagesize());
+  if (host_page >= kPage) return;
+  char path[] = "/data/local/tmp/idroid-mmaptail.XXXXXX";
+  int fd = mkstemp(path);
+  if (fd < 0) {
+    char fallback[] = "/tmp/idroid-mmaptail.XXXXXX";
+    fd = mkstemp(fallback);
+    if (fd >= 0) unlink(fallback);
+  } else {
+    unlink(path);
+  }
+  check(fd >= 0, "create temporary shared test file");
+  if (fd < 0) return;
+  uint8_t head[0x100];
+  memset(head, 0x11, sizeof head);
+  check(write(fd, head, sizeof head) == static_cast<ssize_t>(sizeof head), "write 256-byte file");
+
+  constexpr size_t kMapLen = 2 * kPage;
+  void* base = mmap(nullptr, kMapLen, PROT_READ, MAP_SHARED, fd, 0);
+  check(base != MAP_FAILED, "mmap 32 KiB MAP_SHARED read-only over 256-byte file");
+  if (base == MAP_FAILED) {
+    close(fd);
+    return;
+  }
+  const uint64_t b = reinterpret_cast<uint64_t>(base);
+  const Range tail = private_file_tail(sizeof head, kMapLen, host_page);
+  check(idroid::vm::note_shared_tail(b + tail.lo, b + tail.hi, PROT_READ), "record shared tail");
+
+  struct sigaction sa = {}, old = {};
+  sa.sa_sigaction = on_sigbus;
+  sa.sa_flags = SA_SIGINFO;
+  sigaction(SIGBUS, &sa, &old);
+
+  // The file grows into the tail after it was mapped.
+  uint8_t grown[0x2000];
+  memset(grown, 0x77, sizeof grown);
+  check(pwrite(fd, grown, sizeof grown, 0x1000) == static_cast<ssize_t>(sizeof grown),
+        "append 8 KiB at 4 KiB");
+  const volatile uint8_t* p = static_cast<const volatile uint8_t*>(base);
+  check(read_byte_in_child(p + 0) == 0x11, "byte 0 reads the file");
+  check(read_byte_in_child(p + 0x1000) == 0x77, "byte 0x1000, written after mapping, reads the file");
+  check(read_byte_in_child(p + 0x2fff) == 0x77, "byte 0x2fff, written after mapping, reads the file");
+  check(read_byte_in_child(p + 0x3000) == 0, "byte 0x3000, past the end, reads 0 without SIGBUS");
+  check(read_byte_in_child(p + 0x4000) == -SIGBUS, "byte 0x4000, the next 16 KiB page, raises SIGBUS");
+
+  idroid::vm::forget_shared_tails(b, kMapLen);
+  check(read_byte_in_child(p + 0x3000) == -SIGBUS, "a forgotten tail is not filled");
+  sigaction(SIGBUS, &old, nullptr);
+  munmap(base, kMapLen);
+  close(fd);
+}
+
 }  // namespace
 
 int main() {
   test_tail_ranges();
   test_live_private_mmap_tail();
+  test_live_shared_growing_tail();
   printf("mmaptailtest: %s (%d failure(s))\n", failures ? "FAIL" : "ok", failures);
   return failures != 0;
 }

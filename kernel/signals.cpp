@@ -45,6 +45,7 @@
 #include "threads.h"
 #include "trap.h"
 #include "vm.h"
+#include "vm_tail.h"
 
 extern "C" void idroid_signal_entry(int, siginfo_t*, void*);
 extern "C" __attribute__((visibility("hidden"))) uint32_t g_pending_guest_sigs = 0;
@@ -1785,6 +1786,12 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
       __atomic_fetch_or(&g_pending_guest_sigs, bit, __ATOMIC_RELEASE);
     }
     return;
+  }
+  if (sig == SIGBUS && si->si_code == BUS_ADRERR) {
+    // Past a file's end within its last 16 KiB page, in a read-only shared mapping: zeros, as
+    // XNU reads it (bsd.cpp do_mmap). Before the word helpers below, which read guest memory.
+    if (vm::fill_shared_tail(reinterpret_cast<uint64_t>(si->si_addr), static_cast<uint64_t>(getpagesize())))
+      return;
   }
   if (sig == SIGSEGV) {
     // Preserve host errno if a synchronous fault happens inside a kernel syscall helper.

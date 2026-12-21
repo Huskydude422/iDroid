@@ -78,6 +78,7 @@
 #include "proc.h"
 #include "trap.h"
 #include "vm.h"
+#include "vm_tail.h"
 #include "gen/trap_names.inc"
 
 namespace idroid { extern char g_exe_path[1024]; }
@@ -1221,6 +1222,7 @@ Sys do_mmap(const uint64_t* a) {
   // mprotect(PROT_NONE) guard pages merge their anon_vma into reserve_all()'s giant
   // PROT_NONE|MAP_NORESERVE VMA, which slows down fork().
   if ((flags & d::MAP_NORESERVE_) || (anon && !shared && len >= (256ull << 20))) lflags |= MAP_NORESERVE;
+  vm::forget_shared_tails(addr, len);
   memobj::on_unmap(addr, len);
   // Code dyld maps from a file (an app's own frameworks and dylibs: everything not in the shared
   // cache or the executable, which the loader rewrites) gets the loader's rewrite too: its inline
@@ -1234,8 +1236,9 @@ Sys do_mmap(const uint64_t* a) {
   }();
   const bool code = !anon && !(flags & d::MAP_SHARED_) && (prot & PROT_EXEC);
   // A read-only shared mapping gets the zero tail below too (SBRendererService on iOS 15 copies a
-  // wallpaper bitmap it maps so through the end of its last 16 KiB page); a writable one keeps the
-  // file's pages, through which the file can grow.
+  // wallpaper bitmap it maps so through the end of its last 16 KiB page), filled only when read
+  // there (vm::note_shared_tail): the file can still grow into it, as searchd's journals do. A
+  // writable one keeps the file's pages, through which the file can grow.
   const bool tail_ok = !shared || !(prot & PROT_WRITE);
   const bool need_meta = !anon && off >= 0 && (code || (host_page < vm::kPage && tail_ok));
   MapFileMeta meta{};
@@ -1263,7 +1266,9 @@ Sys do_mmap(const uint64_t* a) {
   // round_up(in_file) file-backed so out-of-range accesses still raise SIGBUS as on XNU.
   if (meta.is_reg && meta.size > off && host_page < vm::kPage && tail_ok) {
     const vm::Range tail = vm::private_file_tail(static_cast<uint64_t>(meta.size - off), len, host_page);
-    if (tail.hi > tail.lo) {
+    if (tail.hi > tail.lo && shared && vm::note_shared_tail(addr + tail.lo, addr + tail.hi, prot)) {
+      // Filled when read (signals.cpp).
+    } else if (tail.hi > tail.lo) {
       void* p = reinterpret_cast<void*>(addr + tail.lo);
       size_t n = static_cast<size_t>(tail.hi - tail.lo);
       if (mmap(p, n, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) {

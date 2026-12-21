@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "vm.h"
+#include "vm_tail.h"
 
 #include <atomic>
 #include <cerrno>
@@ -206,6 +207,7 @@ void reset() {
 
 void reset_keeping(const Range* kept, int nkept) {
   memobj::reset_local();
+  forget_shared_tails(kGuestLo, guest_hi() - kGuestLo);
   uint64_t cur = kGuestLo;
   for (int i = 0; i < nkept; ++i) {
     if (kept[i].lo > cur) {
@@ -396,6 +398,7 @@ uint64_t allocate(uint64_t len, uint64_t hint, uint64_t align, bool heap) {
 
 void release(uint64_t addr, uint64_t len) {
   len = round_up(len);
+  forget_shared_tails(addr, len);
   memobj::on_unmap(addr, len);
   note_ro_cache_write(addr, len);
   ILOG(kVm, "release %#llx+%#llx", (unsigned long long)addr, (unsigned long long)len);
