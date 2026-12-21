@@ -94,6 +94,7 @@ public final class PhoneDisplayTest {
             throw new AssertionError("PhoneDisplay.WIDTHS changed: change kernel/identity.cpp too");
         checkNativeRim();
         checkXr();
+        checkSe();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError();
         if (!stock.effective(java.util.Arrays.asList("--phone-display", stock.spec(),
@@ -136,34 +137,56 @@ public final class PhoneDisplayTest {
 
     /** The iPhone XR's display: 414 pt at 2x by default, which needs no --phone-display. */
     private static void checkXr() {
-        PhoneDisplay stock = new PhoneDisplay(-1, 0, false, 0, 0, true);
+        PhoneDisplay stock = new PhoneDisplay(-1, 0, false, 0, 0, PhoneDisplay.Model.XR);
         if (stock.points != 414 || stock.scale != 2 || !stock.spec().equals("828x1792@2") || !stock.standard())
             throw new AssertionError("XR stock " + stock.spec());
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError("XR stock is no override");
-        if (new PhoneDisplay(390, 3, false, 0, 0, true).standard()) throw new AssertionError("the 14's screen is not the XR's");
+        if (new PhoneDisplay(390, 3, false, 0, 0, PhoneDisplay.Model.XR).standard()) throw new AssertionError("the 14's screen is not the XR's");
         if (new PhoneDisplay(414, 2).standard()) throw new AssertionError("the XR's screen is not the 14's");
-        PhoneDisplay auto = new PhoneDisplay(414, PhoneDisplay.AUTO, false, 0, 0, true);
+        PhoneDisplay auto = new PhoneDisplay(414, PhoneDisplay.AUTO, false, 0, 0, PhoneDisplay.Model.XR);
         if (auto.scale != 2) throw new AssertionError("XR automatic is its own 2x");
         // Every width it offers is an iPhone's screen, which iOS 18 has a status bar for.
         String[] screens = {"750x1624@2", "780x1688@2", "828x1792@2", "856x1852@2",
                 "1125x2436@3", "1170x2532@3", "1242x2688@3", "1284x2778@3"};
         int n = 0;
         for (int s = 2; s <= 3; s++) for (int w : PhoneDisplay.XR_WIDTHS) {
-            PhoneDisplay d = new PhoneDisplay(w, s, false, 1268, 2756, true);
+            PhoneDisplay d = new PhoneDisplay(w, s, false, 1268, 2756, PhoneDisplay.Model.XR);
             if (!d.spec().equals(screens[n++])) throw new AssertionError(d.spec());
             if (!stock.effective(java.util.Arrays.asList("--phone-display", d.spec())).xr)
                 throw new AssertionError("an override keeps the device");
         }
         // The 14's widths are not the XR's: an unknown one falls back to the XR's own.
-        if (new PhoneDisplay(360, 2, false, 0, 0, true).points != 414) throw new AssertionError("XR fallback");
+        if (new PhoneDisplay(360, 2, false, 0, 0, PhoneDisplay.Model.XR).points != 414) throw new AssertionError("XR fallback");
         // On a tall panel the XR's layout stays an iPhone's.
-        PhoneDisplay tall = new PhoneDisplay(414, 2, false, 1220, 2712, true);
+        PhoneDisplay tall = new PhoneDisplay(414, 2, false, 1220, 2712, PhoneDisplay.Model.XR);
         if (!tall.spec().equals("828x1792@2") || !tall.standard()) throw new AssertionError(tall.spec());
-        if (!PhoneDisplay.prefs(true).equals("phone-display-xr") || !PhoneDisplay.prefs(false).equals("phone-display"))
+        if (!PhoneDisplay.prefs(PhoneDisplay.Model.XR).equals("phone-display-xr")
+                || !PhoneDisplay.prefs(PhoneDisplay.Model.IPHONE_14).equals("phone-display")
+                || !PhoneDisplay.prefs(PhoneDisplay.Model.SE).equals("phone-display-se"))
             throw new AssertionError("settings apart");
-        if (PhoneDisplay.stockPoints(true) != 414 || PhoneDisplay.stockScale(true) != 2
-                || PhoneDisplay.stockPoints(false) != 390 || PhoneDisplay.stockScale(false) != 3)
+        if (PhoneDisplay.stockPoints(PhoneDisplay.Model.XR) != 414 || PhoneDisplay.stockScale(PhoneDisplay.Model.XR) != 2
+                || PhoneDisplay.stockPoints(PhoneDisplay.Model.IPHONE_14) != 390
+                || PhoneDisplay.stockScale(PhoneDisplay.Model.IPHONE_14) != 3)
             throw new AssertionError("stock sizes");
+    }
+
+    /** The first iPhone SE's display: 320 pt at 2x, its own 640 x 1136, on any panel. */
+    private static void checkSe() {
+        PhoneDisplay.Model se = PhoneDisplay.Model.SE;
+        PhoneDisplay stock = new PhoneDisplay(-1, 0, false, 1268, 2756, se);
+        if (stock.points != 320 || stock.scale != 2 || !stock.spec().equals("640x1136@2") || !stock.standard()
+                || stock.xr || stock.model != se)
+            throw new AssertionError("SE stock " + stock.spec());
+        if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError("SE stock is no override");
+        if (new PhoneDisplay(390, PhoneDisplay.AUTO, false, 1080, 2340, se).points != 320)
+            throw new AssertionError("SE has its one width");
+        if (new PhoneDisplay(320, 2).standard() || new PhoneDisplay(414, 2, false, 0, 0, PhoneDisplay.Model.XR)
+                .effective(java.util.Collections.emptyList()) != null)
+            throw new AssertionError("the SE's screen is no other iPhone's");
+        if (PhoneDisplay.stockPoints(se) != 320 || PhoneDisplay.stockScale(se) != 2
+                || !java.util.Arrays.equals(PhoneDisplay.widths(se), new int[] {320}))
+            throw new AssertionError("SE stock sizes");
+        if (PhoneDisplay.SUBTYPE_X != 2436) throw new AssertionError("the iPhone X's subtype");
     }
 
     private static void checkNativeRim() {

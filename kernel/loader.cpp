@@ -41,6 +41,8 @@
 
 namespace idroid::loader {
 
+uint64_t g_exe_mh = 0;
+
 SharedCache g_cache;
 uint32_t g_platform = 2;  // PLATFORM_IOS by default; updated from LC_BUILD_VERSION
 
@@ -82,10 +84,16 @@ vm::Range g_corecrypto;  // code that checks its own bytes: never rewritten
 uint64_t g_pacga_sites;
 std::atomic_flag g_pacga_lock = ATOMIC_FLAG_INIT;
 
+// The cache's main file's name: an A12's or later chip's firmware has an arm64e cache, an
+// older chip's (an iPhone SE's, an A9) a plain arm64 one. shared_cache_dir and
+// map_shared_cache set it from what the directory holds.
+const char* g_cache_name = "dyld_shared_cache_arm64e";
+constexpr const char* kCacheNames[] = {"dyld_shared_cache_arm64e", "dyld_shared_cache_arm64"};
+
 // The cache's main file as the guest names it: in g_cache_dir, wherever that is.
 const char* cache_guest_path() {
   static char p[320];
-  snprintf(p, sizeof p, "%s/dyld_shared_cache_arm64e", g_cache_dir);
+  snprintf(p, sizeof p, "%s/%s", g_cache_dir, g_cache_name);
   return p;
 }
 char g_wr_files[kMaxWrFiles][path::kMax];
@@ -125,8 +133,10 @@ uint32_t be32(const uint8_t* p) { return (uint32_t(p[0]) << 24) | (uint32_t(p[1]
 uint64_t be64(const uint8_t* p) { return (uint64_t(be32(p)) << 32) | be32(p + 4); }
 
 bool is_cache_file(const char* name) {
-  static const char kPrefix[] = "dyld_shared_cache_arm64e";
-  if (strncmp(name, kPrefix, sizeof kPrefix - 1) != 0) return false;
+  size_t n = strlen(g_cache_name);
+  // dyld_shared_cache_arm64 is a prefix of the arm64e cache's names: what follows it must
+  // be the end or a subcache's suffix.
+  if (strncmp(name, g_cache_name, n) != 0 || (name[n] != '\0' && name[n] != '.')) return false;
   const char* dot = strrchr(name, '.');
   if (!dot) return true;
   return strcmp(dot, ".atlas") != 0 && strcmp(dot, ".symbols") != 0 &&
@@ -205,8 +215,14 @@ void map_cache_file(const char* host_path, bool first) {
     g_cache.dyld_mh = rd<uint64_t>(hdr + 0x78);
     g_cache.dyld_entry = rd<uint64_t>(hdr + 0x80);
     g_cache.size = rd<uint64_t>(hdr + 0xE8);  // sharedRegionSize
-    g_cache.dynamic_offset = rd<uint64_t>(hdr + 0x1F0);
-    g_cache.dynamic_size = rd<uint64_t>(hdr + 0x1F8);
+    // The header ends where the mappings begin: an older cache's (iOS 15's) is shorter and has
+    // no dynamic data region, nor dyld in the cache (0x78/0x80 were the unused accelerator info).
+    if (moff >= 0x200) {
+      g_cache.dynamic_offset = rd<uint64_t>(hdr + 0x1F0);
+      g_cache.dynamic_size = rd<uint64_t>(hdr + 0x1F8);
+    } else {
+      g_cache.dynamic_offset = g_cache.dynamic_size = 0;
+    }
     struct stat st;
     fstat(fd, &st);
     // As the guest's stat reports it: dyld compares the two.
@@ -958,9 +974,14 @@ const char* shared_cache_dir() {
   static const char* found = nullptr;
   if (found) return found;
   for (const char* d : kDirs) {
-    char guest[path::kMax], host[path::kMax];
-    snprintf(guest, sizeof guest, "%s/dyld_shared_cache_arm64e", d);
-    if (path::resolve(guest, true, host) == 0 && access(host, R_OK) == 0) return found = d;
+    for (const char* name : kCacheNames) {
+      char guest[path::kMax], host[path::kMax];
+      snprintf(guest, sizeof guest, "%s/%s", d, name);
+      if (path::resolve(guest, true, host) == 0 && access(host, R_OK) == 0) {
+        g_cache_name = name;
+        return found = d;
+      }
+    }
   }
   return found = kDirs[0];
 }
@@ -980,11 +1001,17 @@ void map_shared_cache(const char* guest_dir) {
   DIR* d = opendir(host);
   if (!d) fatal("cache dir %s: %s", host, strerror(errno));
   char main_path[path::kMax];
-  snprintf(main_path, sizeof main_path, "%s/dyld_shared_cache_arm64e", host);
+  for (const char* name : kCacheNames) {
+    snprintf(main_path, sizeof main_path, "%s/%s", host, name);
+    if (access(main_path, R_OK) == 0) {
+      g_cache_name = name;
+      break;
+    }
+  }
   map_cache_file(main_path, true);
   if (!g_cache.base) fatal("no shared cache at %s", main_path);
   while (dirent* e = readdir(d)) {
-    if (!is_cache_file(e->d_name) || strcmp(e->d_name, "dyld_shared_cache_arm64e") == 0) continue;
+    if (!is_cache_file(e->d_name) || strcmp(e->d_name, g_cache_name) == 0) continue;
     char p[path::kMax];
     snprintf(p, sizeof p, "%s/%s", host, e->d_name);
     map_cache_file(p, false);
@@ -993,7 +1020,10 @@ void map_shared_cache(const char* guest_dir) {
   if (g_cache_metal) {
     // An iPad's QuartzCore is the phone's, at the phone's addresses (restore_metal_compositor
     // looks before it writes). macOS has no CPU-only QuartzCore patches to undo.
-    if (identity::ios()) restore_metal_compositor();
+    // An iOS cache with a list of its own (the iPhone SE's, iOS 15) has fwprep's file instead.
+    char restore[path::kMax];
+    snprintf(restore, sizeof restore, "%s/idroid-restore", host);
+    if (identity::ios() && access(restore, R_OK) != 0) restore_metal_compositor();
     else if (!identity::mac())
       apply_cache_words(host, gpu::kept_from("backboardd") ? "idroid-restore-apps" : "idroid-restore");
   }
@@ -1587,6 +1617,7 @@ uint64_t build_stack(const Image& exe, const char* guest_path, int argc, const c
 
   const char* apple_ptrs[12];
   for (int i = 0; i < napple; ++i) apple_ptrs[i] = apple[i];
+  g_exe_mh = exe.mh;
   uint64_t sp =
       layout_stack_args(lo, kTop, exe.mh, exec_apple, argc, argv, nenv, envp, napple, apple_ptrs);
   if (!sp) fatal("stack args overflow");

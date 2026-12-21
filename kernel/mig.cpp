@@ -394,7 +394,7 @@ uint32_t host_info(int32_t flavor, int32_t* out, uint32_t cap) {
   switch (flavor) {
     case 1: {  // HOST_BASIC_INFO
       int32_t v[12] = {ncpu(), ncpu(), static_cast<int32_t>(memsize() > 0x80000000ull ? 0x80000000u : memsize()),
-                       0x0100000C, 2, 0, ncpu(), ncpu(), ncpu(), ncpu(), 0, 0};
+                       0x0100000C, static_cast<int32_t>(identity::get().cpu_subtype), 0, ncpu(), ncpu(), ncpu(), ncpu(), 0, 0};
       uint64_t mm = memsize();
       memcpy(&v[10], &mm, 8);
       uint32_t n = cap < 12 ? cap : 12;
@@ -418,7 +418,7 @@ uint32_t host_info(int32_t flavor, int32_t* out, uint32_t cap) {
     }
     case 12: {  // HOST_PREFERRED_USER_ARCH
       out[0] = 0x0100000C;
-      out[1] = 2;
+      out[1] = static_cast<int32_t>(identity::get().cpu_subtype);
       return 2;
     }
     default: {
@@ -636,6 +636,18 @@ bool parse(Request& rq) {
       if (type == 0 /*port*/) {
         if (rq.nports < 8) memcpy(&rq.ports[rq.nports++], p, 4);
         p += 12;
+      } else if (type == 2 /*OOL ports*/) {
+        // The array's names, in the caller's space (the kernel serves its message in its own
+        // process): mach_ports_register's three ports before iOS 17 (Darwin 23).
+        if (end - p < 16) return false;
+        uint64_t addr;
+        uint32_t cnt;
+        memcpy(&addr, p, 8);
+        memcpy(&cnt, p + 12, 4);
+        if (rq.id == gen::MIG_mach_ports_register && cnt && cnt <= 8 && vm::range_in_guest(addr, cnt * 4ull))
+          for (uint32_t k = 0; k < cnt && rq.nports < 8; ++k)
+            memcpy(&rq.ports[rq.nports++], reinterpret_cast<const uint8_t*>(addr) + k * 4, 4);
+        p += 16;
       } else {
         if (end - p < 16) return false;
         p += 16;  // OOL, OOL ports, guarded port
@@ -1015,9 +1027,20 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
       return 0;
     case gen::MIG_mach_ports_lookup: {
       // _kernelrpc_mach_ports_lookup3 (same id): three port descriptors
-      uint32_t names[3] = {0, 0, 0}, disp[3] = {MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND};
-      for (int k = 0; k < 3; ++k) ipc::registered_get(static_cast<int>(rq.kobj_data), k, &names[k]);
-      n = r.ports(names, disp, 3);
+      // Before iOS 17 (Darwin 23), mach_ports_lookup: one array of them, out of line, and its
+      // count (the caller's buffer has room for that reply and no more).
+      static thread_local uint32_t names[3];
+      uint32_t disp[3] = {MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND};
+      for (int k = 0; k < 3; ++k) {
+        names[k] = 0;
+        ipc::registered_get(static_cast<int>(rq.kobj_data), k, &names[k]);
+      }
+      if (identity::darwin_major() < 23) {
+        uint32_t count = 3;
+        n = r.ool_ports(names, count, MACH_MSG_TYPE_MOVE_SEND, &count, 4);
+      } else {
+        n = r.ports(names, disp, 3);
+      }
       return 0;
     }
     case gen::MIG_host_get_io_main: {

@@ -22,6 +22,9 @@ struct Identity {
   // hw.cpufamily and the commpage's: CPUFAMILY_ARM_BLIZZARD_AVALANCHE (A15), from XNU's
   // public mach/machine.h. An A12 root says CPUFAMILY_ARM_VORTEX_TEMPEST (0x07d34b9f).
   uint32_t cpu_family = 0xda33d83d;
+  // hw.cpusubtype and the host's: CPU_SUBTYPE_ARM64E (2), or CPU_SUBTYPE_ARM64_ALL (0) for an
+  // older chip's firmware, whose code is plain arm64 (an iPhone SE's A9).
+  uint32_t cpu_subtype = 2;
   uint32_t panel_width = 1170, panel_height = 2532, panel_ppi = 460;
 };
 

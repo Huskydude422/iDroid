@@ -73,6 +73,20 @@ enum Device {
             // The phone's weights, scaled by the sizes of the two images.
             new long[] {11_360_000_000L, 4_440_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
             40_000_000_000L, 828f / 1792f, 828),
+    /**
+     * iPhone SE (1st generation, N69AP, A9) on iOS 15.8.8 (19H422): no cryptex, the System volume
+     * a plain disk image with the shared cache on it, in plain arm64. Members and sizes from the
+     * IPSW's ZIP directory. Experimental, as the XR.
+     */
+    SE("iPhone8,4", "iPhone SE", "iPhone", "iOS", "15.8.8", "19H422", "se",
+            "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77321/C113B49D-5014-4DEA-9C43-9AA3D772355B/"
+                    + "iPhone_4.0_64bit_15.8.8_19H422_Restore.ipsw",
+            5229896987L,
+            new String[] {"Firmware/all_flash/DeviceTree.n69ap.im4p", "098-68807-067.dmg"},
+            // The ZIP stores 26078 bytes for the tree. fwprep checks its 26068 bytes after inflation.
+            new long[] {26078L, 4992614210L},
+            new long[] {6_000_000_000L, 0L, 10_000_000L, 10_000_000L, 300_000_000L},
+            24_000_000_000L, 640f / 1136f, 640),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
     MAC("MacBookAir10,1", "MacBook Air", "Mac", "macOS", "27.2.1", "26B131", "mac",
             "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"
@@ -141,15 +155,20 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD || this == XR;
+        return this == PHONE || this == PAD || this == XR || this == SE;
     }
 
     /**
-     * Whether the device is an iPhone (the iPhone 14 or the iPhone XR): the ones that take
-     * the phone's camera, its microphone and the rootless bootstrap.
+     * Whether the device is an iPhone (the iPhone 14, the iPhone XR or the iPhone SE): the ones
+     * that take the phone's camera, its microphone and the rootless bootstrap.
      */
     boolean iPhone() {
-        return this == PHONE || this == XR;
+        return this == PHONE || this == XR || this == SE;
+    }
+
+    /** The iPhone's display, for PhoneDisplay: its stock size and its settings. */
+    PhoneDisplay.Model displayModel() {
+        return this == XR ? PhoneDisplay.Model.XR : this == SE ? PhoneDisplay.Model.SE : PhoneDisplay.Model.IPHONE_14;
     }
 
     /** Whether Android's Wi-Fi state feeds this guest's Wi-Fi UI (iOS wifid, macOS airportd). */
@@ -162,9 +181,12 @@ enum Device {
         return members[0].substring(members[0].lastIndexOf('/') + 1);
     }
 
-    /** The App cryptex member name in the IPSW, or null when the firmware has none. */
+    /**
+     * The App cryptex member name in the IPSW, or null when the firmware has none. The System
+     * volume is the last member, a plain .dmg too where it is not encrypted (the iPhone SE's).
+     */
     String appCryptex() {
-        for (String m : members) if (m.endsWith(".dmg")) return m;
+        for (int i = 1; i < members.length - 1; i++) if (members[i].endsWith(".dmg")) return members[i];
         return null;
     }
 
@@ -181,7 +203,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, XR, PAD, MAC, WATCH};
+        return new Device[] {PHONE, XR, SE, PAD, MAC, WATCH};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
@@ -199,7 +221,7 @@ enum Device {
         int h = mode == null ? 0 : mode.getPhysicalHeight();
         android.os.PowerManager power = c.getSystemService(android.os.PowerManager.class);
         return new PhoneDisplay(points, quality, power != null && power.isPowerSaveMode(),
-                Math.min(w, h), Math.max(w, h), current(c) == XR);
+                Math.min(w, h), Math.max(w, h), current(c).displayModel());
     }
 
     /** Display metrics {widthPixels, heightPixels, densityDpi} for a specific display (or resources fallback). */

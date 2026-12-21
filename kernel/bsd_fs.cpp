@@ -32,6 +32,7 @@
 #include "decmpfs.h"
 #include "diskimage.h"
 #include "download.h"
+#include "identity.h"
 #include "loader.h"
 #include "log.h"
 #include "memobj.h"
@@ -42,6 +43,7 @@
 #include "sem.h"
 #include "shm.h"
 #include "threads.h"
+#include "vm.h"
 #include "gen/trap_names.inc"
 
 namespace idroid { extern char g_exe_path[1024]; }
@@ -131,6 +133,9 @@ struct Volumes {
   // one more while one makes and fills or deletes its folder, never fewer for one killed in
   // the middle. While there are any, a descriptor's file is looked at too (is_read_only_fd).
   std::atomic<int> hidden;
+  // Whether launchd has mounted the Data volume (mount(2) on /private/var): until then an iOS 15
+  // boot lists only the root and devfs (B_getfsstat64).
+  std::atomic<bool> data_mounted;
   uint64_t next_generation;
   Volume v[kMaxVolumes];
 };
@@ -2436,6 +2441,13 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
     case B_getfsstat64: {
       int n_mounts = 0;
       const Mount* ms = active_mounts(&n_mounts);
+      // As XNU's table is early in a boot: the root and devfs, the Data volume not yet mounted.
+      // iOS 15's launchd runs fsck on the container then, and fsck_apfs refuses a container
+      // with a volume mounted for writing (it would need -l, which that fsck does not pass).
+      // Later systems check the container without that refusal and see the table as it is.
+      if (identity::ios() && identity::darwin_major() < 24 && g_volumes &&
+          !g_volumes->data_mounted.load(std::memory_order_acquire))
+        n_mounts = std::min(n_mounts, 2);
       if (!a[0]) { *out = Sys::ok(static_cast<uint64_t>(n_mounts)); return true; }
       int max = static_cast<int>(a[1] / 2168), k = 0;
       for (; k < n_mounts && k < max; ++k) {
@@ -3373,6 +3385,8 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       // unmount(2) of an attached disk image's volume (Finder's eject, umount, diskutil):
       // it goes, and its files with it (kernel/diskimage.cpp).
       if (n == B_unmount && unmount_attached(gstr(a[0]), a[1], out)) return true;
+      if (n == B_mount && g_volumes && vm::range_in_guest(a[1], 1) && strcmp(gstr(a[1]), "/private/var") == 0)
+        g_volumes->data_mounted.store(true, std::memory_order_release);
       if (n == B_mount || n == B_unmount)
         ILOG(kMissing, "%s %s: pretended", bsd_name(n), n == B_mount ? gstr(a[1]) : gstr(a[0]));
       else

@@ -8,6 +8,8 @@
     <string name="phone_pixel_perfect">Pixel-perfect display</string>
     <string name="phone_pixel_perfect_detail">Centers the iPhone display at 1:1 with black bars when it fits. Scales it down to fit smaller windows.</string>
     <string name="phone_pro_subtype">iPhone 15 Pro device subtype</string>
+    <string name="phone_x_subtype">iPhone X device subtype</string>
+    <string name="phone_x_subtype_detail">MobileGestalt reports the iPhone X\'s device subtype (2436) instead of the iPhone SE\'s. iOS then shows the home indicator: swipe up from the bottom edge to go home or switch apps.</string>
     <string name="phone_pro_subtype_detail">MobileGestalt reports the iPhone 15 Pro\'s device subtype (2556) instead of the iPhone XR\'s (1792). iOS and apps then use its screen layout, with room for the Dynamic Island. Always 414 pt wide at 2× while on.</string>
     <string name="phone_points">%1$d pt wide · fewer points enlarge the interface</string>
     <string name="phone_points_native">%1$d pt wide · matches this screen\'s resolution at 3×</string>

@@ -230,6 +230,8 @@
     <string name="settings_status_room_on">A strip at the top is left to Android, so swipes and taps at iOS\'s top edge are less likely to be taken by Android</string>
     <string name="settings_status_room_off">The picture reaches the top edge; Android\'s status bar swipe can take swipes and taps there</string>
     <string name="location_access">Android location permission</string>
+    <string name="location_real">Real location</string>
+    <string name="location_real_detail">On: iOS gets this phone\'s location. Off: iOS is told it is at 0, 0, and Android\'s location is not read. Takes effect when you return to iDroid.</string>
     <string name="location_allowed">Allowed. Each app also needs permission in the guest.</string>
     <string name="location_denied">Off. To use your location in Maps, open Permissions → Location and allow access while using iDroid.</string>
     <string name="settings_audio_effects">System audio effects</string>

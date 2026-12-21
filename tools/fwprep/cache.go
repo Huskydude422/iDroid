@@ -444,6 +444,96 @@ func plainMappings(b []byte) ([]mapping, error) {
 	return out, nil
 }
 
+// applySlide applies the mapping's slide info with slide 0: v5 in an arm64e cache of iOS 18
+// and later, v2 in a plain arm64 one (iOS 15's, an A9's).
+func applySlide(b []byte, m mapping) (int, error) {
+	if m.sfoff <= uint64(len(b)) && uint64(len(b))-m.sfoff >= 4 && le.Uint32(b[m.sfoff:]) == 2 {
+		return applySlideV2(b, m)
+	}
+	return applySlideV5(b, m)
+}
+
+// Slide info v2's page attributes, in its 16-bit page starts and extras (dyld's public
+// dyld_cache_format.h): a page with no rebase, a start that is an index into the extras,
+// and the last of a page's extras.
+const (
+	slideV2NoRebase = 0x4000
+	slideV2Extra    = 0x8000
+	slideV2End      = 0x8000
+	slideV2Index    = 0x3FFF
+)
+
+// applySlideV2 applies slide info v2 with slide 0. Each page's rebases are a chain from a start
+// (in 4-byte units, one per page or several in the extras); in each pointer the bits of
+// delta_mask are the distance to the next one, and the rest, where not zero, is the pointer less
+// value_add.
+func applySlideV2(b []byte, m mapping) (int, error) {
+	s := b[m.sfoff:]
+	if len(s) < 40 {
+		return 0, fmt.Errorf("short slide info (mapping at %#x)", m.addr)
+	}
+	pageSize := uint64(le.Uint32(s[4:]))
+	startsOff, startsCount := uint64(le.Uint32(s[8:])), uint64(le.Uint32(s[12:]))
+	extrasOff, extrasCount := uint64(le.Uint32(s[16:])), uint64(le.Uint32(s[20:]))
+	deltaMask, valueAdd := le.Uint64(s[24:]), le.Uint64(s[32:])
+	if deltaMask == 0 || startsOff+startsCount*2 > uint64(len(s)) || extrasOff+extrasCount*2 > uint64(len(s)) {
+		return 0, fmt.Errorf("slide info v2 out of range (mapping at %#x)", m.addr)
+	}
+	shift := uint(0)
+	for deltaMask>>shift&1 == 0 {
+		shift++
+	}
+	if shift < 2 {
+		return 0, fmt.Errorf("slide info v2 delta mask %#x (mapping at %#x)", deltaMask, m.addr)
+	}
+	shift -= 2 // the delta counts 4-byte units
+	fixed := 0
+	chain := func(page, start uint64) error {
+		loc := m.foff + page*pageSize + start*4
+		for {
+			if loc > uint64(len(b)) || uint64(len(b))-loc < 8 || loc-m.foff >= m.size {
+				return fmt.Errorf("rebase chain out of range (mapping at %#x)", m.addr)
+			}
+			raw := le.Uint64(b[loc:])
+			delta := (raw & deltaMask) >> shift
+			if value := raw &^ deltaMask; value != 0 {
+				le.PutUint64(b[loc:], value+valueAdd)
+			} else {
+				le.PutUint64(b[loc:], 0)
+			}
+			fixed++
+			if delta == 0 {
+				return nil
+			}
+			loc += delta
+		}
+	}
+	for page := uint64(0); page < startsCount; page++ {
+		start := uint64(le.Uint16(s[startsOff+page*2:]))
+		switch {
+		case start == slideV2NoRebase:
+		case start&slideV2Extra != 0:
+			for i := start & slideV2Index; ; i++ {
+				if i >= extrasCount {
+					return fixed, fmt.Errorf("slide info v2 extras out of range (mapping at %#x)", m.addr)
+				}
+				e := uint64(le.Uint16(s[extrasOff+i*2:]))
+				if err := chain(page, e&slideV2Index); err != nil {
+					return fixed, err
+				}
+				if e&slideV2End != 0 {
+					break
+				}
+			}
+		default:
+			if err := chain(page, start); err != nil {
+				return fixed, err
+			}
+		}
+	}
+	return fixed, nil
+}
+
 func applySlideV5(b []byte, m mapping) (int, error) {
 	if m.sfoff > uint64(len(b)) {
 		return 0, fmt.Errorf("slide info out of range (mapping at %#x)", m.addr)
@@ -823,7 +913,11 @@ var macCodePatches = []codePatch{
 var patchesByCache = map[string][]codePatch{
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 	"c208f2eb29b03d9eba5645fd90e37b16": macCodePatches,
+	seCacheUUID:                        seCodePatches,
 }
+
+// iOS 15.8.8's cache (19H422, iPhone8,4).
+const seCacheUUID = "30cea1b5a0e8304683b54b7285736d98"
 
 // The patches of the systems that have their own, by the build in the SystemVersion.plist
 // above the cache, for a cache whose UUID is not yet known here. codePatches are addresses in
@@ -832,6 +926,18 @@ var patchesByCache = map[string][]codePatch{
 // GPU means no picture there until its two patches are found in its QuartzCore).
 var patchesByBuild = map[string][]codePatch{
 	"22H390": xrCodePatches,
+	"19H422": seCodePatches,
+}
+
+// The patches of 19H422's cache (iPhone8,4), by unslid address in it: the window server draws
+// on the CPU, as codePatches' first ones make 24B156's. Undone where the GPU's host runs
+// (restoreForGPUByCache).
+var seCodePatches = []codePatch{
+	// QuartzCore: CA::WindowServer::EAGLServer::renderer() (iOS 15's name of the accelerated
+	// server's) becomes a jump to Server::sw_renderer(), the CPU renderer every server carries.
+	{addr: 0x183EB6950, expect: []uint32{0xD10143FF}, words: []uint32{branch(0x183EB6950, 0x184093BEC)}},
+	// CAMetalContextCreate() waits for an accelerator service there is none of: NULL at once.
+	{addr: 0x183F71D04, expect: []uint32{0xA9BE4FF4, 0xA9017BFD}, words: []uint32{0xD2800000, 0xD65F03C0}},
 }
 
 // The patches of 22H390's cache (iPhone11,8), by unslid address in it.
@@ -888,6 +994,13 @@ func systemBuild(dir string) string {
 // present (via idroid-restore / idroid-restore-apps).
 var restoreForGPUByCache = map[string]bool{
 	"5d2c3c24243038ad87c8de1e45cab89c": true,
+	seCacheUUID:                        true,
+}
+
+// How many of the first patches of a cache's list are the window server's, where they are
+// not windowServerPatches.
+var windowServerPatchesByCache = map[string]int{
+	seCacheUUID: 1,
 }
 
 // selectCodePatches chooses the patches for the cache in dir, for the calls that follow.
@@ -901,7 +1014,7 @@ func selectCodePatches(dir string) {
 	replaced.Lock()
 	replaced.uuid, replaced.words = "", map[uint64]uint32{}
 	replaced.Unlock()
-	f, err := os.Open(filepath.Join(dir, "dyld_shared_cache_arm64e"))
+	f, err := os.Open(filepath.Join(dir, cacheMainIn(dir)))
 	if err != nil {
 		return
 	}
@@ -1013,11 +1126,15 @@ func saveAppsRestore(dir string) error {
 	}
 	id := strings.TrimPrefix(lines[0], "uuid ")
 	patches, ok := patchesByCache[id]
-	if !ok || !restoreForGPUByCache[id] || len(patches) < windowServerPatches {
+	n := windowServerPatches
+	if c, ok := windowServerPatchesByCache[id]; ok {
+		n = c
+	}
+	if !ok || !restoreForGPUByCache[id] || len(patches) < n {
 		return nil
 	}
 	server := map[uint64]bool{}
-	for _, p := range patches[:windowServerPatches] {
+	for _, p := range patches[:n] {
 		for i := range p.words {
 			server[p.addr+uint64(i)*4] = true
 		}
@@ -1065,7 +1182,7 @@ const alwaysFile = "idroid-always"
 // Also runs on an existing install from fwprep job. Only read the
 // subcaches the overlay uses, and never rebase or modify them.
 func saveCPUOverlay(dir string) error {
-	main := filepath.Join(dir, "dyld_shared_cache_arm64e")
+	main := filepath.Join(dir, cacheMainIn(dir))
 	f, err := os.Open(main)
 	if os.IsNotExist(err) {
 		return nil
@@ -1271,7 +1388,7 @@ func hostHWCap(bit uint64) bool {
 // An install can leave these out before unpacking. The standalone cache command
 // also accepts a directory that already contains them.
 func discardCacheFile(name string) bool {
-	if !strings.HasPrefix(name, "dyld_shared_cache_arm64e") {
+	if !strings.HasPrefix(name, "dyld_shared_cache_arm64") {
 		return false
 	}
 	switch filepath.Ext(name) {
@@ -1285,7 +1402,7 @@ func discardCacheFile(name string) bool {
 // use for (the symbols, the atlas).
 func prepareCache(dir string, o Options, progress func(done, total int)) error {
 	selectCodePatches(dir)
-	all, err := filepath.Glob(filepath.Join(dir, "dyld_shared_cache_arm64e*"))
+	all, err := cacheGlob(dir)
 	if err != nil {
 		return err
 	}
@@ -1369,7 +1486,7 @@ func prepareCacheFile(path string, o Options, patch bool) error {
 			if m.sfsize == 0 {
 				continue
 			}
-			if _, err := applySlideV5(b, m); err != nil {
+			if _, err := applySlide(b, m); err != nil {
 				return err
 			}
 		}
@@ -1432,7 +1549,7 @@ func mapFile(path string, fn func(b []byte) error) error {
 // patchCache makes the code patches alone, in a prepared cache: for a patch added since.
 func patchCache(dir string) error {
 	selectCodePatches(dir)
-	all, err := filepath.Glob(filepath.Join(dir, "dyld_shared_cache_arm64e*"))
+	all, err := cacheGlob(dir)
 	if err != nil {
 		return err
 	}
@@ -1473,7 +1590,7 @@ func refreshCachePatches(root string) error {
 	for _, rel := range []string{"private/preboot/Cryptexes/OS/System/Library/Caches/com.apple.dyld",
 		"System/Library/Caches/com.apple.dyld"} {
 		d := filepath.Join(root, rel)
-		if _, err := os.Stat(filepath.Join(d, "dyld_shared_cache_arm64e")); err == nil {
+		if _, err := os.Stat(filepath.Join(d, cacheMainIn(d))); err == nil {
 			dir = d
 			break
 		}
@@ -1527,7 +1644,7 @@ func refreshSoftPacga(root string, cores func() []coreCode) error {
 		"System/Library/Caches/com.apple.dyld",
 	} {
 		d := filepath.Join(root, rel)
-		if _, err := os.Stat(filepath.Join(d, "dyld_shared_cache_arm64e")); err == nil {
+		if _, err := os.Stat(filepath.Join(d, cacheMainIn(d))); err == nil {
 			dir = d
 			break
 		}
@@ -1545,11 +1662,11 @@ func refreshSoftPacga(root string, cores func() []coreCode) error {
 	}
 	fmt.Printf("this processor's cores do not agree on PACGA (%s): ikernel computes it for the shared cache\n",
 		describeCores(codes))
-	at, err := imageAddresses(filepath.Join(dir, "dyld_shared_cache_arm64e"), pacgaImages)
+	at, err := imageAddresses(filepath.Join(dir, cacheMainIn(dir)), pacgaImages)
 	if err != nil {
 		return err
 	}
-	all, err := filepath.Glob(filepath.Join(dir, "dyld_shared_cache_arm64e*"))
+	all, err := cacheGlob(dir)
 	if err != nil {
 		return err
 	}
@@ -1651,7 +1768,7 @@ func refreshMacCachePatches(root string) error {
 		"System/Library/dyld",
 	} {
 		cand := filepath.Join(root, rel)
-		if _, err := os.Stat(filepath.Join(cand, "dyld_shared_cache_arm64e")); err == nil {
+		if _, err := os.Stat(filepath.Join(cand, cacheMainIn(cand))); err == nil {
 			dir = cand
 			break
 		}
@@ -1694,15 +1811,43 @@ func refreshMacCachePatches(root string) error {
 // system has them (APFS: only the blocks the preparation changes take space), for
 // prepareCache to prepare: the main file and its subcaches, not the symbols, the atlas or
 // what other tools leave beside them (ipsw's .a2s).
-var cacheFileName = regexp.MustCompile(`^dyld_shared_cache_arm64e(\.[0-9]+(\.dyld[a-z]+)?)?$`)
+var cacheFileName = regexp.MustCompile(`^dyld_shared_cache_arm64e?(\.[0-9]+(\.dyld[a-z]+)?)?$`)
+
+// The cache's main file: arm64e in the firmware of an A12 or a later chip, plain arm64 in that
+// of an older one (the iPhone SE's iOS 15, on an A9).
+const (
+	cacheMainArm64e = "dyld_shared_cache_arm64e"
+	cacheMainArm64  = "dyld_shared_cache_arm64"
+)
+
+// cacheMainIn is the name of the cache's main file in dir: the arm64e one where there is none.
+func cacheMainIn(dir string) string {
+	if _, err := os.Stat(filepath.Join(dir, cacheMainArm64e)); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, cacheMainArm64)); err == nil {
+			return cacheMainArm64
+		}
+	}
+	return cacheMainArm64e
+}
+
+// cacheGlob is the files in dir named after its cache's main file: the main file and what
+// lies beside it (subcaches, symbols, atlas), not another architecture's.
+func cacheGlob(dir string) ([]string, error) {
+	main := cacheMainIn(dir)
+	all, err := filepath.Glob(filepath.Join(dir, main+"*"))
+	return slices.DeleteFunc(all, func(p string) bool {
+		name := filepath.Base(p)
+		return name != main && !strings.HasPrefix(name, main+".")
+	}), err
+}
 
 func cloneCache(src, dir string) error {
-	all, err := filepath.Glob(filepath.Join(src, "dyld_shared_cache_arm64e*"))
+	all, err := cacheGlob(src)
 	if err != nil {
 		return err
 	}
 	if len(all) == 0 {
-		return fmt.Errorf("no dyld_shared_cache_arm64e* in %s", src)
+		return fmt.Errorf("no dyld_shared_cache_arm64(e)* in %s", src)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

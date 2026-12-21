@@ -32,6 +32,7 @@ void apply(const char* k, const char* v) {
   else if (!strcmp(k, "os_release")) set(g_id.os_release, sizeof g_id.os_release, v);
   else if (!strcmp(k, "kern_version")) set(g_id.kern_version, sizeof g_id.kern_version, v);
   else if (!strcmp(k, "cpu_family")) g_id.cpu_family = static_cast<uint32_t>(strtoul(v, nullptr, 0));
+  else if (!strcmp(k, "cpu_subtype")) g_id.cpu_subtype = static_cast<uint32_t>(strtoul(v, nullptr, 0));
   else if (!strcmp(k, "panel_width")) g_id.panel_width = static_cast<uint32_t>(atoi(v));
   else if (!strcmp(k, "panel_height")) g_id.panel_height = static_cast<uint32_t>(atoi(v));
   else if (!strcmp(k, "panel_ppi")) g_id.panel_ppi = static_cast<uint32_t>(atoi(v));

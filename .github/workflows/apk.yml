@@ -111,7 +111,8 @@ jobs:
             build/gpu/bundle/reims-graphics.bundle
             build/gpu/bundle-watch/reims-graphics.bundle
             build/gpu/bundle-mac/reims-graphics.bundle
-          key: bundle-xcode-${{ env.XCODE_VERSION }}-ios18-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
+            build/gpu/bundle-ios15/reims-graphics.bundle
+          key: bundle-xcode-${{ env.XCODE_VERSION }}-ios18-ios15-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
 
       # Built for iOS 18 as well (docs/iphone-xr.md: dyld refuses a program made for a newer
       # system than its own), and still run on 27. One that does not build so is built for 27.
@@ -132,6 +133,12 @@ jobs:
             echo "::warning::the Metal bundles failed for iOS 18: built for 27 (no GPU for the iPhone XR)"
             JOBS=$(sysctl -n hw.ncpu) IOS_MIN=27.0 scripts/build-gpu.sh bundle
           }
+          # The iPhone SE's (iOS 15, arm64): its failure costs the SE its GPU, nothing else.
+          JOBS=$(sysctl -n hw.ncpu) scripts/build-gpu.sh bundle-ios15 || {
+            echo "::warning::the Metal bundle failed for iOS 15 (no GPU for the iPhone SE)"
+            tail -n 40 build/gpu/bundle-ios15/obj/*.log 2>/dev/null | grep -E ' error: ' | head -60 || true
+            rm -rf build/gpu/bundle-ios15/reims-graphics.bundle
+          }
 
       # One archive, which keeps the files' modes as they are: an artifact's files lose them.
       - name: Pack
@@ -140,7 +147,8 @@ jobs:
           tar -cf build/ios/ios.tar -C build camera guest-audio guest-audio-mac guest-gamepad guest-installer guest-dns \
             guest-location guest-notify \
             gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
-            gpu/bundle-mac/reims-graphics.bundle
+            gpu/bundle-mac/reims-graphics.bundle \
+            $(cd build && ls -d gpu/bundle-ios15/reims-graphics.bundle 2>/dev/null)
           ls -l build/ios
       - uses: actions/upload-artifact@v7
         with:

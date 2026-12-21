@@ -3,7 +3,8 @@ package dev.idroid.panel;
 
 /**
  * The phone's logical size and the pixels drawn per point, fixed for one boot: the iPhone 14's
- * (390 pt at 3x, 1170 x 2532 by default) or the iPhone XR's (414 pt at 2x, 828 x 1792).
+ * (390 pt at 3x, 1170 x 2532 by default), the iPhone XR's (414 pt at 2x, 828 x 1792) or the
+ * first iPhone SE's (320 pt at 2x, 640 x 1136).
  */
 final class PhoneDisplay {
     static final String PREFS = "phone-display", WIDTH = "points", SCALE = "scale";
@@ -25,31 +26,56 @@ final class PhoneDisplay {
     // Its layout does not grow on tall phones, for the same reason. kernel/identity.cpp accepts
     // these too.
     static final int[] XR_WIDTHS = {375, 390, 414, 428};
+    // The first iPhone SE's iOS 15 has its own screen alone, 320 x 568 at 2x: the width the
+    // home screen, the keyboard and the apps of a 4-inch iPhone are laid out for.
+    static final int[] SE_WIDTHS = {320};
+    // The first iPhone SE with an iPhone X's artwork subtype (the height of its screen in
+    // pixels): iOS 15 then gives it the home indicator and the swipes of an iPhone with no home
+    // button, the one way to go home or switch apps without a button. On by default.
+    static final String X_SUBTYPE = "iphone-x-subtype";
+    static final int SUBTYPE_X = 2436;
+
+    /** The iPhone whose display this is. (Device passes its own: this class compiles without Android, for PhoneDisplayTest.) */
+    enum Model {
+        // stock points, stock scale, stock height in points, the settings' suffix
+        IPHONE_14(390, 3, 844, ""), XR(414, 2, 896, "-xr"), SE(320, 2, 568, "-se");
+
+        final int points, scale, height;
+        final String suffix;
+
+        Model(int points, int scale, int height, String suffix) {
+            this.points = points;
+            this.scale = scale;
+            this.height = height;
+            this.suffix = suffix;
+        }
+    }
+
     private final int shortSide, longSide;
+    /** The iPhone whose display this is. */
+    final Model model;
     /** Whether this is the iPhone XR's display, whose stock layout is 414 pt at 2x. */
     final boolean xr;
     final int requestedWidth, points, quality, scale, width, height;
 
-    // (Device.XR is passed as `xr`: this class compiles without Android, for PhoneDisplayTest.)
-
     /** The device's own settings: each iPhone keeps its display apart, as its root is apart. */
-    static String prefs(boolean xr) {
-        return xr ? PREFS + "-xr" : PREFS;
+    static String prefs(Model m) {
+        return PREFS + m.suffix;
     }
 
-    /** The device's stock width in points, before any choice: 414 on the XR, else 390. */
-    static int stockPoints(boolean xr) {
-        return xr ? 414 : 390;
+    /** The device's stock width in points, before any choice: 414 on the XR, 320 on the SE, else 390. */
+    static int stockPoints(Model m) {
+        return m.points;
     }
 
-    /** The device's stock backing scale: 2 on the XR, else 3. */
-    static int stockScale(boolean xr) {
-        return xr ? 2 : 3;
+    /** The device's stock backing scale: 2 on the XR and the SE, else 3. */
+    static int stockScale(Model m) {
+        return m.scale;
     }
 
     /** The widths the device offers. */
-    static int[] widths(boolean xr) {
-        return xr ? XR_WIDTHS : WIDTHS;
+    static int[] widths(Model m) {
+        return m == Model.XR ? XR_WIDTHS : m == Model.SE ? SE_WIDTHS : WIDTHS;
     }
 
     PhoneDisplay(int requested, int quality) {
@@ -61,24 +87,26 @@ final class PhoneDisplay {
     }
 
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide) {
-        this(requested, quality, saving, shortSide, longSide, false);
+        this(requested, quality, saving, shortSide, longSide, Model.IPHONE_14);
     }
 
-    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide, boolean xr) {
+    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide, Model model) {
         this.shortSide = shortSide;
         this.longSide = longSide;
-        this.xr = xr;
-        int stockScale = stockScale(xr);
+        this.model = model;
+        this.xr = model == Model.XR;
+        boolean own = model == Model.IPHONE_14;  // the one whose layout follows the host's screen
+        int stockScale = stockScale(model);
         this.quality = quality == AUTO || quality == 2 || quality == 3 ? quality : stockScale;
         // Automatic is the stock scale, and 2x in Battery Saver.
         scale = this.quality == AUTO ? (saving ? 2 : stockScale) : this.quality;
-        // (The XR offers no Auto width: its layouts are only those of XR_WIDTHS.)
-        if (requested == AUTO && !xr) {
+        // (The XR and the SE offer no Auto width: their layouts are only those of their widths.)
+        if (requested == AUTO && own) {
             requestedWidth = AUTO;
             points = autoPoints(shortSide, longSide, scale);
         } else {
-            int valid = stockPoints(xr);
-            for (int w : widths(xr)) if (w == requested) valid = w;
+            int valid = stockPoints(model);
+            for (int w : widths(model)) if (w == requested) valid = w;
             requestedWidth = valid;
             points = valid;
         }
@@ -86,9 +114,10 @@ final class PhoneDisplay {
         // Round in points first so both backing scales have the same layout and even pixels.
         // Extend the iPhone layout on tall phones, up to 21:9. Keep the stock
         // layout on tablets, foldable inner displays and unusually long screens, and always on
-        // the XR (XR_WIDTHS).
-        float ratio = shortSide > 0 && !xr ? (float) longSide / shortSide : 0;
-        if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
+        // the XR and the SE, whose screens are their own.
+        float ratio = shortSide > 0 && own ? (float) longSide / shortSide : 0;
+        if (!own) ratio = (float) model.height / model.points;
+        else if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
         height = 2 * Math.round(points * ratio / 2) * scale;
     }
 
@@ -154,10 +183,10 @@ final class PhoneDisplay {
             }
         }
         if (!seen) return panel ? null : standard() ? null : this;
-        for (int w : widths(xr)) for (int s = 2; s <= 3; s++) {
-            PhoneDisplay candidate = new PhoneDisplay(w, s, false, 0, 0, xr);
+        for (int w : widths(model)) for (int s = 2; s <= 3; s++) {
+            PhoneDisplay candidate = new PhoneDisplay(w, s, false, 0, 0, model);
             if (candidate.spec().equals(spec)) return candidate;
-            candidate = new PhoneDisplay(w, s, false, shortSide, longSide, xr);
+            candidate = new PhoneDisplay(w, s, false, shortSide, longSide, model);
             if (candidate.spec().equals(spec)) return candidate;
         }
         throw new IllegalArgumentException("Invalid --phone-display");
@@ -173,7 +202,9 @@ final class PhoneDisplay {
     }
 
     /** Whether this is the device's own screen, which needs no --phone-display. */
-    boolean standard() { return xr ? width == 828 && height == 1792 : width == 1170 && height == 2532; }
+    boolean standard() {
+        return width == model.points * model.scale && height == model.height * model.scale;
+    }
 
     /** Whether the iPhone's resolution is the host panel's, in portrait (the view may still scale it). */
     boolean nativeFit() { return shortSide > 0 && width == shortSide && height == longSide; }

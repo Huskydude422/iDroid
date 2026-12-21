@@ -1242,18 +1242,16 @@ void read_guest_string(uint64_t addr, char* out, size_t cap) {
 // a message, a signature, a backtrace and a second message), where abort(), assertions,
 // the Swift runtime, libdispatch and others put the reason before they stop the process.
 // On a phone the reason is in the crash log; here it is logged with the fault.
-void log_crash_messages() {
-  const uint64_t base = loader::g_cache.base;
-  uint32_t images[2];  // imagesOffset, imagesCount
-  if (!base || !read_guest(base + 0x1c0, images, sizeof images) || images[1] > 20000) return;
-  for (uint32_t i = 0; i < images[1]; ++i) {
-    struct { uint64_t address, mod_time, inode; uint32_t path_offset, pad; } info;
-    if (!read_guest(base + images[0] + i * sizeof info, &info, sizeof info)) return;
+namespace {
+
+// The __crash_info of the image whose Mach-O header is at address (named name in the log).
+// The main executable's sections are at its unslid addresses plus slide.
+void log_image_crash_messages(uint64_t address, const char* name, uint64_t slide) {
     uint32_t mh[8];  // mach_header_64: magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds
-    if (!read_guest(info.address, mh, sizeof mh) || mh[0] != 0xfeedfacf || mh[5] > (1u << 20)) continue;
+    if (!read_guest(address, mh, sizeof mh) || mh[0] != 0xfeedfacf || mh[5] > (1u << 20)) return;
     static uint8_t cmds[1u << 16];
     const uint32_t size = std::min<uint32_t>(mh[5], sizeof cmds);
-    if (!read_guest(info.address + sizeof mh, cmds, size)) continue;
+    if (!read_guest(address + sizeof mh, cmds, size)) return;
     for (uint32_t at = 0, k = 0; k < mh[4] && at + 8 <= size; ++k) {
       uint32_t cmd, len;
       memcpy(&cmd, cmds + at, 4);
@@ -1267,20 +1265,40 @@ void log_crash_messages() {
           if (strncmp(reinterpret_cast<const char*>(sect), "__crash_info", 16) != 0) continue;
           uint64_t addr, fields[5];
           memcpy(&addr, sect + 32, 8);
-          if (!read_guest(addr, fields, sizeof fields)) continue;
+          if (!read_guest(addr + slide, fields, sizeof fields)) continue;
           static const char* const kNames[] = {nullptr, "message", "signature", "backtrace", "message 2"};
           for (int f = 1; f < 5; ++f) {
             if (!fields[f]) continue;
-            char text[1024], path[256];
+            char text[1024];
             read_guest_string(fields[f], text, sizeof text);
-            read_guest_string(base + info.path_offset, path, sizeof path);
-            const char* name = strrchr(path, '/');
-            if (text[0]) logf("  %s's %s: %s", name ? name + 1 : path, kNames[f], text);
+            if (text[0]) logf("  %s's %s: %s", name, kNames[f], text);
           }
         }
       }
       at += len;
     }
+}
+
+}  // namespace
+
+void log_crash_messages() {
+  // The main executable's own (launchd's reason for its abort is in it), then the cache's.
+  if (const uint64_t exe = loader::g_exe_mh) {
+    uint8_t cmds[72];
+    uint64_t vmaddr = 0;  // __TEXT's unslid address, the first segment's of an executable
+    if (read_guest(exe + 32, cmds, sizeof cmds) && cmds[0] == 0x19) memcpy(&vmaddr, cmds + 24, 8);
+    if (vmaddr && vmaddr <= exe) log_image_crash_messages(exe, "main executable", exe - vmaddr);
+  }
+  const uint64_t base = loader::g_cache.base;
+  uint32_t images[2];  // imagesOffset, imagesCount
+  if (!base || !read_guest(base + 0x1c0, images, sizeof images) || images[1] > 20000) return;
+  for (uint32_t i = 0; i < images[1]; ++i) {
+    struct { uint64_t address, mod_time, inode; uint32_t path_offset, pad; } info;
+    if (!read_guest(base + images[0] + i * sizeof info, &info, sizeof info)) return;
+    char path[256];
+    read_guest_string(base + info.path_offset, path, sizeof path);
+    const char* name = strrchr(path, '/');
+    log_image_crash_messages(info.address, name ? name + 1 : path, 0);
   }
 }
 

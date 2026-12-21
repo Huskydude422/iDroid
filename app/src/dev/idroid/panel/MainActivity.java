@@ -362,7 +362,7 @@ public final class MainActivity extends Activity {
         }
         link = new PanelLink(panel, this, gamepad);
         panel.setLink(link);
-        if (device.ios()) LocationLink.ask(this);  // where it is, for iOS's Location Services (asked once)
+        if (device.ios() && LocationLink.real(this)) LocationLink.ask(this);  // where it is, for iOS's Location Services (asked once)
         else if (device == Device.MAC) LocationLink.askWifi(this);  // real SSID in macOS Wi-Fi
         if (device.ios()) {
             homeReady = new HomeReady(this, panel, new GuestShare(this, device.home(this)), () -> {

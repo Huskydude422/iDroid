@@ -92,6 +92,12 @@ if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.
     cp -R build/gpu/bundle-watch/reims-graphics.bundle "$O/assets/gpu-watch/"
     GPU_ASSETS="$GPU_ASSETS assets/gpu-watch"
   fi
+  # The iPhone SE's (iOS 15, arm64: build-gpu.sh bundle-ios15), where it is built.
+  if [ -d build/gpu/bundle-ios15/reims-graphics.bundle ]; then
+    mkdir -p "$O/assets/gpu-ios15"
+    cp -R build/gpu/bundle-ios15/reims-graphics.bundle "$O/assets/gpu-ios15/"
+    GPU_ASSETS="$GPU_ASSETS assets/gpu-ios15"
+  fi
   # macOS Metal bundle (Contents/MacOS layout), where it is built.
   if [ -d build/gpu/bundle-mac/reims-graphics.bundle ]; then
     mkdir -p "$O/assets/gpu-mac"

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/blacktop/go-plist"
@@ -27,6 +28,7 @@ var panels = map[string][3]int{
 	// iPad mini (6th generation)
 	"iPad14,1": {1488, 2266, 326}, "iPad14,2": {1488, 2266, 326},
 	"iPhone11,8": {828, 1792, 326}, // iPhone XR, at @2x (414 x 896 points)
+	"iPhone8,4":  {640, 1136, 326}, // iPhone SE (1st generation), at @2x (320 x 568 points)
 }
 
 // What else differs on a phone that is not the iPhone 14: the points' scale, and its chip's
@@ -37,18 +39,24 @@ var phoneChips = map[string]struct {
 	soc    string // the kernel's RELEASE_ARM64_ suffix
 }{
 	"iPhone11,8": {2, 0x07d34b9f, "T8020"},
+	// CPUFAMILY_ARM_TWISTER (the A9).
+	"iPhone8,4": {2, 0x92fb37c8, "S8000"},
 }
 
 // darwinRelease is the Darwin version an iOS version runs on, for kern.osrelease and
-// kern.version: iOS 18.x is Darwin 24.x (18.6 and later are 24.6.0). "" for any other, which
+// kern.version: iOS 18.x is Darwin 24.x (18.6 and later are 24.6.0), iOS 15.x Darwin 21.x (15.6
+// and later 21.6.0). "" for any other, which
 // keeps ikernel's own (the phone's).
 func darwinRelease(ios string) string {
 	var major, minor int
 	if n, _ := fmt.Sscanf(ios, "%d.%d", &major, &minor); n < 1 {
 		return ""
 	}
-	if major == 18 {
+	switch major {
+	case 18:
 		return fmt.Sprintf("24.%d.0", min(minor, 6))
+	case 15:
+		return fmt.Sprintf("21.%d.0", min(minor, 6))
 	}
 	return ""
 }
@@ -76,10 +84,7 @@ func writeIdentity(dir string, dt *dtNode) error {
 	if strings.HasPrefix(model, "iPad") {
 		lines = append(lines, "hostname=iPad")
 	}
-	var sv struct {
-		ProductVersion      string
-		ProductBuildVersion string
-	}
+	var sv systemVersion
 	root := filepath.Join(dir, "../../../..")
 	if b, err := os.ReadFile(filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist")); err == nil {
 		if _, err := plist.Unmarshal(b, &sv); err == nil {
@@ -95,9 +100,33 @@ func writeIdentity(dir string, dt *dtNode) error {
 				"kern_version=Darwin Kernel Version %s: Thu Jan  1 00:00:00 PST 2026; root:xnu/RELEASE_ARM64_%s", rel, chip.soc))
 		}
 	}
+	// A plain arm64 cache (an A9's firmware): the host is CPU_SUBTYPE_ARM64_ALL, not arm64e.
+	if cacheMainIn(filepath.Join(root, iosCacheDir)) == cacheMainArm64 {
+		lines = append(lines, "cpu_subtype=0")
+	}
 	if p, ok := panels[model]; ok {
 		lines = append(lines, fmt.Sprintf("panel_width=%d", p[0]), fmt.Sprintf("panel_height=%d", p[1]),
 			fmt.Sprintf("panel_ppi=%d", p[2]))
 	}
 	return writeFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"))
+}
+
+// The system's SystemVersion.plist fields fwprep reads.
+type systemVersion struct {
+	ProductVersion      string
+	ProductBuildVersion string
+}
+
+// systemMajor is the major version of the iOS installed at root (0 when unknown).
+func systemMajor(root string) int {
+	var sv systemVersion
+	b, err := os.ReadFile(filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist"))
+	if err != nil {
+		return 0
+	}
+	if _, err := plist.Unmarshal(b, &sv); err != nil {
+		return 0
+	}
+	major, _ := strconv.Atoi(strings.SplitN(sv.ProductVersion, ".", 2)[0])
+	return major
 }

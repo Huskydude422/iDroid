@@ -17,6 +17,8 @@ struct SharedCache {
   uint64_t dynamic_offset = 0, dynamic_size = 0;
 };
 extern SharedCache g_cache;
+// The main executable's Mach-O header in this process (0 before an exec maps one).
+extern uint64_t g_exe_mh;
 extern uint32_t g_platform;  // LC_BUILD_VERSION platform: 1 macOS, 2 iOS
 inline bool is_macos() { return g_platform == 1; }
 

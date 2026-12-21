@@ -242,13 +242,27 @@ Sys persona_call(const uint64_t* a) {
   if (op == 10 && a[3]) memcpy(&about, gp<uint8_t>(a[3]) + 20, 4);
   uint32_t current = proc::persona_of_pid(about);
   shm::Hold h(t->lock);
+  // struct kpersona_info is 344 bytes in version 1 (before iOS 16), 348 in version 2 (it
+  // adds persona_uid): the caller's buffer is the size of the version it puts in it.
+  auto info_size = [](uint64_t addr) {
+    uint32_t version = 2;
+    memcpy(&version, gp<uint8_t>(addr), 4);
+    return version == 1 ? size_t{344} : size_t{348};
+  };
+  auto copy_out = [&](int i) {
+    const size_t size = info_size(a[2]);
+    uint32_t version;
+    memcpy(&version, gp<uint8_t>(a[2]), 4);
+    memcpy(gp<uint8_t>(a[2]), t->info[i], size);
+    memcpy(gp<uint8_t>(a[2]), &version, 4);
+  };
   auto id_of = [&](int i) { uint32_t v; memcpy(&v, t->info[i] + 4, 4); return v; };
   auto type_of = [&](int i) { int32_t v; memcpy(&v, t->info[i] + 8, 4); return v; };
   switch (op) {
     case 1: case 2: {  // ALLOC, PALLOC
       if (!a[2] || t->n >= 64) return Sys::fail(d::EINVAL_);
-      uint8_t info[348];
-      memcpy(info, gp<uint8_t>(a[2]), sizeof info);
+      uint8_t info[348] = {};
+      memcpy(info, gp<uint8_t>(a[2]), info_size(a[2]));
       uint32_t id;
       memcpy(&id, info + 4, 4);
       if (id == 0 || id == 0xffffffffu) id = 1000 + t->next_id++;  // PERSONA_ID_NONE: kernel picks
@@ -269,7 +283,7 @@ Sys persona_call(const uint64_t* a) {
       for (int i = 0; i < t->n; ++i) {
         if (id_of(i) != current) continue;
         if (op == 4 && a[3]) memcpy(gp<uint8_t>(a[3]), &current, 4);
-        if (op != 4 && a[2]) memcpy(gp<uint8_t>(a[2]), t->info[i], 348);
+        if (op != 4 && a[2]) copy_out(i);
         return Sys::ok(0);
       }
       return Sys::fail(d::ESRCH_);  // no persona, or it is gone
@@ -279,7 +293,7 @@ Sys persona_call(const uint64_t* a) {
       if (a[3]) memcpy(&id, gp<uint8_t>(a[3]), 4);
       if (!id) id = current;
       for (int i = 0; i < t->n; ++i)
-        if (id_of(i) == id) { if (a[2]) memcpy(gp<uint8_t>(a[2]), t->info[i], 348); return Sys::ok(0); }
+        if (id_of(i) == id) { if (a[2]) copy_out(i); return Sys::ok(0); }
       return Sys::fail(d::ESRCH_);
     }
     case 7: case 9: {  // FIND (by name/uid in info), FIND_BY_TYPE (info->persona_type)

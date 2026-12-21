@@ -13,6 +13,9 @@
 #   bundle  reims-vgpu's guest Metal bundle for iOS (arm64e), out of its tree:
 #           build/gpu/bundle/reims-graphics.bundle. Needs the iOS SDK; the private IOGPU
 #           framework, which the SDK lacks, is linked against gpu/bundle/compat's stub.
+#   bundle-ios15  the same bundle for iOS 15 on an arm64 (not arm64e) system, the iPhone SE
+#           (1st generation): build/gpu/bundle-ios15/reims-graphics.bundle. Its processes are
+#           arm64, whose dyld loads no arm64e image.
 #   host    gpu-host (gpu/host), against the library: build/gpu/host/bin, with the library,
 #           its helper, and LICENSES.txt beside it as they go to the device (the library is
 #           looked for in ../lib, and beside the host, where an app's package has it).
@@ -173,12 +176,16 @@ PY
     mv "$tmp" "$out"
 }
 
-build_bundle() {
+build_bundle() { # [ios15]
     local SRC=$RVG/guest/bundle OUT=$GPU_OUT/bundle COMPAT=$REPO/gpu/bundle/compat
-    local SDK MIN=${IOS_MIN:-27.0} JOBS=${JOBS:-10} OBJ=$GPU_OUT/bundle/obj
+    local SDK MIN=${IOS_MIN:-27.0} JOBS=${JOBS:-10} ARCH=arm64e VARIANT=${1:-}
+    if [ "$VARIANT" = ios15 ]; then
+        OUT=$GPU_OUT/bundle-ios15 MIN=15.0 ARCH=arm64
+    fi
+    local OBJ=$OUT/obj
     SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     mkdir -p "$OBJ"
-    local COMMON="-arch arm64e -isysroot $SDK -miphoneos-version-min=$MIN -std=c++17 -Os -Wall -Wextra -Werror \
+    local COMMON="-arch $ARCH -isysroot $SDK -miphoneos-version-min=$MIN -std=c++17 -Os -Wall -Wextra -Werror \
       -Wno-unused-parameter -I $COMPAT -I $SRC/src -I $RVG/crates/reims-vgpu-graphics/include"
     local OBJC="-fobjc-arc -Wno-unguarded-availability-new -Wno-deprecated-declarations \
       -Wno-objc-protocol-method-implementation -include $COMPAT/RgfxIOSPrefix.h \
@@ -229,9 +236,9 @@ build_bundle() {
     # dependency, bound two-level so dyld loads IOGPU with the bundle; compat's stub names it.
     local B=$OUT/reims-graphics.bundle WIRE
     rm -rf "$B"; mkdir -p "$B"
-    xcrun clang -arch arm64e -isysroot "$SDK" -miphoneos-version-min="$MIN" -Os -Wall -Wextra -Werror \
+    xcrun clang -arch $ARCH -isysroot "$SDK" -miphoneos-version-min="$MIN" -Os -Wall -Wextra -Werror \
         -fobjc-arc -c "$REPO/gpu/bundle/clock_icon_ticks.m" -o "$OUT/clock-icon-ticks.o"
-    xcrun clang++ -arch arm64e -isysroot "$SDK" -miphoneos-version-min="$MIN" -fobjc-arc \
+    xcrun clang++ -arch $ARCH -isysroot "$SDK" -miphoneos-version-min="$MIN" -fobjc-arc \
         -Wl,-objc_stubs_small -bundle -undefined dynamic_lookup \
         -framework Metal -framework Foundation -framework IOKit -framework IOSurface \
         -F "$COMPAT" -framework IOGPU "$OBJ"/*.o "$OUT/clock-icon-ticks.o" -o "$B/reims-graphics"
@@ -242,6 +249,7 @@ build_bundle() {
     : > "$B/wire-version-$WIRE"
     codesign --force --sign - "$B"
     echo "built $B (wire $WIRE)"
+    [ -z "$VARIANT" ] || return 0
     # The watch's: the same objects linked once more and marked as watchOS's. The watchOS SDK
     # has no Metal, IOKit or IOSurface to build against; the watch's firmware has all three
     # under the same names, less two constants of Metal that compat/watch defines.
@@ -504,6 +512,7 @@ for part in "$@"; do
     case "$part" in
         lib) build_lib ;;
         bundle) build_bundle ;;
+        bundle-ios15) build_bundle ios15 ;;
         host) build_host ;;
         record) build_record ;;
         driver) build_driver ;;

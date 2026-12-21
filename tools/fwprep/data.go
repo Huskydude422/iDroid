@@ -63,9 +63,10 @@ func prepareData(root, ikernel string, lockscreen bool, islandFill string) error
 	}
 
 	// The persona manifest restore leaves for usermanagerd: version 1, no users yet (it
-	// treats that as a first boot after erase install). Kept where it is.
+	// treats that as a first boot after erase install). Kept where it is. iOS 15's keybagd
+	// reads this file as its own and stops on this form of it; it writes one itself.
 	persona := filepath.Join(v, "keybags/persona.kb")
-	if _, err := os.Lstat(persona); os.IsNotExist(err) {
+	if _, err := os.Lstat(persona); os.IsNotExist(err) && systemMajor(root) != 15 {
 		if err := writePlist(persona, map[string]any{
 			"UsePersonaManifestVersion": 1, "UsePersonaGenerationID": 1, "UserPersonaDictionary": map[string]any{}}); err != nil {
 			return err

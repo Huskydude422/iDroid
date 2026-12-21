@@ -1394,11 +1394,11 @@ public final class SettingsActivity extends Activity {
         PhoneDisplay phoneDisplay = null;
         LinearLayout g;
         if (current.iPhone()) {
-            // The iPhone 14's and the iPhone XR's, each with its own settings and stock size.
-            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.prefs(current == Device.XR), MODE_PRIVATE);
+            // The iPhone 14's, the iPhone XR's and the iPhone SE's, each with its own settings and stock size.
+            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.prefs(current.displayModel()), MODE_PRIVATE);
             PhoneDisplay display = Device.phoneDisplay(this,
-                    prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(current == Device.XR)),
-                    prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(current == Device.XR)));
+                    prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(current.displayModel())),
+                    prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(current.displayModel())));
             phoneDisplay = display;
             LinearLayout screen = group(getString(R.string.phone_display));
             phoneZoomDetail = row(screen, getString(R.string.phone_zoom), pointsLabel(display.requestedWidth, display),
@@ -1417,6 +1417,14 @@ public final class SettingsActivity extends Activity {
                         getString(R.string.phone_pro_subtype_detail),
                         prefs.getBoolean(PhoneDisplay.PRO_SUBTYPE, false),
                         (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PRO_SUBTYPE, checked).apply());
+                ui.footer(subtype, getString(R.string.display_next_boot));
+            }
+            if (current == Device.SE) {
+                LinearLayout subtype = group(null);
+                ui.switchRow(subtype, getString(R.string.phone_x_subtype),
+                        getString(R.string.phone_x_subtype_detail),
+                        prefs.getBoolean(PhoneDisplay.X_SUBTYPE, true),
+                        (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.X_SUBTYPE, checked).apply());
                 ui.footer(subtype, getString(R.string.display_next_boot));
             }
         }
@@ -1686,9 +1694,14 @@ public final class SettingsActivity extends Activity {
                     R.string.settings_privilege_help, v -> choosePrivilegeMode());
         }
         g = group(null);
-        if (current.ios())
+        if (current.ios()) {
+            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+            ui.switchRow(g, getString(R.string.location_real), getString(R.string.location_real_detail),
+                    LocationLink.real(this),
+                    (button, checked) -> prefs.edit().putBoolean(LocationLink.REAL, checked).apply());
             locationDetail = row(g, getString(R.string.location_access), getString(locationSummary()),
                     v -> appPermissions());
+        }
         if (Build.VERSION.SDK_INT >= 37) {
             lanDetail = row(g, getString(R.string.net_lan), getString(lanSummary()), v -> manageLan());
         }
@@ -2299,18 +2312,20 @@ public final class SettingsActivity extends Activity {
 
     /**
      * A backing scale and its pixels; at 2× the iPhone 14's iOS has no status-bar layout, so the
-     * clock is not shown (the iPhone XR's own scale is 2×, which has one).
+     * clock is not shown (the iPhone XR's and the iPhone SE's own scale is 2×, which has one).
      */
     private String qualityLabel(PhoneDisplay mode) {
         if (mode.quality == PhoneDisplay.AUTO) return getString(R.string.phone_quality_auto);
         String label = mode.scale + "× · " + mode.mode();
-        return mode.scale == 2 && !mode.xr ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
+        return mode.scale == 2 && mode.model == PhoneDisplay.Model.IPHONE_14 ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
     }
 
     private void chooseDisplay(android.content.SharedPreferences prefs, PhoneDisplay current, boolean zoom) {
         int[] choices;
-        if (zoom && current.xr) {
-            choices = PhoneDisplay.XR_WIDTHS;
+        if (zoom && current.model != PhoneDisplay.Model.IPHONE_14) {
+            choices = PhoneDisplay.widths(current.model);
+        } else if (current.model == PhoneDisplay.Model.SE) {
+            choices = new int[]{2};  // iOS 15 has the 4-inch iPhone's layouts at 2× alone
         } else if (zoom) {
             choices = new int[PhoneDisplay.WIDTHS.length + 1];
             choices[0] = PhoneDisplay.AUTO;

@@ -57,6 +57,10 @@ const (
 	// iPhone XR (N841AP, A12): iOS 18.7.12 (22H390), laid out as the phone's, OS cryptex and
 	// all. Members and sizes from the IPSW's BuildManifest and ZIP directory.
 	xrDevice = "iPhone11,8"
+	// iPhone SE (1st generation, N69AP, A9): iOS 15.8.8 (19H422). No cryptex: the System volume
+	// is a plain UDIF image, the shared cache on it, plain arm64. N69uAP (the other foundry's
+	// A9) runs the same system.
+	seDevice = "iPhone8,4"
 )
 
 // The firmwares install knows, by device. Device.java lists the same IPSW members.
@@ -68,6 +72,7 @@ var firmwares = map[string]firmwareSet{
 	// iPad mini (6th generation), Wi-Fi: iPadOS 27.2.1 (24B156), laid out as the phone's.
 	"iPad14,1": {11076975641, "141-10472-224.dmg.aea", 8053063680, "141-09336-234.dmg.aea", 2415919104, appCryptexImage, appCryptexSize, "DeviceTree.j310ap.im4p", 40079},
 	xrDevice:   {8683812309, "094-31934-046.dmg.aea", 6576668672, "094-32062-046.dmg.aea", 1677721600, "", 0, "DeviceTree.n841ap.im4p", 37026},
+	seDevice:   {5229896987, "098-68807-067.dmg", 4992614210, "", 0, "", 0, "DeviceTree.n69ap.im4p", 26068},
 }
 
 // members are what install reads of the firmware's IPSW, the device tree first; the
