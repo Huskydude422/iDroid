@@ -385,7 +385,14 @@ func volumeUUID(bsd string) string {
 
 func cameraServices(id *ids) []*regNode {
 	return []*regNode{
-		service("iDroidPreviewScaler", "AppleM2ScalerCSCDriver", base, vDict{
+		scalerService(id),
+		service("iDroidCamera", "AppleCamera", base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
+	}
+}
+
+// The scaler (kernel/scaler.h), which IOSurfaceAccelerator drives.
+func scalerService(id *ids) *regNode {
+	return service("iDroidPreviewScaler", "AppleM2ScalerCSCDriver", base, vDict{
 			{"IOSurfaceAcceleratorCapabilitiesDict", vDict{
 				{"IOSurfaceAcceleratorFilterHorizontalTapsCount", vNum(2)},
 				{"IOSurfaceAcceleratorFilterVerticalTapsCount", vNum(2)},
@@ -403,9 +410,7 @@ func cameraServices(id *ids) []*regNode {
 				{"IOSurfaceAcceleratorCapabilitiesMinDestWidth", vNum(2)},
 				{"IOSurfaceAcceleratorCapabilitiesMinDestHeight", vNum(2)},
 			}},
-		}, id),
-		service("iDroidCamera", "AppleCamera", base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
-	}
+		}, id)
 }
 
 func buildRegistry(dt *dtNode, camera bool) *regNode {
@@ -447,6 +452,12 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	}
 	if camera {
 		services = append(services, cameraServices(id)...)
+	}
+	// The SE has no camera provider (iOS 15), and so no scaler from it either: without one
+	// IOSurfaceAcceleratorCreate fails and Safari, shrinking a page's snapshot when it loads
+	// another, dereferences the NULL accelerator. Every iPhone has the scaler.
+	if !camera && cstr(m) == seDevice {
+		services = append(services, scalerService(id))
 	}
 	services = append(services,
 		service("IOKitDiagnostics", "IOKitDiagnostics", base, nil, id),
@@ -946,7 +957,7 @@ const macRegistryVersion = "mac-6\n"
 const padRegistryVersion = "pad-8\n"
 
 // And of the first iPhone SE's (seAdded), so that a change to it leaves the other phones' alone.
-const seRegistryVersion = "se-2\n" // 2: no bluetooth node
+const seRegistryVersion = "se-3\n" // 2: no bluetooth node; 3: the scaler
 
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {

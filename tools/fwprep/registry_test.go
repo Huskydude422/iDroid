@@ -1220,3 +1220,36 @@ func TestMigrateWrapBlockStorageDevice(t *testing.T) {
 		t.Fatalf("second refreshRegistry after v17 migration: made=%v, err=%v (want no-op)", made, err)
 	}
 }
+
+// The SE has no camera provider, and still a scaler (Safari's snapshots need one); the other
+// phones get theirs with the camera, and a camera's registry has one scaler only.
+func TestSEScaler(t *testing.T) {
+	tree := func(model string) *dtNode {
+		return &dtNode{props: []dtProp{{name: "model", value: []byte(model + "\x00")}}}
+	}
+	count := func(n *regNode) int {
+		var walk func(n *regNode) int
+		walk = func(n *regNode) int {
+			c := 0
+			if n.class == "AppleM2ScalerCSCDriver" {
+				c++
+			}
+			for _, k := range n.children {
+				c += walk(k)
+			}
+			return c
+		}
+		return walk(n)
+	}
+	if got := count(buildRegistry(tree(seDevice), false)); got != 1 {
+		t.Errorf("SE without a camera: %d scalers, want 1", got)
+	}
+	if got := count(buildRegistry(tree(seDevice), true)); got != 1 {
+		t.Errorf("SE with a camera: %d scalers, want 1", got)
+	}
+	for _, model := range []string{"iPhone14,7", "iPhone11,8"} {
+		if got := count(buildRegistry(tree(model), false)); got != 0 {
+			t.Errorf("%s without a camera: %d scalers, want 0", model, got)
+		}
+	}
+}
