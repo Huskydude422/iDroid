@@ -818,6 +818,8 @@ static bool settable(AudioObjectID object, AudioObjectPropertySelector selector)
   if (object == kObjMute) return selector == kAudioBooleanControlPropertyValue;
 #else
   if ((object == kObjInput || object == kObjMic) && !mic_available()) return false;
+  // The microphone's one source: choosing it again, as a route change does, is not refused.
+  if (object == kObjSource) return selector == kAudioSelectorControlPropertyCurrentItem;
   if (HAS_TAP && object == kObjTapAccess) return selector == kAudioBooleanControlPropertyValue;
   if (HAS_MIC_GAIN && object == kObjMicGain)
     return mic_available() &&
@@ -891,6 +893,11 @@ static OSStatus SetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
       return *(const Float64*)inData == kSampleRate ? kAudioHardwareNoError : kAudioHardwareIllegalOperationError;
     case kAudioStreamPropertyIsActive:
       return kAudioHardwareNoError;
+#if !IDROID_AUDIO_MAC
+    case kAudioSelectorControlPropertyCurrentItem:
+      if (inDataSize != sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
+      return *(const UInt32*)inData == 1 ? kAudioHardwareNoError : kAudioHardwareIllegalOperationError;
+#endif
 #if IDROID_AUDIO_MAC
     case kAudioDevicePropertyBufferFrameSize: {
       if (inDataSize != sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
