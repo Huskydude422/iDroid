@@ -50,6 +50,7 @@
 #include <sys/sysctl.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
 extern int proc_pidpath(int pid, void* buffer, uint32_t buffersize);
@@ -394,6 +395,17 @@ static enum AdhocSignResult signBinary(NSString* path, NSMutableDictionary<NSStr
   return result;
 }
 
+// iOS 15's installd lists an app in a bundle container, for LaunchServices' rebuild, only
+// with the install type its own installs record on the bundle (the com.apple.installd.installType
+// attribute, a 64-bit number); without it the app is left out and is never registered. Later
+// systems list it without one. The type is 2, Sync (LaunchServices' second): an app put on the
+// phone from a computer, not from the App Store.
+static BOOL recordInstallType(NSString* app) {
+  if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 16) return YES;
+  uint64_t type = 2;
+  return setxattr(app.fileSystemRepresentation, "com.apple.installd.installType", &type, sizeof type, 0, 0) == 0;
+}
+
 static RegisterBundle const rebuildRegistration = ^BOOL(NSString* ident, NSString* path, BOOL required, NSDictionary* info) {
   LSApplicationWorkspace* ws = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
   NSDate* t0 = [NSDate date];
@@ -617,6 +629,7 @@ static NSString* installEntry(NSString* entry, NSString** name, NSString** insta
   }
   if (signError) return signError;
   if (signedCount > 0) NSLog(@"%@: ad-hoc signed %u unsigned Mach-O binaries", bundleID, signedCount);
+  if (!recordInstallType(app)) return @"Cannot record the app's install type.";
 
   report(@"moving", nil);
   NSError* err = nil;
