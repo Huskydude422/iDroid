@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <assert.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -11,6 +12,18 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+// Older iOS SDKs do not declare dup3(2). The firmware's libSystem exports it, so
+// resolve it at run time: the test still goes through its own wrapper.
+static int idroid_dup3(int from, int to, int flags) {
+  int (*fn)(int, int, int) = (int (*)(int, int, int))dlsym(RTLD_DEFAULT, "dup3");
+  if (!fn) {
+    errno = ENOSYS;
+    return -1;
+  }
+  return fn(from, to, flags);
+}
+#define dup3 idroid_dup3
 
 struct race {
   int fd, replacement, use_dup3;
