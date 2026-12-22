@@ -1073,7 +1073,7 @@ public final class MainActivity extends Activity {
         // Seed the phone's ringer position before starting the boot thread so
         // PanelLink's connect handshake never sends its default (ring=true) ahead
         // of the actual Android ringer mode (#1103).
-        startLink.ringer(audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL);
+        startLink.ringer(atRing());
         final AudioLink startSound = new AudioLink();
         sound = startSound;
         syncMacDisplay();
@@ -1170,9 +1170,23 @@ public final class MainActivity extends Activity {
     private final android.content.BroadcastReceiver ringerMode = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(android.content.Context context, android.content.Intent intent) {
-            link.ringer(audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL);
+            link.ringer(atRing());
         }
     };
+
+    /**
+     * Whether the phone's ringer is on. Do Not Disturb that lets chosen interruptions through
+     * makes getRingerMode say silent of a ringer that is not, and Android goes on playing media;
+     * iOS at silent would mute its games. The ringer's own mode is then in Android's settings.
+     */
+    private boolean atRing() {
+        final int normal = android.media.AudioManager.RINGER_MODE_NORMAL;
+        if (audio.getRingerMode() == normal) return true;
+        android.app.NotificationManager notifications = getSystemService(android.app.NotificationManager.class);
+        return notifications.getCurrentInterruptionFilter() == android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                && android.provider.Settings.Global.getInt(getContentResolver(),
+                        android.provider.Settings.Global.MODE_RINGER, -1) == normal;
+    }
 
     private final android.content.BroadcastReceiver powerSaveMode = new android.content.BroadcastReceiver() {
         @Override
