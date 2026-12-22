@@ -44,6 +44,7 @@
 #include "../../kernel/proc.h"
 #include "../../kernel/scaler.h"
 #include "../../kernel/shm.h"
+#include "../../kernel/swap_layers.h"
 #include "../../kernel/trap.h"
 #include "../../kernel/vm.h"
 
@@ -1574,6 +1575,26 @@ static void test_match_during_replacement() {
   expect("lookups during replacement name mouse A's own attachment", wrong, 0);
 }
 
+// iOS 15's swaps of some layers: an app's under the home indicator's, whose surfaces are here
+// numbers (0: none).
+static void test_swap_layers() {
+  using Layers = std::array<std::optional<int>, iokit::kSwapLayers>;
+  Layers shown;
+  auto swap = [&](uint32_t mask, Layers given) {
+    iokit::merge_swap_layers(mask, given, &shown);
+    int all = 0;
+    for (const auto& layer : shown) all = all * 100 + layer.value_or(0);
+    return all;
+  };
+  expect("one layer", swap(1, {1}), 1000000);
+  expect("the app's surface under another", swap(7, {29, 2}), 29020000);
+  expect("the upper layer alone keeps the app's", swap(2, {std::nullopt, 1}), 29010000);
+  expect("the app's alone keeps the upper one", swap(1, {30}), 30010000);
+  expect("a layer set without a surface is off", swap(7, {5}), 5000000);
+  expect("the app's turned off", swap(1, {}), 0);
+  expect("no mask: the layers given", (swap(7, {29, 2}), swap(0, {1})), 1000000);
+}
+
 static void test_swap() {
   using Result = gpulink::SwapResult;
   auto check = [](bool ready, bool shown, bool copy, bool signaled, Result want, int calls) {
@@ -1733,6 +1754,7 @@ static void test_surface_copyout() {
 int main() {
   iokit::g_artwork_subtype = 2556;  // --artwork-subtype, before the registry loads
   test_swap();
+  test_swap_layers();
   const char* tmp = getenv("TMPDIR");
   if (!tmp || !*tmp) tmp = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
   char root[path::kMax];

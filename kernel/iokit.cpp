@@ -24,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <new>
 #include <span>
@@ -55,6 +56,7 @@
 #include "shm.h"
 #include "signals.h"
 #include "surface_event.h"
+#include "swap_layers.h"
 #include "trap.h"
 #include "vm.h"
 #include "wifi.h"
@@ -5775,8 +5777,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           }
           // Each layer's rectangles: the part of its surface shown at 0xac and where on the
           // panel at 0x10c, 16 bytes a layer (x, y, width, height).
+          std::array<std::optional<SwapLayer>, kSwapLayers> given;
           if (!cursor_only && inband.size() >= dst_at + 0x40)
-            for (int l = 0; l < 4; ++l) {
+            for (int l = 0; l < kSwapLayers; ++l) {
               if (!ids[l + 1]) continue;
               if (mac && l == 1) continue;
               SwapLayer layer{ids[l + 1], {}, {}, nullptr, false};
@@ -5790,8 +5793,23 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
                 layer.ycbcr = lp.plane_count != 0 && scaler::knows(lp);
                 layer.presentable = valid_picture_layout(lp);
               }
-              swap.layers.push_back(layer);
+              given[l] = std::move(layer);
             }
+          // iOS 15 names only the layers a swap changes (swap_layers.h); the others stay.
+          if (early && inband.size() >= 0x108) {
+            static std::mutex lock;
+            static std::array<std::optional<SwapLayer>, kSwapLayers> on_panel;
+            uint32_t mask;
+            memcpy(&mask, inband.data() + 0x104, sizeof mask);
+            std::lock_guard<std::mutex> hold(lock);
+            merge_swap_layers(mask, given, &on_panel);
+            given = on_panel;
+            swap.surface = 0;
+            for (const auto& layer : given)
+              if (layer && !swap.surface) swap.surface = layer->surface;
+          }
+          for (auto& layer : given)
+            if (layer) swap.layers.push_back(std::move(*layer));
           // More than one layer, or one placed away from the panel's corner (letterboxed), is
           // put together as the display pipe blends them; one at the corner is shown as it is,
           // whatever a rounding of its size leaves of the panel. A Mac's swaps show their
