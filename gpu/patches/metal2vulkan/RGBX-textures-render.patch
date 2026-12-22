@@ -1,0 +1,158 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Mon, 21 Dec 2026 21:05:25 -0500
+Subject: [PATCH] RGBX textures render
+
+iOS 15's OpenGL ES renders into RGBX8Unorm (300) textures; their texture was refused for render-target use, so a GL app such as a Unity game drew nothing. An RGBX format now renders into its RGBA twin: a blend's destination alpha is one there, as Metal's X reads (DestinationAlpha is One, OneMinusDestinationAlpha and SourceAlphaSaturated Zero), a clear stores X as the green field's bits, as Metal's tiles do, and a resolve averages the twin. A function's store to the fourth field is not rewritten as green's bits; only a copy of the bytes sees it. SEMANTICS_VERSION bumps.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan-runtime/src/pass.rs       | 12 +++++++-
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ crates/metal2vulkan/src/metal/format/mod.rs   |  5 ++++
+ crates/metal2vulkan/src/metal/format/tests.rs |  7 +++--
+ crates/metal2vulkan/src/metal/state.rs        | 30 +++++++++++++++++++
+ 5 files changed, 51 insertions(+), 5 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/pass.rs b/crates/metal2vulkan-runtime/src/pass.rs
+index 6ca91e912516fdf19181bc92c2683d0a60fc5384..22b17c5fb5b47bfdea07f0cb6d2d35cc46157287 100644
+--- a/crates/metal2vulkan-runtime/src/pass.rs
++++ b/crates/metal2vulkan-runtime/src/pass.rs
+@@ -1679,6 +1679,7 @@ impl Pass {
+                             | FormatEmulation::RotatedView
+                             | FormatEmulation::AlphaInRed
+                             | FormatEmulation::ExtendedRangeUnorm
++                            | FormatEmulation::XChannel
+                     ) {
+                         return Err(gap(RenderPassKind::Resolve));
+                     }
+@@ -2491,10 +2492,19 @@ pub(crate) fn clear_color(
+     }
+     if !matches!(
+         emulation,
+-        FormatEmulation::Direct | FormatEmulation::RotatedView | FormatEmulation::AlphaInRed
++        FormatEmulation::Direct
++            | FormatEmulation::RotatedView
++            | FormatEmulation::AlphaInRed
++            | FormatEmulation::XChannel
+     ) {
+         return None;
+     }
++    // An RGBX format's tile stores X as the bits of the green field it stores
++    // (`metal::format::x_channel`), which a float clear of the RGBA twin's alpha gives.
++    let rgba = match emulation {
++        FormatEmulation::XChannel => [rgba[0], rgba[1], rgba[2], rgba[1]],
++        _ => rgba,
++    };
+     // A channel narrower than 32 bits: byte `c` of the word holds `32 - bits`.
+     let word = formats::integer_channels_word(pf);
+     let bits: [u32; 4] = std::array::from_fn(|c| 32 - ((word >> (8 * c)) & 0xff));
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index 4c1bc54157bc90864de4cb0a1eb3a1c68577d361..5e30eb67bb41b7ecc04ca6b0f2ffdccebd03fb5b 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -60,7 +60,7 @@ mod tests;
+ /// unchanged version, and its bless records the version. Independent of the crate's version and of
+ /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
+ /// history.
+-pub const SEMANTICS_VERSION: u32 = 2493;
++pub const SEMANTICS_VERSION: u32 = 2494;
+ 
+ /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
+ /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
+diff --git a/crates/metal2vulkan/src/metal/format/mod.rs b/crates/metal2vulkan/src/metal/format/mod.rs
+index 970793a8b0249633b2d7f3114e5b862406be4c18..df10a188b5f22f217fd608063dc8db07bfdb945f 100644
+--- a/crates/metal2vulkan/src/metal/format/mod.rs
++++ b/crates/metal2vulkan/src/metal/format/mod.rs
+@@ -317,12 +317,17 @@ impl FormatEmulation {
+             FormatEmulation::PackedPassRefused => {
+                 matches!(usage, U::ColorAttachment | U::ColorAttachmentBlend)
+             }
++            // A render pass renders the RGBA twin, its fourth field the X a read gives as one
++            // (`x_channel`): a blend's destination alpha is one there (`blend_factors`), and a
++            // clear stores X as the green field's bits, as Metal's tiles do.
+             FormatEmulation::XChannel => matches!(
+                 usage,
+                 U::SampledImage
+                     | U::SampledImageFilterLinear
+                     | U::SampledImageFilterMinmax
+                     | U::StorageImage
++                    | U::ColorAttachment
++                    | U::ColorAttachmentBlend
+             ),
+             FormatEmulation::Bfloat => {
+                 matches!(
+diff --git a/crates/metal2vulkan/src/metal/format/tests.rs b/crates/metal2vulkan/src/metal/format/tests.rs
+index e5bc9ba2c24469dee135768f5d04be5136ed3444..05fc4d9c731bb1bf611c25fc10d9259040789a03 100644
+--- a/crates/metal2vulkan/src/metal/format/tests.rs
++++ b/crates/metal2vulkan/src/metal/format/tests.rs
+@@ -1574,7 +1574,8 @@ fn storage_choices_follow_d25() {
+ 
+ /// The RGBX formats are held in their RGBA twins: sampled through a view that reads alpha as
+ /// one, a storage image of the twin's choice converting the texels (`x_channel`), alpha absent
+-/// (1 out of bounds and at the border), no color attachment and no texture buffer yet.
++/// (1 out of bounds and at the border), a color attachment of the twin (a blend's destination
++/// alpha one, `blend_factors`), and no texture buffer yet.
+ /// Apple's bfloat formats are held raw in the unsigned integer format of their 16-bit words
+ /// ([`FormatEmulation::Bfloat`]): read as floats, sampled and stored through it, never filtered
+ /// by a device nor blended; a color attachment of the raw format; a multisample texture is none
+@@ -1706,8 +1707,8 @@ fn rgbx_formats_are_held_in_their_rgba_twins() {
+             (FormatUsage::SampledImage, true),
+             (FormatUsage::SampledImageFilterLinear, true),
+             (FormatUsage::StorageImage, true),
+-            (FormatUsage::ColorAttachment, false),
+-            (FormatUsage::ColorAttachmentBlend, false),
++            (FormatUsage::ColorAttachment, true),
++            (FormatUsage::ColorAttachmentBlend, true),
+             (FormatUsage::UniformTexelBuffer, false),
+             (FormatUsage::StorageTexelBuffer, false),
+         ] {
+diff --git a/crates/metal2vulkan/src/metal/state.rs b/crates/metal2vulkan/src/metal/state.rs
+index 6b535701becf6e81f7a6ecb467d2362748c46eaf..42183e49eaf611c634db01672081ffe9504092d9 100644
+--- a/crates/metal2vulkan/src/metal/state.rs
++++ b/crates/metal2vulkan/src/metal/state.rs
+@@ -156,6 +156,12 @@ pub(crate) fn blend_factors(
+     // neither is a factor or an operation and a caller that hands one straight to them is asking
+     // what it is rather than what a slot does with it.
+     let attachment = &attachment.specialized();
++    // An RGBX attachment's destination alpha is one, whatever its image's fourth field holds
++    // (`metal::format::x_channel`, measured): the factors that read it are the constants it gives.
++    let attachment = &match crate::metal::format::x_channel(attachment.pixel_format) {
++        true => x_channel_factors(attachment),
++        false => *attachment,
++    };
+     let color_op = match attachment.pixel_format {
+         PixelFormat::A8Unorm => attachment.alpha_blend_operation,
+         _ => attachment.rgb_blend_operation,
+@@ -170,6 +176,30 @@ pub(crate) fn blend_factors(
+     }))
+ }
+ 
++/// `attachment`'s factors with a destination alpha of one: `DestinationAlpha` is `One`,
++/// `OneMinusDestinationAlpha` `Zero`, and `SourceAlphaSaturated` (`min(As, 1 - Ad)`) `Zero` in the
++/// color factors; in the alpha factors, which read only alpha, the destination color's too.
++fn x_channel_factors(attachment: &ColorAttachmentDescriptor) -> ColorAttachmentDescriptor {
++    use BlendFactor as F;
++    let rgb = |f: F| match f {
++        F::DestinationAlpha => F::One,
++        F::OneMinusDestinationAlpha | F::SourceAlphaSaturated => F::Zero,
++        f => f,
++    };
++    let alpha = |f: F| match f {
++        F::DestinationAlpha | F::DestinationColor => F::One,
++        F::OneMinusDestinationAlpha | F::OneMinusDestinationColor => F::Zero,
++        f => f,
++    };
++    ColorAttachmentDescriptor {
++        source_rgb_blend_factor: rgb(attachment.source_rgb_blend_factor),
++        destination_rgb_blend_factor: rgb(attachment.destination_rgb_blend_factor),
++        source_alpha_blend_factor: alpha(attachment.source_alpha_blend_factor),
++        destination_alpha_blend_factor: alpha(attachment.destination_alpha_blend_factor),
++        ..*attachment
++    }
++}
++
+ /// Whether `profile` withholds a constant-alpha RGB factor `state` uses: a portability-subset
+ /// device without `constantAlphaColorBlendFactors`
+ /// (`VUID-VkPipelineColorBlendAttachmentState-constantAlphaColorBlendFactors-04454`, `-04455`).
