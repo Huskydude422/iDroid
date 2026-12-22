@@ -100,9 +100,13 @@ func writeIdentity(dir string, dt *dtNode) error {
 				"kern_version=Darwin Kernel Version %s: Thu Jan  1 00:00:00 PST 2026; root:xnu/RELEASE_ARM64_%s", rel, chip.soc))
 		}
 	}
-	// A plain arm64 cache (an A9's firmware): the host is CPU_SUBTYPE_ARM64_ALL, not arm64e.
+	// A plain arm64 cache (an A9's firmware): the CPU is ARMv8, not ARMv8E. XNU's cpu_init picks
+	// the subtype from the CPU's architecture, CPU_SUBTYPE_ARM64_V8 (1) for ARMv8; it never
+	// reports CPU_SUBTYPE_ARM64_ALL. With 0, Procursus's firmware tool names the CPU's
+	// sub-architecture "arm64", like its architecture, and writes cy+cpu.arm64 to dpkg's status
+	// twice, which dpkg then refuses to read.
 	if cacheMainIn(filepath.Join(root, iosCacheDir)) == cacheMainArm64 {
-		lines = append(lines, "cpu_subtype=0")
+		lines = append(lines, "cpu_subtype=1")
 	}
 	if p, ok := panels[model]; ok {
 		lines = append(lines, fmt.Sprintf("panel_width=%d", p[0]), fmt.Sprintf("panel_height=%d", p[1]),

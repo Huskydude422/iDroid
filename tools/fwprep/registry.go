@@ -957,7 +957,7 @@ const macRegistryVersion = "mac-6\n"
 const padRegistryVersion = "pad-8\n"
 
 // And of the first iPhone SE's (seAdded), so that a change to it leaves the other phones' alone.
-const seRegistryVersion = "se-3\n" // 2: no bluetooth node; 3: the scaler
+const seRegistryVersion = "se-4\n" // 2: no bluetooth node; 3: the scaler; 4: the identity's ARMv8 subtype
 
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {
