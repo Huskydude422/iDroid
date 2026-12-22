@@ -133,6 +133,7 @@ final class SileoBootstrap {
         }
 
         ensureVirtualPackages(new File(jb, "Library/dpkg/status"), systemVersion(root));
+        addElleKitSource(jb, modes);
         normalizeTweakInjectLayout(jb, modes);
 
         byte[] uicacheShim = (
@@ -262,7 +263,7 @@ final class SileoBootstrap {
             repaired.append(line);
             prev = line;
         }
-        String txt = repaired.toString();
+        String txt = dropRepeatedStanzas(repaired.toString());
 
         String[][] pkgs = {
             {"firmware", ios, "Virtual iOS firmware version package"},
@@ -308,6 +309,42 @@ final class SileoBootstrap {
                 Files.move(tmp.toPath(), statusFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         }
+    }
+
+    // Tweaks depend on mobilesubstrate, which no repo of the bootstrap (Procursus) or of Sileo
+    // (Havoc, Chariz) provides for a rootless system: ElleKit's repo does, with the injector
+    // ikernel loads. Added once, so that a source the user removes in Sileo stays removed.
+    static final String ELLEKIT_SOURCE =
+        "Types: deb\nURIs: https://ellekit.space/\nSuites: ./\nComponents:\n";
+
+    static void addElleKitSource(File jb, ModeSetter modes) throws IOException {
+        File added = new File(jb, ".idroid_ellekit_source");
+        if (added.exists()) return;
+        File dir = new File(jb, "etc/apt/sources.list.d");
+        if (!dir.isDirectory()) return;
+        File source = new File(dir, "ellekit.sources");
+        if (!source.exists()) {
+            try (OutputStream out = new FileOutputStream(source)) {
+                out.write(ELLEKIT_SOURCE.getBytes(StandardCharsets.UTF_8));
+            }
+            modes.setMode(source, 0644, false);
+        }
+        if (added.createNewFile()) modes.setMode(added, 0644, false);
+    }
+
+    // dpkg refuses a status that has one package twice ("multiple non-coinstallable package
+    // instances"). Procursus's firmware tool wrote cy+cpu.arm64 twice on an iPhone SE while
+    // ikernel reported CPU_SUBTYPE_ARM64_ALL; a stanza that repeats an earlier one word for word
+    // is dropped.
+    static String dropRepeatedStanzas(String txt) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.List<String> kept = new java.util.ArrayList<>();
+        for (String s : txt.split("\n\n", -1)) {
+            String key = s.endsWith("\n") ? s.substring(0, s.length() - 1) : s;
+            if (key.startsWith("Package: ") && !seen.add(key)) continue;
+            kept.add(s);
+        }
+        return String.join("\n\n", kept);
     }
 
     private static void writeWrapper(File file, byte[] wrapper, ModeSetter modes) throws IOException {

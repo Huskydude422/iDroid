@@ -280,6 +280,19 @@ public final class SileoBootstrapTest {
                     "missing blank line between launchctl and dpkg repaired");
             check(status.contains("\n\nPackage: libkrw0-plugin\n"),
                     "virtual package stanzas blank-line separated");
+            File elleKit = new File(jb, "etc/apt/sources.list.d/ellekit.sources");
+            check(SileoBootstrap.ELLEKIT_SOURCE.equals(new String(SileoBootstrap.readAll(elleKit),
+                    StandardCharsets.UTF_8)), "ElleKit's repo added");
+            check(elleKit.delete(), "remove ElleKit's repo");
+            SileoBootstrap.refreshManagedRuntime(root, jb, recorder);
+            check(!elleKit.exists(), "a removed ElleKit repo is not added again");
+
+            // Procursus's firmware tool wrote cy+cpu.arm64 twice; dpkg refuses such a status.
+            String cpu = "Package: cy+cpu.arm64\nStatus: install ok installed\nVersion: 0\n";
+            String twice = "Package: a\nVersion: 1\n\n" + cpu + "\n" + cpu + "\nPackage: b\nVersion: 2\n";
+            check(SileoBootstrap.dropRepeatedStanzas(twice).equals("Package: a\nVersion: 1\n\n" + cpu
+                    + "\nPackage: b\nVersion: 2\n"), "repeated stanza dropped");
+            check(SileoBootstrap.dropRepeatedStanzas(status).equals(status), "a sound status is kept");
             check(status.contains("Package: firmware\nStatus: install ok installed\n")
                             && status.contains("Version: " + SileoBootstrap.BOOTSTRAP_IOS + "\n"),
                     "a root without SystemVersion.plist reports the bootstrap's iOS");
