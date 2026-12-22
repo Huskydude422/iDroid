@@ -181,3 +181,22 @@ func TestSileoTarRefusesOtherFiles(t *testing.T) {
 		t.Fatalf("%d bytes written before the check", out.Len())
 	}
 }
+
+func TestSileoInputsFor(t *testing.T) {
+	for _, c := range []struct {
+		ios  string
+		want string
+	}{
+		{"15.8.8", sileoBootstrap1800.name},
+		{"15", sileoBootstrap1800.name},
+		{"18.7.12", sileoInputs[0].name},
+		{"27.2.1", sileoInputs[0].name},
+		{"", sileoInputs[0].name},
+		{"x", sileoInputs[0].name},
+	} {
+		got := sileoInputsFor(c.ios)
+		if len(got) != 2 || got[0].name != c.want || got[1] != sileoInputs[1] {
+			t.Errorf("sileoInputsFor(%q) = %v, want %s first", c.ios, got, c.want)
+		}
+	}
+}

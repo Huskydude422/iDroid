@@ -39,7 +39,9 @@ type sileoInput struct {
 	url    string
 }
 
-// A new version of either is a new URL with its size and checksum, together.
+// A new version of either is a new URL with its size and checksum, together. The bootstrap
+// is Procursus's for iOS 16 and later (its packages' suite 1900); sileoInputsFor gives iOS 15
+// its own (suite 1800), whose programs the older system has what they link to.
 var sileoInputs = []sileoInput{
 	{
 		name:   "bootstrap-iphoneos-arm64.tar.zst",
@@ -55,17 +57,41 @@ var sileoInputs = []sileoInput{
 	},
 }
 
+// iOS 15's bootstrap, in place of the first of sileoInputs.
+var sileoBootstrap1800 = sileoInput{
+	name:   "bootstrap-1800-iphoneos-arm64.tar.zst",
+	size:   20792571,
+	sha256: "a99b39bb0344ee3b42bb961325038dceae7daaec500976f3b822cf36cccf020a",
+	url:    "https://apt.procurs.us/bootstraps/1800/bootstrap-iphoneos-arm64.tar.zst",
+}
+
+// sileoInputsFor gives the files for a root of iOS version ios (its ProductVersion; empty:
+// a version that is not known, which takes the newer bootstrap).
+func sileoInputsFor(ios string) []sileoInput {
+	major, _ := strconv.Atoi(strings.SplitN(ios, ".", 2)[0])
+	if major == 0 || major >= 16 {
+		return sileoInputs
+	}
+	return []sileoInput{sileoBootstrap1800, sileoInputs[1]}
+}
+
 func sileoCmd(args []string) error {
+	// An -ios VERSION after the command names the root's iOS version.
+	ios := ""
+	if n := len(args); n >= 3 && args[n-2] == "-ios" {
+		ios, args = args[n-1], args[:n-2]
+	}
+	inputs := sileoInputsFor(ios)
 	switch {
 	case len(args) == 1 && args[0] == "list":
-		for _, in := range sileoInputs {
+		for _, in := range inputs {
 			fmt.Printf("%s\t%d\t%s\t%s\n", in.name, in.size, in.sha256, in.url)
 		}
 		return nil
 	case len(args) == 2 && args[0] == "tar":
 		// Standard output is the archive: an error is not to be written into it (main does).
 		out := bufio.NewWriterSize(os.Stdout, 1<<20)
-		err := sileoTar(args[1], sileoInputs, out)
+		err := sileoTar(args[1], inputs, out)
 		if err == nil {
 			err = out.Flush()
 		}

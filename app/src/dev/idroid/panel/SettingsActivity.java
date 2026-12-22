@@ -1354,7 +1354,9 @@ public final class SettingsActivity extends Activity {
             String error = null;
             try {
                 int[] shown = {0};
-                SileoDownload.fetch(SileoDownload.items(fwprep), SileoDownload.dir(home),
+                SileoDownload.fetch(SileoDownload.items(fwprep,
+                                SileoBootstrap.systemVersion(new java.io.File(home, "root"))),
+                        SileoDownload.dir(home),
                         SileoDownload.https(agent), (done, total) -> {
                             int percent = (int) (done * 100 / total);
                             if (percent == shown[0]) return;

@@ -100,8 +100,9 @@ final class SileoDownload {
         return items;
     }
 
-    static List<Item> items(File fwprep) throws IOException {
-        Process p = new ProcessBuilder(fwprep.getPath(), "sileo", "list").start();
+    /** What fwprep names for a root of iOS version {@code ios} (SileoBootstrap.systemVersion). */
+    static List<Item> items(File fwprep, String ios) throws IOException {
+        Process p = new ProcessBuilder(fwprep.getPath(), "sileo", "list", "-ios", ios).start();
         try (InputStream in = p.getInputStream()) {
             java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[4096];
@@ -200,10 +201,10 @@ final class SileoDownload {
     }
 
     /** The archive fwprep makes of the downloads, or null when they are not there. */
-    static SileoBootstrap.Archive archive(File fwprep, File dir) {
+    static SileoBootstrap.Archive archive(File fwprep, File dir, String ios) {
         if (!ready(dir)) return null;
         return () -> {
-            Process p = new ProcessBuilder(fwprep.getPath(), "sileo", "tar", dir.getPath())
+            Process p = new ProcessBuilder(fwprep.getPath(), "sileo", "tar", dir.getPath(), "-ios", ios)
                     .redirectError(new File(dir, "fwprep.log")).start();
             return new FilterInputStream(p.getInputStream()) {
                 @Override public void close() throws IOException {

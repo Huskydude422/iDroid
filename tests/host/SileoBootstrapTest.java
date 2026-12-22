@@ -134,7 +134,7 @@ public final class SileoBootstrapTest {
         AtomicBoolean cancelled = new AtomicBoolean();
         long[] last = new long[2];
         SileoDownload.Progress progress = (done, total) -> { last[0] = done; last[1] = total; };
-        check(SileoDownload.archive(new File("fwprep"), dir) == null, "no archive before a download");
+        check(SileoDownload.archive(new File("fwprep"), dir, "15.8.8") == null, "no archive before a download");
 
         // Another file under the same URL is not kept, and nothing is ready.
         try {
@@ -167,7 +167,7 @@ public final class SileoBootstrapTest {
         // Downloads fwprep refused are fetched again from Settings, only the file that is wrong.
         Files.write(new File(dir, "b.deb").toPath(), "changed".getBytes(StandardCharsets.UTF_8));
         SileoDownload.reject(dir);
-        check(!SileoDownload.ready(dir) && SileoDownload.archive(new File("fwprep"), dir) == null,
+        check(!SileoDownload.ready(dir) && SileoDownload.archive(new File("fwprep"), dir, "15.8.8") == null,
                 "rejected downloads are not ready");
         opened[0] = 0;
         SileoDownload.fetch(items, dir, url -> {

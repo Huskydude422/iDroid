@@ -96,7 +96,7 @@ func usage() {
        fwprep job -root DIR [-packages] [-island-fill yes|no]
        fwprep locale -root DIR [-locale L] [-languages A,B] [-hour24 yes|no] [-dark yes|no]
        fwprep wifi -root DIR [-remove]
-       fwprep sileo list
-       fwprep sileo tar DOWNLOADS > JB.tar`)
+       fwprep sileo list [-ios VERSION]
+       fwprep sileo tar DOWNLOADS [-ios VERSION] > JB.tar`)
 	os.Exit(2)
 }

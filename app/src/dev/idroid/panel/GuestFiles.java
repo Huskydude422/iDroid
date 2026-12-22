@@ -83,7 +83,7 @@ final class GuestFiles {
         File downloads = SileoDownload.dir(root.getParentFile());
         try {
             File fwprep = new File(c.getApplicationInfo().nativeLibraryDir, "libfwprep.so");
-            SileoBootstrap.installOrRefresh(enableSileo ? SileoDownload.archive(fwprep, downloads) : null,
+            SileoBootstrap.installOrRefresh(enableSileo ? SileoDownload.archive(fwprep, downloads, SileoBootstrap.systemVersion(root)) : null,
                     root, enableSileo, GuestFiles::setGuestMode);
             if (SileoBootstrap.isInstalled(root)) SileoDownload.clear(downloads);
         } catch (IOException e) {
