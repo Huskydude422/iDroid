@@ -64,3 +64,4 @@ test-model-single-sample-2D-render-attachments-in-th.patch
 bundle-read-a-thin-Mach-O-of-an-Apple-GPU-as-a-Metal.patch
 rt-an-XR-sRGB-render-target-is-held-in-half-floats.patch
 rt-sRGB-textures-over-a-4-2-0-photo-surface-are-made.patch
+bundle-find-iOS-s-GL-code-generator-and-LLVM-without.patch

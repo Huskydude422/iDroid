@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Mon, 21 Dec 2026 20:12:49 -0500
+Subject: [PATCH] bundle: find iOS's GL code generator and LLVM without a
+ version
+
+The iOS GL lowering looked for the generator and LLVM by GPUCompiler's
+version, as macOS has them (Versions/<n>/Libraries/libLLVM.dylib and
+libGLVMPlugin<n>.dylib). iOS 15 and iOS 27 have no Versions folder:
+the generator is OpenGLES.framework/libGLVMPlugin.dylib, linked
+against /usr/lib/libLLVM.dylib, both in the shared cache. Every GL
+shader then failed to lower and an OpenGL ES app drew nothing.
+
+Where the versioned generator is not there, the unversioned pair is
+used.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ guest/bundle/src/RgfxGLLowering.cpp | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/guest/bundle/src/RgfxGLLowering.cpp b/guest/bundle/src/RgfxGLLowering.cpp
+index 87d26a8939ee0095e45a50908e7b748278852b64..5e5f473ac1b3065172bd18208492526d5117cd1e 100644
+--- a/guest/bundle/src/RgfxGLLowering.cpp
++++ b/guest/bundle/src/RgfxGLLowering.cpp
+@@ -28,6 +28,12 @@ constexpr char kPlugins[] = "/System/Library/Frameworks/OpenGLES.framework/libGL
+ #else
+ constexpr char kPlugins[] = "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/PlugIns/libGLDPlugin";
+ #endif
++#if TARGET_OS_IOS
++// Where GPUCompiler.framework has no Versions (iOS 15 and 27 measured), the generator and the LLVM it
++// links have no version in their names; both are in the shared cache.
++constexpr char kUnversionedLLVM[] = "/usr/lib/libLLVM.dylib";
++constexpr char kUnversionedPlugin[] = "/System/Library/Frameworks/OpenGLES.framework/libGLVMPlugin.dylib";
++#endif
+ constexpr char kBuiltins[] = "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/Resources/GLDBuiltins.bc";
+ // The version where GPUCompiler.framework's Current names none (measured: macOS 26.6.1, 26.7.1 and
+ // 27.0.1 all ship 32023).
+@@ -108,9 +114,16 @@ Libraries &libraries()
+ 	static std::once_flag once;
+ 	std::call_once(once, [] {
+ 		const std::string version = compilerVersion();
+-		const std::string llvmPath = libs.llvmPath =
+-		    std::string(kCompilerVersions) + version + "/Libraries/libLLVM.dylib";
+-		const std::string pluginPath = libs.pluginPath = std::string(kPlugins) + version + ".dylib";
++		std::string llvmPath = std::string(kCompilerVersions) + version + "/Libraries/libLLVM.dylib";
++		std::string pluginPath = std::string(kPlugins) + version + ".dylib";
++#if TARGET_OS_IOS
++		if (!dlopen_preflight(pluginPath.c_str())) {
++			llvmPath = kUnversionedLLVM;
++			pluginPath = kUnversionedPlugin;
++		}
++#endif
++		libs.llvmPath = llvmPath;
++		libs.pluginPath = pluginPath;
+ 		void *llvm = dlopen(llvmPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+ 		if (llvm == nullptr) {
+ 			libs.why = "no " + llvmPath;
