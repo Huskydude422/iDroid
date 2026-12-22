@@ -133,8 +133,8 @@ struct Volumes {
   // one more while one makes and fills or deletes its folder, never fewer for one killed in
   // the middle. While there are any, a descriptor's file is looked at too (is_read_only_fd).
   std::atomic<int> hidden;
-  // Whether launchd has mounted the Data volume (mount(2) on /private/var): until then an iOS 15
-  // boot lists only the root and devfs (B_getfsstat64).
+  // Whether the boot has mounted the Data volume (its first mount(2), B_mount): until then an
+  // iOS 15 boot lists only the root and devfs (B_getfsstat64).
   std::atomic<bool> data_mounted;
   uint64_t next_generation;
   Volume v[kMaxVolumes];
@@ -3385,7 +3385,10 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       // unmount(2) of an attached disk image's volume (Finder's eject, umount, diskutil):
       // it goes, and its files with it (kernel/diskimage.cpp).
       if (n == B_unmount && unmount_attached(gstr(a[0]), a[1], out)) return true;
-      if (n == B_mount && g_volumes && vm::range_in_guest(a[1], 1) && strcmp(gstr(a[1]), "/private/var") == 0)
+      // The boot's mounts all come after fsck, and the Data volume is mounted in the first of
+      // them; iOS 15's names other volumes only (/usr/standalone/firmware first), so the first
+      // mount of anything lists Data (B_getfsstat64).
+      if ((n == B_mount || n == B_fmount) && g_volumes)
         g_volumes->data_mounted.store(true, std::memory_order_release);
       if (n == B_mount || n == B_unmount)
         ILOG(kMissing, "%s %s: pretended", bsd_name(n), n == B_mount ? gstr(a[1]) : gstr(a[0]));
