@@ -5792,12 +5792,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
               }
               swap.layers.push_back(layer);
             }
-          // More than one layer, or one that leaves part of the panel, is put together as the
-          // display pipe blends them (a Mac's swaps show their surface, as before).
+          // More than one layer, or one placed away from the panel's corner (letterboxed), is
+          // put together as the display pipe blends them; one at the corner is shown as it is,
+          // whatever a rounding of its size leaves of the panel. A Mac's swaps show their
+          // surface, as before.
           if (!mac && !swap.layers.empty()) {
             const uint32_t* d = swap.layers.front().dst;
-            const bool partial = d[2] && d[3] && (d[0] || d[1] || d[2] < kPanelWidth || d[3] < kPanelHeight);
-            swap.overlaid = swap.layers.size() > 1 || partial;
+            swap.overlaid = swap.layers.size() > 1 || (d[2] && d[3] && (d[0] || d[1]));
           }
           if (inband.size() >= 0x2d0 + delta) {
             for (int slot = 0; slot < 5; ++slot) {
