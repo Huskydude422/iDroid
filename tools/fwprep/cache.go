@@ -956,6 +956,36 @@ var seCodePatches = []codePatch{
 	// SpringBoard then gives the app the whole screen, as it gives its own.
 	{addr: 0x1B16517A4, cpuSubcache: ".1", subtype: true, sum: "6172a103526e9f4ecdf171f9efac711439b305df8ee69ee1288228eb865fdc64",
 		words: []uint32{0xD503201F}},
+	// SpringBoard -[SBApplication _ingestDefaultPNGsInManifest:withLaunchImageBaseName:] keeps
+	// each picture of an app's UILaunchImages under the screen size its entry names, and an app
+	// is opened with the one of exactly this screen's size. The panel takes the phone's own
+	// shape, which no entry names: Calculator, and an app of that age now that it has the whole
+	// screen, opened with none, and the home screen stood there without its wallpaper until the
+	// app drew. Keep the iPhone X's picture (375 x 812 points) under this screen's size, and
+	// where no entry before it was that one, the 4-inch screen's (320 x 568).
+	//
+	// The loop's test for an entry of no size looks at the height alone, which frees d10, zero
+	// until then, to say that the iPhone X's was seen; such an entry goes on to the loop's end,
+	// past the message about it, whose place the code takes.
+	{addr: 0x1B19E1CF4, cpuSubcache: ".1", subtype: true, sum: "dd3762ce87affc3a62b6dddca9550144f71df9f251a0177ddc1d9b719ad6592f",
+		words: []uint32{0x1E602028, 0xD503201F, 0x540018C0}}, // fcmp d1, #0; nop; b.eq
+	{addr: 0x1B19E1E38, cpuSubcache: ".1", subtype: true, sum: "fffcb068e061e78804945db14e830ab7f20491fedd01e5404237934cad158649",
+		words: []uint32{branch(0x1B19E1E38, 0x1B19E1F30)}}, // in place of [snapshot setReferenceSize:]'s arguments
+	{addr: 0x1B19E1F30, cpuSubcache: ".1", subtype: true, sum: "29575fc5f83da59a949a8b72bc42163718cf70f09989cee6ec266a7b397cabc4",
+		words: []uint32{
+			0x4EA81D00, 0x4EA91D21, // mov v0, v8; mov v1, v9: the entry's size
+			0xD2E81128, 0xF2CC0008, 0x9E670102, 0x1E622120, 0x54000120, // d9 == 812: b.eq 1f
+			0xD2E81028, 0xF2D80008, 0x9E670102, 0x1E622120, 0x540001E1, // d9 != 568: b.ne 3f
+			0x1E602148, 0x540001A1, 0x14000002, // d10 != 0: b.ne 3f; b 2f
+			0x1E6E100A,                                     // 1: fmov d10, #1
+			0xB022BBA8, 0xF940C100, 0xF0F46EE8, 0x9122F901, // 2: UIScreen, mainScreen
+			0x97C45F59,             // bl objc_msgSend
+			0xF0F47C88, 0x9115BD01, // _referenceBounds
+			0x97C45F56,             // bl objc_msgSend
+			0x4EA21C40, 0x4EA31C61, // mov v0, v2; mov v1, v3: its size
+			0xAA1B03E0, 0xF9404BE1, // 3: mov x0, x27; ldr x1, [sp, #0x90]
+			branch(0x1B19E1FA0, 0x1B19E1E48),
+		}},
 }
 
 // The patches of 22H390's cache (iPhone11,8), by unslid address in it.
