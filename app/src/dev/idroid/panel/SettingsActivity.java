@@ -778,6 +778,9 @@ public final class SettingsActivity extends Activity {
         indexSetting(R.string.settings_device,
                 "system device switch ios ipados macos watchos 系统 设备 切换", Page.DEVICE,
                 R.drawable.ic_ui_home_device, grey);
+        indexSetting(R.string.picker_setting,
+                "startup boot choose ask device picker 启动 选择 设备", Page.DEVICE,
+                R.drawable.ic_ui_home_device, grey);
         indexSetting(R.string.settings_advanced,
                 "advanced serial download connection 高级 序列号 下载 连接", Page.DEVICE,
                 R.drawable.ic_ui_home_device, grey);
@@ -1255,6 +1258,9 @@ public final class SettingsActivity extends Activity {
             String detail = d.system + " " + d.version + (now ? " · " + getString(R.string.settings_device_current) : "");
             row(g, d.name, detail, v -> { if (!now) switchTo(d); });
         }
+        g = group(null);
+        ui.switchRow(g, getString(R.string.picker_setting), getString(R.string.picker_setting_detail),
+                DevicePicker.enabled(this), (button, checked) -> DevicePicker.setEnabled(this, checked));
         if ((current == Device.PHONE && current.installed(this)) || current == Device.WATCH) g = group(null);
         if (current == Device.PHONE && current.installed(this))
             row(g, getString(R.string.safe_start), getString(R.string.safe_detail), v -> safeStart());

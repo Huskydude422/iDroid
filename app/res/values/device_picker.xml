@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="picker_title">Which device?</string>
+    <string name="picker_body">Choose the device to start.</string>
+    <string name="picker_last">%1$s %2$s · used last</string>
+    <string name="picker_starting">Starting %1$s…</string>
+    <string name="picker_setting">Ask which device to start</string>
+    <string name="picker_setting_detail">When iDroid opens with nothing running and more than one device is installed. Otherwise the one used last starts.</string>
+</resources>

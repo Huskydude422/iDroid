@@ -314,6 +314,11 @@ public final class MainActivity extends Activity {
             finish();
             return;
         }
+        if (savedInstanceState == null && DevicePicker.wanted(this, getIntent())) {
+            startActivity(new android.content.Intent(this, DevicePicker.class));
+            finish();
+            return;
+        }
         displayManager = getSystemService(DisplayManager.class);
         powerManager = getSystemService(android.os.PowerManager.class);
         BatteryLink.start(this);  // the phone's battery, for the iOS running here

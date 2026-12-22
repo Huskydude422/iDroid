@@ -79,6 +79,11 @@
             android:exported="false"
             android:theme="@style/Theme.Idroid"
             android:screenOrientation="portrait" />
+        <activity
+            android:name=".DevicePicker"
+            android:exported="false"
+            android:theme="@style/Theme.Idroid"
+            android:screenOrientation="portrait" />
         <!-- The logs' archives, to the app they are shared with (LogShare). -->
         <provider
             android:name=".LogProvider"

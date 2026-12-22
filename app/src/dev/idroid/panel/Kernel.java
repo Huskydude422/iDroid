@@ -390,6 +390,12 @@ final class Kernel {
         return process != null;
     }
 
+    /** Whether a system runs or starts, this app process's or one before it, without waiting. */
+    static boolean present(Context c) {
+        Process p = process;
+        return (p != null && p.isAlive()) || panelAnswers(c);
+    }
+
     /** The boot this is: a watcher reports only while its own is still the latest. */
     static int generation() {
         return generation;
