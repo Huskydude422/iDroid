@@ -6,7 +6,7 @@ Subject: [PATCH] bundle: find iOS's GL code generator and LLVM without a
 
 The iOS GL lowering looked for the generator and LLVM by GPUCompiler's
 version, as macOS has them (Versions/<n>/Libraries/libLLVM.dylib and
-libGLVMPlugin<n>.dylib). iOS 15 and iOS 27 have no Versions folder:
+libGLVMPlugin<n>.dylib). iOS 15 and iOS 18 have no Versions folder:
 the generator is OpenGLES.framework/libGLVMPlugin.dylib, linked
 against /usr/lib/libLLVM.dylib, both in the shared cache. Every GL
 shader then failed to lower and an OpenGL ES app drew nothing.
@@ -21,7 +21,7 @@ Signed-off-by: iDroid <idroid@localhost>
  1 file changed, 16 insertions(+), 3 deletions(-)
 
 diff --git a/guest/bundle/src/RgfxGLLowering.cpp b/guest/bundle/src/RgfxGLLowering.cpp
-index 87d26a8939ee0095e45a50908e7b748278852b64..5e5f473ac1b3065172bd18208492526d5117cd1e 100644
+index 87d26a8939ee0095e45a50908e7b748278852b64..c053156b2b9d3f8ff9c53576a6b6e390c32f3a24 100644
 --- a/guest/bundle/src/RgfxGLLowering.cpp
 +++ b/guest/bundle/src/RgfxGLLowering.cpp
 @@ -28,6 +28,12 @@ constexpr char kPlugins[] = "/System/Library/Frameworks/OpenGLES.framework/libGL
@@ -29,7 +29,7 @@ index 87d26a8939ee0095e45a50908e7b748278852b64..5e5f473ac1b3065172bd18208492526d
  constexpr char kPlugins[] = "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/PlugIns/libGLDPlugin";
  #endif
 +#if TARGET_OS_IOS
-+// Where GPUCompiler.framework has no Versions (iOS 15 and 27 measured), the generator and the LLVM it
++// Where GPUCompiler.framework has no Versions (iOS 15 and 18 measured), the generator and the LLVM it
 +// links have no version in their names; both are in the shared cache.
 +constexpr char kUnversionedLLVM[] = "/usr/lib/libLLVM.dylib";
 +constexpr char kUnversionedPlugin[] = "/System/Library/Frameworks/OpenGLES.framework/libGLVMPlugin.dylib";
