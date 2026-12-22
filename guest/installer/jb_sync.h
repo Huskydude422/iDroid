@@ -68,15 +68,49 @@ static inline BOOL installPkgClientBinaryAt(NSString* dstPath, NSString* clientS
   return YES;
 }
 
-// A jailbreak app's main executable seals the bundle's other files: its signature holds the
-// hash of _CodeSignature/CodeResources, which lists a hash of each file. iDroid changes files
-// of a staged bundle (Sileo's giveMeRoot becomes idroid-pkgclient, unsigned Mach-O files get
-// a signature), and some apps ship with a stale entry already (Sileo 2.5.1 signs giveMeRoot
-// after sealing it). iOS 15's FrontBoard checks the seal before it launches an ad-hoc signed
-// app and refuses a broken one as untrusted. So the entries of files that no longer match are
-// brought up to date, and the main executable is signed again with the new seal and the
-// entitlements it had. YES when the seal holds (or the bundle has none).
-static BOOL resealJBApp(NSString* app, NSString* exe, NSString* bundleID) {
+// Whether a bundle's CodeResources rules (its "rules" or "rules2") seal the file at `rel`: of
+// the patterns that match, the one with the greatest weight (1 if it names none) decides.
+static BOOL rulesSeal(NSDictionary* rules, NSString* rel, BOOL* optional) {
+  *optional = NO;
+  if (![rules isKindOfClass:NSDictionary.class]) return NO;
+  BOOL sealed = NO;
+  double best = -1;
+  for (NSString* pattern in rules) {
+    if (![pattern isKindOfClass:NSString.class] ||
+        [rel rangeOfString:pattern options:NSRegularExpressionSearch].location == NSNotFound)
+      continue;
+    id rule = rules[pattern];
+    BOOL detailed = [rule isKindOfClass:NSDictionary.class];
+    if (!detailed && ![rule isKindOfClass:NSNumber.class]) continue;
+    id weight = detailed ? rule[@"weight"] : nil;
+    double w = [weight isKindOfClass:NSNumber.class] ? [weight doubleValue] : 1;
+    if (w <= best) continue;
+    best = w;
+    sealed = detailed ? ![rule[@"omit"] isEqual:@YES] : [rule boolValue];
+    *optional = detailed && [rule[@"optional"] isEqual:@YES];
+  }
+  return sealed;
+}
+
+static void hashData(NSData* data, uint8_t sha1[CC_SHA1_DIGEST_LENGTH], uint8_t sha256[CC_SHA256_DIGEST_LENGTH]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  CC_SHA1(data.bytes, (CC_LONG)data.length, sha1);  // CodeResources' "hash" entries are SHA-1
+#pragma clang diagnostic pop
+  CC_SHA256(data.bytes, (CC_LONG)data.length, sha256);
+}
+
+// An app's main executable seals the bundle's other files: its signature holds the hashes of
+// Info.plist and of _CodeSignature/CodeResources, which lists a hash of each file. iDroid
+// changes files of a staged jailbreak app (Sileo's giveMeRoot becomes idroid-pkgclient) and
+// signs unsigned Mach-O files, some apps ship with a stale entry (Sileo 2.5.1 signs giveMeRoot
+// after sealing it), and an IPA may have been edited after it was signed (its minimum iOS
+// version lowered, a tweak added). iOS 15's FrontBoard checks the seal before it launches an
+// app and refuses a broken one as untrusted. So the list is brought up to date with the files
+// there are, and the main executable is signed again, ad hoc, with the new seal and the
+// entitlements it had. A seal that holds is left alone, with the signature it came with. YES
+// when the seal holds (or the bundle has none).
+static BOOL resealApp(NSString* app, NSString* exe, NSString* bundleID) {
   NSString* resPath = [app stringByAppendingPathComponent:@"_CodeSignature/CodeResources"];
   NSData* resData = [NSData dataWithContentsOfFile:resPath];
   if (!resData) return YES;
@@ -85,32 +119,50 @@ static BOOL resealJBApp(NSString* app, NSString* exe, NSString* bundleID) {
                                                                         format:NULL
                                                                          error:nil];
   if (![res isKindOfClass:NSMutableDictionary.class]) return NO;
+  NSMutableDictionary *v1 = res[@"files"], *v2 = res[@"files2"];
+  if (![v1 isKindOfClass:NSMutableDictionary.class]) v1 = nil;
+  if (![v2 isKindOfClass:NSMutableDictionary.class]) v2 = nil;
   BOOL changed = NO;
-  for (NSString* key in @[ @"files", @"files2" ]) {
-    NSMutableDictionary* files = res[key];
-    if (![files isKindOfClass:NSMutableDictionary.class]) continue;
+
+  // Entries of files that are gone.
+  for (NSMutableDictionary* files in @[ v1 ?: NSMutableDictionary.dictionary, v2 ?: NSMutableDictionary.dictionary ]) {
     for (NSString* rel in files.allKeys) {
+      struct stat st;
+      if (lstat([app stringByAppendingPathComponent:rel].fileSystemRepresentation, &st) == 0) continue;
+      if (errno != ENOENT && errno != ENOTDIR) return NO;
+      [files removeObjectForKey:rel];
+      changed = YES;
+    }
+  }
+
+  // Entries of files that changed or were added.
+  for (NSString* rel in [NSFileManager.defaultManager enumeratorAtPath:app]) {
+    @autoreleasepool {
+      if ([rel isEqual:exe] || [rel isEqual:@"_CodeSignature/CodeResources"]) continue;
       NSString* path = [app stringByAppendingPathComponent:rel];
       struct stat st;
-      if (lstat(path.fileSystemRepresentation, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-      NSData* data = [NSData dataWithContentsOfFile:path];
-      if (!data) return NO;
+      if (lstat(path.fileSystemRepresentation, &st) != 0) return NO;
+      if (!S_ISREG(st.st_mode)) continue;
+      id e1 = v1[rel], e2 = v2[rel];
+      BOOL inSignature = [rel hasPrefix:@"_CodeSignature/"], opt1 = NO, opt2 = NO;
+      BOOL add1 = v1 && !e1 && !inSignature && rulesSeal(res[@"rules"], rel, &opt1);
+      BOOL add2 = v2 && !e2 && !inSignature && rulesSeal(res[@"rules2"], rel, &opt2);
+      if (!e1 && !e2 && !add1 && !add2) continue;
+      NSData* data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+      if (!data || data.length > UINT32_MAX) return NO;
       uint8_t sha1[CC_SHA1_DIGEST_LENGTH], sha256[CC_SHA256_DIGEST_LENGTH];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-      CC_SHA1(data.bytes, (CC_LONG)data.length, sha1);  // CodeResources' "hash" entries are SHA-1
-#pragma clang diagnostic pop
-      CC_SHA256(data.bytes, (CC_LONG)data.length, sha256);
+      hashData(data, sha1, sha256);
       NSData* h1 = [NSData dataWithBytes:sha1 length:sizeof sha1];
       NSData* h2 = [NSData dataWithBytes:sha256 length:sizeof sha256];
-      id entry = files[rel];
-      if ([entry isKindOfClass:NSData.class]) {
-        if (![entry isEqual:h1]) {
-          files[rel] = h1;
-          changed = YES;
-        }
-      } else if ([entry isKindOfClass:NSMutableDictionary.class]) {
-        NSMutableDictionary* e = entry;
+      if (add1) v1[rel] = opt1 ? @{@"hash" : h1, @"optional" : @YES} : h1;
+      if (add2) v2[rel] = opt2 ? @{@"hash" : h1, @"hash2" : h2, @"optional" : @YES} : @{@"hash" : h1, @"hash2" : h2};
+      if (add1 || add2) changed = YES;
+      if ([e1 isKindOfClass:NSData.class] && ![e1 isEqual:h1]) {
+        v1[rel] = h1;
+        changed = YES;
+      }
+      for (id e in @[ e1 ?: NSNull.null, e2 ?: NSNull.null ]) {
+        if (![e isKindOfClass:NSMutableDictionary.class]) continue;
         if ([e[@"hash"] isKindOfClass:NSData.class] && ![e[@"hash"] isEqual:h1]) {
           e[@"hash"] = h1;
           changed = YES;
@@ -122,19 +174,30 @@ static BOOL resealJBApp(NSString* app, NSString* exe, NSString* bundleID) {
       }
     }
   }
-  if (!changed) return YES;
-  NSData* sealed = [NSPropertyListSerialization dataWithPropertyList:res
-                                                              format:NSPropertyListXMLFormat_v1_0
-                                                             options:0
-                                                               error:nil];
+
+  NSString* exePath = [app stringByAppendingPathComponent:exe];
   NSData* infoData = [NSData dataWithContentsOfFile:[app stringByAppendingPathComponent:@"Info.plist"]];
-  if (!sealed || !infoData || ![sealed writeToFile:resPath atomically:YES]) return NO;
-  uint8_t infoHash[32], resHash[32];
-  adhoc_sha256(infoData.bytes, infoData.length, infoHash);
-  adhoc_sha256(sealed.bytes, sealed.length, resHash);
-  struct AdhocSignInfo sign = {bundleID.UTF8String, NULL, NULL, 0, NULL, 0, false, infoHash, resHash};
-  enum AdhocSignResult r = adhoc_sign_file_info([app stringByAppendingPathComponent:exe].fileSystemRepresentation, &sign);
-  if (r != ADHOC_SIGN_SIGNED) NSLog(@"JB app %@: cannot seal %@ again (%d)", bundleID, exe, (int)r);
+  if (!infoData) return NO;
+  struct AdhocSeal seal;
+  hashData(infoData, seal.info_sha1, seal.info_sha256);
+  if (!changed) {
+    hashData(resData, seal.resources_sha1, seal.resources_sha256);
+    NSData* binary = [NSData dataWithContentsOfFile:exePath options:NSDataReadingMappedIfSafe error:nil];
+    if (!binary) return NO;
+    if (adhoc_seal_holds(binary.bytes, binary.length, &seal)) return YES;
+  } else {
+    resData = [NSPropertyListSerialization dataWithPropertyList:res
+                                                         format:NSPropertyListXMLFormat_v1_0
+                                                        options:0
+                                                          error:nil];
+    if (!resData || ![resData writeToFile:resPath atomically:YES]) return NO;
+    hashData(resData, seal.resources_sha1, seal.resources_sha256);
+  }
+  struct AdhocSignInfo sign = {bundleID.UTF8String, NULL, NULL, 0, NULL, 0, false,
+                               seal.info_sha256,    seal.resources_sha256};
+  enum AdhocSignResult r = adhoc_sign_file_info(exePath.fileSystemRepresentation, &sign);
+  if (r == ADHOC_SIGN_SIGNED) NSLog(@"%@: sealed %@ again", bundleID, exe);
+  else NSLog(@"%@: cannot seal %@ again (%d)", bundleID, exe, (int)r);
   return r == ADHOC_SIGN_SIGNED;
 }
 
@@ -339,7 +402,7 @@ static inline void syncJailbreakApps(NSString* jbAppsDir, NSString* trackingPlis
         @"source" : srcApp,
         @"app" : item,
         @"digest" : fingerprint,
-        // Bundles staged before resealJBApp existed are staged again, once.
+        // Bundles staged before resealApp existed are staged again, once.
         @"sealed" : @YES,
       };
 
@@ -409,7 +472,7 @@ static inline void syncJailbreakApps(NSString* jbAppsDir, NSString* trackingPlis
           signFailed = YES;
         }
       }
-      if (!signFailed && !resealJBApp(stagingApp, exe, bundleID)) {
+      if (!signFailed && !resealApp(stagingApp, exe, bundleID)) {
         NSLog(@"JB app %@: failed to seal the staged bundle", bundleID);
         signFailed = YES;
       }

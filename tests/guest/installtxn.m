@@ -388,7 +388,71 @@ static void exerciseJBSync(void) {
   assert([fm removeItemAtPath:root error:nil]);
 }
 
-int main(void) {
+// An app edited after it was signed is sealed again: every file its rules cover is listed with
+// its hash, and the main executable holds the new seal. One whose seal holds is not touched.
+static void exerciseReseal(NSString *self) {
+  NSFileManager *fm = NSFileManager.defaultManager;
+  NSString *root = at(NSTemporaryDirectory(),NSUUID.UUID.UUIDString), *app = at(root,@"Edited.app");
+  makeDir(at(app,@"_CodeSignature")); makeDir(at(app,@"Frameworks")); makeDir(at(app,@"en.lproj"));
+  assert([fm copyItemAtPath:self toPath:at(app,@"Edited") error:nil]);
+  NSData *(^bytes)(NSString *) = ^(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncoding]; };
+  NSString *resources = at(app,@"_CodeSignature/CodeResources"), *info = at(app,@"Info.plist");
+  assert([bytes(@"<plist version=\"1.0\"><dict/></plist>") writeToFile:info atomically:YES]);
+  assert([bytes(@"new") writeToFile:at(app,@"changed") atomically:YES]);
+  assert([bytes(@"tweak") writeToFile:at(app,@"Frameworks/Added.dylib") atomically:YES]);
+  assert([bytes(@"text") writeToFile:at(app,@"en.lproj/a.strings") atomically:YES]);
+  assert([bytes(@"note") writeToFile:at(app,@"left.out") atomically:YES]);
+  NSData *stale = [NSMutableData dataWithLength:20], *stale2 = [NSMutableData dataWithLength:32];
+  NSDictionary *rules = @{@"^.*" : @YES, @"^.*\\.lproj/" : @{@"optional" : @YES, @"weight" : @1000},
+                          @"^Info\\.plist$" : @{@"omit" : @YES, @"weight" : @20},
+                          @"^left\\.out$" : @{@"omit" : @YES, @"weight" : @20}};
+  NSDictionary *listed = @{
+    @"files" : @{@"changed" : stale, @"gone" : stale}, @"rules" : rules, @"rules2" : rules,
+    @"files2" : @{@"changed" : @{@"hash" : stale, @"hash2" : stale2}, @"gone" : @{@"hash2" : stale2}},
+  };
+  NSData *xml = [NSPropertyListSerialization dataWithPropertyList:listed format:NSPropertyListXMLFormat_v1_0
+                                                          options:0 error:nil];
+  assert([xml writeToFile:resources atomically:YES]);
+  assert(resealApp(app, @"Edited", @"local.edited"));
+
+  NSDictionary *now = installDictionary(resources);
+  NSSet *expected = [NSSet setWithArray:@[ @"changed", @"Frameworks/Added.dylib", @"en.lproj/a.strings" ]];
+  assert([[NSSet setWithArray:[now[@"files"] allKeys]] isEqual:expected]);
+  assert([[NSSet setWithArray:[now[@"files2"] allKeys]] isEqual:expected]);
+  for (NSString *rel in expected) {
+    uint8_t h1[20], h2[32];
+    hashData([NSData dataWithContentsOfFile:at(app,rel)], h1, h2);
+    BOOL optional = [rel hasPrefix:@"en.lproj/"];
+    id e1 = now[@"files"][rel], e2 = now[@"files2"][rel];
+    assert([(optional ? e1[@"hash"] : e1) isEqual:[NSData dataWithBytes:h1 length:sizeof h1]]);
+    assert([e2[@"hash2"] isEqual:[NSData dataWithBytes:h2 length:sizeof h2]]);
+    assert(!optional || ([e1[@"optional"] isEqual:@YES] && [e2[@"optional"] isEqual:@YES]));
+  }
+  BOOL (^holds)(void) = ^BOOL {
+    struct AdhocSeal seal;
+    hashData([NSData dataWithContentsOfFile:info], seal.info_sha1, seal.info_sha256);
+    hashData([NSData dataWithContentsOfFile:resources], seal.resources_sha1, seal.resources_sha256);
+    NSData *exe = [NSData dataWithContentsOfFile:at(app,@"Edited")];
+    return adhoc_seal_holds(exe.bytes, exe.length, &seal);
+  };
+  assert(holds());
+
+  // Nothing to do: the executable stays the same file.
+  struct stat before, after;
+  assert(stat(at(app,@"Edited").fileSystemRepresentation, &before) == 0);
+  assert(resealApp(app, @"Edited", @"local.edited"));
+  assert(stat(at(app,@"Edited").fileSystemRepresentation, &after) == 0 && before.st_ino == after.st_ino);
+
+  // Only Info.plist edited, which the rules leave out of the list.
+  assert([bytes(@"<plist version=\"1.0\"><dict><key>MinimumOSVersion</key><string>13.0</string></dict></plist>")
+      writeToFile:info atomically:YES]);
+  assert(!holds() && resealApp(app, @"Edited", @"local.edited") && holds());
+  assert([installDictionary(resources) isEqual:now]);
+  assert([fm removeItemAtPath:root error:nil]);
+}
+
+int main(int argc, char **argv) {
+  (void)argc;
   @autoreleasepool {
     NSString *root = at(NSTemporaryDirectory(),NSUUID.UUID.UUIDString);
     NSString *drop = at(root,@"drop"), *claim = at(root,@"claim");
@@ -402,7 +466,8 @@ int main(void) {
     for (int i=0;i<=9;i++) { exercise(i,NO); exercise(i,YES); }
     assert(!appName(@"../escape.app") && !appName(@"/foo.app") && !appName(@".app"));
     exerciseJBSync();
-    puts("20 install cases, JB app sync rollback/scan checks, plus isolated inbox state passed");
+    exerciseReseal(@(argv[0]));
+    puts("20 install cases, JB app sync rollback/scan checks, an edited app's seal, plus isolated inbox state passed");
     puts("done");
   }
   return 0;

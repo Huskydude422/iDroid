@@ -1850,6 +1850,80 @@ cleanup:
   return res;
 }
 
+// The hashes of a bundle's Info.plist and of its _CodeSignature/CodeResources, as the
+// CodeDirectories of its main executable hold them: older signatures have a SHA-1 one, newer
+// ones a SHA-256 one, many both.
+struct AdhocSeal {
+  uint8_t info_sha1[20], info_sha256[32];
+  uint8_t resources_sha1[20], resources_sha256[32];
+};
+
+static inline bool adhoc_slice_seal_holds(const uint8_t* slice, size_t len, const struct AdhocSeal* seal) {
+  if (len < 32u || adhoc_le32(slice) != ADHOC_MH_MAGIC_64) return false;
+  uint32_t ncmds = adhoc_le32(slice + 16);
+  uint64_t cmds_end = 32u + (uint64_t)adhoc_le32(slice + 20);
+  if (cmds_end > len) return false;
+  uint64_t cs_off = 0, cs_size = 0;
+  uint64_t off = 32u;
+  for (uint32_t i = 0; i < ncmds; ++i) {
+    if (off + 8u > cmds_end) return false;
+    uint32_t cmdsize = adhoc_le32(slice + off + 4);
+    if (cmdsize < 8u || off + cmdsize > cmds_end) return false;
+    if (adhoc_le32(slice + off) == ADHOC_LC_CODE_SIGNATURE) {
+      if (cmdsize < 16u) return false;
+      cs_off = adhoc_le32(slice + off + 8);
+      cs_size = adhoc_le32(slice + off + 12);
+    }
+    off += cmdsize;
+  }
+  if (cs_size < 12u || cs_off > len || cs_size > len - cs_off) return false;
+  const uint8_t* sb = slice + cs_off;
+  uint32_t sb_len = adhoc_be32(sb + 4), count = adhoc_be32(sb + 8);
+  if (adhoc_be32(sb) != ADHOC_CSMAGIC_EMBEDDED_SIGNATURE || sb_len < 12u || sb_len > cs_size || count > 64u ||
+      12u + (uint64_t)count * 8u > sb_len)
+    return false;
+  bool checked = false;
+  for (uint32_t i = 0; i < count; ++i) {
+    uint32_t boff = adhoc_be32(sb + 16u + (size_t)i * 8u);
+    if (boff > sb_len || sb_len - boff < ADHOC_BLOB_HEADER_SIZE) return false;
+    const uint8_t* cd = sb + boff;
+    if (adhoc_be32(cd) != ADHOC_CSMAGIC_CODEDIRECTORY) continue;
+    uint32_t cd_len = adhoc_be32(cd + 4);
+    if (cd_len < 44u || cd_len > sb_len - boff) return false;
+    uint32_t hash_off = adhoc_be32(cd + 16), n_special = adhoc_be32(cd + 24);
+    uint32_t hash_size = cd[36], hash_type = cd[37];
+    bool sha1 = hash_type == 1u && hash_size == 20u;
+    if (!sha1 && !(hash_type == ADHOC_CS_HASHTYPE_SHA256 && hash_size == ADHOC_CS_HASH_SIZE)) continue;
+    if (n_special < ADHOC_CSSLOT_RESOURCEDIR || hash_off > cd_len || hash_off < ADHOC_CSSLOT_RESOURCEDIR * hash_size)
+      return false;
+    if (memcmp(cd + hash_off - ADHOC_CSSLOT_INFOSLOT * hash_size, sha1 ? seal->info_sha1 : seal->info_sha256,
+               hash_size) != 0 ||
+        memcmp(cd + hash_off - ADHOC_CSSLOT_RESOURCEDIR * hash_size,
+               sha1 ? seal->resources_sha1 : seal->resources_sha256, hash_size) != 0)
+      return false;
+    checked = true;
+  }
+  return checked;
+}
+
+// Whether every arm64 slice of a thin or fat Mach-O is signed with `seal` in each of its
+// CodeDirectories (those of a hash type not known here are passed over).
+static inline bool adhoc_seal_holds(const uint8_t* data, size_t len, const struct AdhocSeal* seal) {
+  if (len < 32u) return false;
+  if (adhoc_be32(data) != ADHOC_FAT_MAGIC_BE) return adhoc_slice_seal_holds(data, len, seal);
+  uint32_t nfat = adhoc_be32(data + 4);
+  if (nfat == 0 || nfat > 32u || 8u + (uint64_t)nfat * 20u > len) return false;
+  bool checked = false;
+  for (uint32_t i = 0; i < nfat; ++i) {
+    const uint8_t* a = data + 8u + (size_t)i * 20u;
+    if (adhoc_be32(a) != ADHOC_CPU_TYPE_ARM64) continue;
+    uint32_t off = adhoc_be32(a + 8), size = adhoc_be32(a + 12);
+    if (off > len || size > len - off || !adhoc_slice_seal_holds(data + off, size, seal)) return false;
+    checked = true;
+  }
+  return checked;
+}
+
 static inline bool adhoc_write_all(int fd, const uint8_t* buf, size_t len) {
   size_t done = 0;
   while (done < len) {

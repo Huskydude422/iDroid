@@ -480,6 +480,21 @@ int main() {
             "slots 1 and 3 hold the Info.plist and CodeResources hashes");
     }
 
+    // The seal just made holds, and one with either hash different does not.
+    struct AdhocSeal held = {};
+    memcpy(held.info_sha256, info_hash, sizeof info_hash);
+    memcpy(held.resources_sha256, res_hash, sizeof res_hash);
+    check(adhoc_seal_holds(s.data(), s.size(), &held), "the seal holds");
+    check(!adhoc_seal_holds(s.data(), s.size() - 4096, &held), "no seal in a truncated file");
+    held.info_sha256[31] ^= 1;
+    check(!adhoc_seal_holds(s.data(), s.size(), &held), "another Info.plist breaks the seal");
+    held.info_sha256[31] ^= 1;
+    held.resources_sha256[0] ^= 1;
+    check(!adhoc_seal_holds(s.data(), s.size(), &held), "another CodeResources breaks the seal");
+    held.resources_sha256[0] ^= 1;
+    check(!adhoc_seal_holds(raw.data(), raw.size(), &held), "an unsigned binary holds no seal");
+    check(!adhoc_seal_holds(b.data(), b.size(), &held), "a signature without the two slots holds no seal");
+
     // An unsigned binary sealed with no entitlements gets slots down to 3 and a requirements set.
     std::string q = std::string(dir) + "/Sealed";
     check(write_file(q, raw.data(), raw.size()), "write unsigned MH_EXECUTE to seal");

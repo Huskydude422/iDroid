@@ -629,6 +629,12 @@ static NSString* installEntry(NSString* entry, NSString** name, NSString** insta
   }
   if (signError) return signError;
   if (signedCount > 0) NSLog(@"%@: ad-hoc signed %u unsigned Mach-O binaries", bundleID, signedCount);
+  // iOS 15's home screen ignores a tap on an app whose files do not match its signature; later
+  // systems open it, with the signature it came with. An app that cannot be sealed is installed
+  // all the same.
+  if (allowResign && NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 16 &&
+      !resealApp(app, exe, bundleID))
+    NSLog(@"%@: its files do not match its signature, iOS may refuse to open it", bundleID);
   if (!recordInstallType(app)) return @"Cannot record the app's install type.";
 
   report(@"moving", nil);
