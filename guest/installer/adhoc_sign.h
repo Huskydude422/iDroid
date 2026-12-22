@@ -79,7 +79,9 @@ enum AdhocSignResult {
 #define ADHOC_CSMAGIC_EMBEDDED_ENTITLEMENTS 0xFADE7171u
 #define ADHOC_CSMAGIC_EMBEDDED_DER_ENTITLEMENTS 0xFADE7172u
 #define ADHOC_CSSLOT_CODEDIRECTORY 0u
+#define ADHOC_CSSLOT_INFOSLOT 1u
 #define ADHOC_CSSLOT_REQUIREMENTS 2u
+#define ADHOC_CSSLOT_RESOURCEDIR 3u
 #define ADHOC_CSSLOT_ENTITLEMENTS 5u
 #define ADHOC_CSSLOT_DER_ENTITLEMENTS 7u
 #define ADHOC_CS_VERSION 0x20400u
@@ -97,6 +99,11 @@ enum AdhocSignResult {
 // identifier then defaults, the team ID and the entitlements are left out. The entitlements
 // are the payloads only (an XML plist, its DER encoding), without blob headers. Setting
 // keep_existing_signature preserves any existing LC_CODE_SIGNATURE byte-for-byte.
+//
+// info_plist_hash and resources_hash (SHA-256, 32 bytes each) seal a bundle's main executable
+// to its Info.plist and its _CodeSignature/CodeResources, in special slots 1 and 3. Given
+// either, an existing signature is replaced whatever it carries, keeping its entitlement
+// blobs as they are (unless the caller gives entitlements of its own).
 struct AdhocSignInfo {
   const char* identifier;
   const char* team_id;
@@ -105,6 +112,8 @@ struct AdhocSignInfo {
   const uint8_t* ents_der;
   size_t ents_der_len;
   bool keep_existing_signature;
+  const uint8_t* info_plist_hash;
+  const uint8_t* resources_hash;
 };
 
 static inline uint32_t adhoc_le32(const uint8_t* p) {
@@ -1311,6 +1320,53 @@ done:
   return res;
 }
 
+// Copies the entitlement payloads (XML, DER) of the existing SuperBlob at [cs_off, cs_off +
+// cs_size) into malloc'd buffers, either left NULL when absent. False if the blob is malformed.
+static inline bool adhoc_copy_existing_entitlements(const uint8_t* slice, size_t slice_len, uint32_t cs_off,
+                                                    uint32_t cs_size, uint8_t** xml, size_t* xml_len,
+                                                    uint8_t** der, size_t* der_len) {
+  *xml = *der = NULL;
+  *xml_len = *der_len = 0;
+  if (cs_off > slice_len || cs_size > slice_len - cs_off || cs_size < 12u) return false;
+  const uint8_t* sb = slice + cs_off;
+  if (adhoc_be32(sb) != ADHOC_CSMAGIC_EMBEDDED_SIGNATURE) return false;
+  uint32_t sb_len = adhoc_be32(sb + 4);
+  uint32_t count = adhoc_be32(sb + 8);
+  if (sb_len < 12u || sb_len > cs_size || count > 64u || 12u + (uint64_t)count * 8u > sb_len) return false;
+  for (uint32_t i = 0; i < count; ++i) {
+    uint32_t type = adhoc_be32(sb + 12u + (size_t)i * 8u);
+    uint32_t boff = adhoc_be32(sb + 16u + (size_t)i * 8u);
+    if (type != ADHOC_CSSLOT_ENTITLEMENTS && type != ADHOC_CSSLOT_DER_ENTITLEMENTS) continue;
+    if (boff > sb_len || sb_len - boff < ADHOC_BLOB_HEADER_SIZE) goto bad;
+    uint32_t bmagic = adhoc_be32(sb + boff);
+    uint32_t blen = adhoc_be32(sb + boff + 4);
+    if (blen < ADHOC_BLOB_HEADER_SIZE || blen > sb_len - boff) goto bad;
+    bool is_xml = type == ADHOC_CSSLOT_ENTITLEMENTS;
+    if (bmagic != (is_xml ? ADHOC_CSMAGIC_EMBEDDED_ENTITLEMENTS : ADHOC_CSMAGIC_EMBEDDED_DER_ENTITLEMENTS) ||
+        (is_xml ? *xml : *der) != NULL)
+      goto bad;
+    size_t n = (size_t)(blen - ADHOC_BLOB_HEADER_SIZE);
+    if (!n) continue;
+    uint8_t* copy = (uint8_t*)malloc(n);
+    if (!copy) goto bad;
+    memcpy(copy, sb + boff + ADHOC_BLOB_HEADER_SIZE, n);
+    if (is_xml) {
+      *xml = copy;
+      *xml_len = n;
+    } else {
+      *der = copy;
+      *der_len = n;
+    }
+  }
+  return true;
+bad:
+  free(*xml);
+  free(*der);
+  *xml = *der = NULL;
+  *xml_len = *der_len = 0;
+  return false;
+}
+
 // Signs one thin 64-bit arm64 Mach-O slice. On ADHOC_SIGN_SIGNED, *out_buf is malloc'd.
 static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t slice_len,
                                                     const struct AdhocSignInfo* info,
@@ -1348,6 +1404,7 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
   uint32_t old_cs_size = 0;
   bool want_ents = info && ((info->ents_xml && info->ents_xml_len > 0) ||
                             (info->ents_der && info->ents_der_len > 0));
+  bool reseal = info && (info->info_plist_hash || info->resources_hash);
 
   uint64_t off = 32u;
   for (uint32_t i = 0; i < ncmds; ++i) {
@@ -1363,7 +1420,7 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
       old_cs_off = adhoc_le32(slice + off + 8);
       old_cs_size = adhoc_le32(slice + off + 12);
       if (old_cs_size > 0) {
-        if (!want_ents || (info && info->keep_existing_signature)) {
+        if ((!want_ents && !reseal) || (info && info->keep_existing_signature)) {
           return ADHOC_SIGN_SKIPPED;
         }
       }
@@ -1458,9 +1515,17 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
     uint64_t check_off = adhoc_align_up(copy_len, 16u);
     if (check_off > UINT32_MAX || check_off < max_le_end) return ADHOC_SIGN_SKIPPED;
 
-    enum AdhocEntsPrep prep = adhoc_prepare_resign_entitlements(
-        slice, slice_len, old_cs_off, old_cs_size, info, &merged_xml, &merged_xml_len,
-        &merged_der, &merged_der_len);
+    enum AdhocEntsPrep prep;
+    if (reseal && !want_ents) {
+      // Sealing only: the signature keeps the entitlements it has.
+      if (!adhoc_copy_existing_entitlements(slice, slice_len, old_cs_off, old_cs_size, &merged_xml,
+                                            &merged_xml_len, &merged_der, &merged_der_len))
+        return ADHOC_SIGN_ERROR;
+      prep = ADHOC_ENTS_USE_MERGED;
+    } else {
+      prep = adhoc_prepare_resign_entitlements(slice, slice_len, old_cs_off, old_cs_size, info, &merged_xml,
+                                               &merged_xml_len, &merged_der, &merged_der_len);
+    }
     if (prep == ADHOC_ENTS_SKIP) return ADHOC_SIGN_SKIPPED;
     if (prep == ADHOC_ENTS_ERROR) return ADHOC_SIGN_ERROR;
     if (prep == ADHOC_ENTS_USE_MERGED) {
@@ -1505,12 +1570,19 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
     free(merged_der);
     return ADHOC_SIGN_ERROR;
   }
-  // With entitlements come an empty requirements set and one blob for each encoding given;
-  // the CodeDirectory's special slots reach down to the last of them.
+  // With entitlements or a seal come an empty requirements set, and one blob for each
+  // entitlement encoding given; the CodeDirectory's special slots reach down to the last of
+  // them (a seal's slots hold hashes of files, with no blob).
   bool has_ents = xml_len > 0 || der_len > 0;
-  uint32_t n_special = der_len ? ADHOC_CSSLOT_DER_ENTITLEMENTS : (has_ents ? ADHOC_CSSLOT_ENTITLEMENTS : 0u);
-  uint32_t n_blobs = 1u + (has_ents ? 1u : 0u) + (xml_len ? 1u : 0u) + (der_len ? 1u : 0u);
-  uint64_t req_size = has_ents ? ADHOC_REQUIREMENTS_SIZE : 0u;
+  bool has_req = has_ents || reseal;
+  const uint8_t* info_hash = info ? info->info_plist_hash : NULL;
+  const uint8_t* resources_hash = info ? info->resources_hash : NULL;
+  uint32_t n_special = der_len ? ADHOC_CSSLOT_DER_ENTITLEMENTS
+                       : has_ents ? ADHOC_CSSLOT_ENTITLEMENTS
+                       : resources_hash || has_req ? ADHOC_CSSLOT_RESOURCEDIR
+                       : 0u;
+  uint32_t n_blobs = 1u + (has_req ? 1u : 0u) + (xml_len ? 1u : 0u) + (der_len ? 1u : 0u);
+  uint64_t req_size = has_req ? ADHOC_REQUIREMENTS_SIZE : 0u;
   uint64_t xml_size = xml_len ? ADHOC_BLOB_HEADER_SIZE + xml_len : 0u;
   uint64_t der_size = der_len ? ADHOC_BLOB_HEADER_SIZE + der_len : 0u;
 
@@ -1584,7 +1656,7 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
   index += 8u;
   uint8_t* special[ADHOC_CSSLOT_DER_ENTITLEMENTS + 1] = {0};
   uint32_t special_len[ADHOC_CSSLOT_DER_ENTITLEMENTS + 1] = {0};
-  if (has_ents) {
+  if (has_req) {
     uint8_t* req = sb + blob_off;
     adhoc_put_be32(req + 0, ADHOC_CSMAGIC_REQUIREMENTS);
     adhoc_put_be32(req + 4, ADHOC_REQUIREMENTS_SIZE);
@@ -1651,6 +1723,9 @@ static inline enum AdhocSignResult adhoc_sign_slice(const uint8_t* slice, size_t
   for (uint32_t slot = 1; slot <= n_special; ++slot) {
     if (special[slot]) adhoc_sha256(special[slot], special_len[slot], cd + cd_hash_offset - slot * ADHOC_CS_HASH_SIZE);
   }
+  if (info_hash) memcpy(cd + cd_hash_offset - ADHOC_CSSLOT_INFOSLOT * ADHOC_CS_HASH_SIZE, info_hash, ADHOC_CS_HASH_SIZE);
+  if (resources_hash)
+    memcpy(cd + cd_hash_offset - ADHOC_CSSLOT_RESOURCEDIR * ADHOC_CS_HASH_SIZE, resources_hash, ADHOC_CS_HASH_SIZE);
 
   // Hash each 16 KiB page of [0, dataoff).
   uint8_t* hash_dst = cd + cd_hash_offset;

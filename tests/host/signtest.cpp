@@ -449,6 +449,52 @@ int main() {
       adhoc_sha256(b.data(), 16384, first);
       check(memcmp(cd + hash_off, first, 32) == 0, "code slot 0 follows the special slots");
     }
+
+    // Sealing it to an Info.plist and a CodeResources replaces the signature even though it
+    // already carries keychain entitlements, keeps those entitlements, and puts the two
+    // hashes in slots 1 and 3.
+    uint8_t info_hash[32], res_hash[32];
+    memset(info_hash, 0x11, sizeof info_hash);
+    memset(res_hash, 0x33, sizeof res_hash);
+    struct AdhocSignInfo seal = {"com.example.app", nullptr, nullptr, 0, nullptr, 0, false, info_hash, res_hash};
+    check(adhoc_sign_file_info(p.c_str(), &seal) == ADHOC_SIGN_SIGNED, "seal a signed MH_EXECUTE");
+    std::vector<uint8_t> s;
+    check(read_file(p, &s), "read sealed MH_EXECUTE");
+    lc = &s[32 + adhoc_le32(&s[20]) - 16];
+    cs_off = adhoc_le32(lc + 8);
+    sb = &s[cs_off];
+    ok = adhoc_be32(sb) == ADHOC_CSMAGIC_EMBEDDED_SIGNATURE && adhoc_be32(sb + 8) == 4;
+    for (int i = 0; ok && i < 4; ++i) {
+      ok = adhoc_be32(sb + 12 + i * 8) == kTypes[i];
+      blobs[i] = sb + adhoc_be32(sb + 16 + i * 8);
+      ok = ok && adhoc_be32(blobs[i]) == kMagics[i];
+    }
+    check(ok && adhoc_be32(blobs[2] + 4) == 8 + xml_len && memcmp(blobs[2] + 8, xml, xml_len) == 0 &&
+              adhoc_be32(blobs[3] + 4) == 8 + der_len && memcmp(blobs[3] + 8, der, der_len) == 0,
+          "sealing keeps the entitlement blobs");
+    if (ok) {
+      const uint8_t* cd = blobs[0];
+      uint32_t hash_off = adhoc_be32(cd + 16);
+      check(adhoc_be32(cd + 24) == 7 && memcmp(cd + hash_off - 32, info_hash, 32) == 0 &&
+                memcmp(cd + hash_off - 3 * 32, res_hash, 32) == 0,
+            "slots 1 and 3 hold the Info.plist and CodeResources hashes");
+    }
+
+    // An unsigned binary sealed with no entitlements gets slots down to 3 and a requirements set.
+    std::string q = std::string(dir) + "/Sealed";
+    check(write_file(q, raw.data(), raw.size()), "write unsigned MH_EXECUTE to seal");
+    check(adhoc_sign_file_info(q.c_str(), &seal) == ADHOC_SIGN_SIGNED, "seal an unsigned MH_EXECUTE");
+    check(read_file(q, &s), "read sealed unsigned MH_EXECUTE");
+    lc = &s[32 + adhoc_le32(&s[20]) - 16];
+    sb = &s[adhoc_le32(lc + 8)];
+    ok = adhoc_be32(sb + 8) == 2 && adhoc_be32(sb + 20) == ADHOC_CSSLOT_REQUIREMENTS;
+    if (ok) {
+      const uint8_t* cd = sb + adhoc_be32(sb + 16);
+      uint32_t hash_off = adhoc_be32(cd + 16);
+      ok = adhoc_be32(cd + 24) == 3 && memcmp(cd + hash_off - 3 * 32, res_hash, 32) == 0;
+    }
+    check(ok, "a seal alone brings slots 1 to 3");
+    unlink(q.c_str());
     free(xml);
     free(der);
     unlink(p.c_str());
