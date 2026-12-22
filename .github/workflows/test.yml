@@ -455,8 +455,10 @@ jobs:
   guest-build:
     needs: [plan, guest-kept]
     if: needs.plan.outputs.guest == 'true' && needs.guest-kept.outputs.hit != 'true'
-    # The project's own Mac; a fork takes MAC_RUNNER or GitHub's hosted macOS (apk.yml's `ios`).
-    runs-on: ${{ vars.MAC_RUNNER || 'xcode-27' }}
+    # The project's own Mac, or GitHub's hosted Xcode 27 image (Apple silicon). Not
+    # MAC_RUNNER: the SDK has to be iOS 27's and the XNU check needs Apple silicon, so a
+    # fork's other Mac (an Intel one) cannot take it. GUEST_MAC_RUNNER picks another.
+    runs-on: ${{ vars.GUEST_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
