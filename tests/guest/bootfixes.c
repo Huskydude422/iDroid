@@ -34,28 +34,57 @@
 #include <sys/xattr.h>
 #include <unistd.h>
 
-// Older iOS SDKs declare neither pipe2(2), dup3(2) nor O_CLOFORK. The firmware's
-// libSystem exports both calls, so resolve them at run time: that still goes through
-// its own wrappers (and pipe2's register-return ABI) whatever SDK built this test.
+// Older iOS SDKs declare neither pipe2(2), dup3(2) nor O_CLOFORK. iOS 27's libSystem
+// exports both calls, so resolve them at run time: that still goes through its own
+// wrappers (and pipe2's register-return ABI) whatever SDK built this test.
 // O_CLOFORK's value is Darwin's open flag as ikernel defines it (kernel/darwin.h).
 #ifndef O_CLOFORK
 #define O_CLOFORK 0x08000000
 #endif
-static int idroid_pipe2(int fds[2], int flags) {
-  int (*fn)(int[2], int) = (int (*)(int[2], int))dlsym(RTLD_DEFAULT, "pipe2");
-  if (!fn) {
-    errno = ENOSYS;
+// Without the wrapper (firmware older than iOS 27), the trap itself: XNU's BSD syscall
+// dup3 is 149 (kernel/gen/trap_names.inc, from syscalls.master); arm64 Darwin passes the
+// number in x16 and sets the carry flag with the errno in x0 on failure.
+static int idroid_dup3_trap(int from, int to, int flags) {
+  register uint64_t x0 asm("x0") = (uint64_t)from;
+  register uint64_t x1 asm("x1") = (uint64_t)to;
+  register uint64_t x2 asm("x2") = (uint64_t)flags;
+  register uint64_t x16 asm("x16") = 149;
+  uint64_t failed;
+  asm volatile("svc #0x80\n\tcset %[f], cs"
+               : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x16), [f] "=&r"(failed)
+               :
+               : "cc", "memory");
+  if (failed) {
+    errno = (int)x0;
     return -1;
   }
-  return fn(fds, flags);
+  return (int)x0;
 }
 static int idroid_dup3(int from, int to, int flags) {
   int (*fn)(int, int, int) = (int (*)(int, int, int))dlsym(RTLD_DEFAULT, "dup3");
-  if (!fn) {
-    errno = ENOSYS;
+  return fn ? fn(from, to, flags) : idroid_dup3_trap(from, to, flags);
+}
+// pipe2 is 148 the same way, and returns the pair in x0 and x1 as pipe(2) does.
+static int idroid_pipe2_trap(int fds[2], int flags) {
+  register uint64_t x0 asm("x0") = (uint64_t)(uintptr_t)fds;
+  register uint64_t x1 asm("x1") = (uint64_t)flags;
+  register uint64_t x16 asm("x16") = 148;
+  uint64_t failed;
+  asm volatile("svc #0x80\n\tcset %[f], cs"
+               : "+r"(x0), "+r"(x1), "+r"(x16), [f] "=&r"(failed)
+               :
+               : "cc", "memory");
+  if (failed) {
+    errno = (int)x0;
     return -1;
   }
-  return fn(from, to, flags);
+  fds[0] = (int)x0;
+  fds[1] = (int)x1;
+  return 0;
+}
+static int idroid_pipe2(int fds[2], int flags) {
+  int (*fn)(int[2], int) = (int (*)(int[2], int))dlsym(RTLD_DEFAULT, "pipe2");
+  return fn ? fn(fds, flags) : idroid_pipe2_trap(fds, flags);
 }
 #define pipe2 idroid_pipe2
 #define dup3 idroid_dup3

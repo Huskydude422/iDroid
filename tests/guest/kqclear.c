@@ -13,15 +13,30 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-// Older iOS SDKs do not declare dup3(2). The firmware's libSystem exports it, so
-// resolve it at run time: the test still goes through its own wrapper.
-static int idroid_dup3(int from, int to, int flags) {
-  int (*fn)(int, int, int) = (int (*)(int, int, int))dlsym(RTLD_DEFAULT, "dup3");
-  if (!fn) {
-    errno = ENOSYS;
+// Older iOS SDKs do not declare dup3(2). iOS 27's libSystem exports it, so resolve it
+// at run time: the test still goes through its own wrapper whatever SDK built it.
+// Without the wrapper (firmware older than iOS 27), the trap itself: XNU's BSD syscall
+// dup3 is 149 (kernel/gen/trap_names.inc, from syscalls.master); arm64 Darwin passes the
+// number in x16 and sets the carry flag with the errno in x0 on failure.
+static int idroid_dup3_trap(int from, int to, int flags) {
+  register uint64_t x0 asm("x0") = (uint64_t)from;
+  register uint64_t x1 asm("x1") = (uint64_t)to;
+  register uint64_t x2 asm("x2") = (uint64_t)flags;
+  register uint64_t x16 asm("x16") = 149;
+  uint64_t failed;
+  asm volatile("svc #0x80\n\tcset %[f], cs"
+               : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x16), [f] "=&r"(failed)
+               :
+               : "cc", "memory");
+  if (failed) {
+    errno = (int)x0;
     return -1;
   }
-  return fn(from, to, flags);
+  return (int)x0;
+}
+static int idroid_dup3(int from, int to, int flags) {
+  int (*fn)(int, int, int) = (int (*)(int, int, int))dlsym(RTLD_DEFAULT, "dup3");
+  return fn ? fn(from, to, flags) : idroid_dup3_trap(from, to, flags);
 }
 #define dup3 idroid_dup3
 
