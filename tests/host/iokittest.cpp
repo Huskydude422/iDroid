@@ -108,6 +108,7 @@ const Identity& get() {
 }
 // The default identity's Darwin (iOS 27's): the digitizer's events in iOS 27's framing.
 unsigned darwin_major() { return static_cast<unsigned>(atoi(get().os_release)); }
+bool ios() { return !g_test_mac; }
 }  // namespace identity
 
 namespace proc {
@@ -281,6 +282,9 @@ static uint8_t g_fake_cursor_bgra[128 * 128 * 4];
 static uint8_t g_fake_desktop_bgra[64 * 64 * 4];
 
 namespace iosurface {
+// The callers these tests play ask for the current layouts, which need no change.
+void fit_limits(std::vector<uint8_t>&, size_t) {}
+void fit_lock_result(std::vector<uint8_t>&, size_t) {}
 static int desktop_refs = 0;
 static bool fail_next_desktop_hold = false;
 static std::vector<uint8_t> g_reply{0x11, 0x22, 0x33, 0x44};
