@@ -480,16 +480,18 @@ jobs:
         run: |
           scripts/build-guest.sh
           rm -rf build/guest/*.dSYM
-      # The same ABI tests on this Mac's own XNU: the kept records have to be what it answers.
-      - name: ABI tests on XNU
-        run: |
-          sw_vers -productVersion; uname -m
-          scripts/test-abi.sh xnu
+      # Uploaded before the XNU check, so the programs can be taken to a device even when a
+      # runner cannot run that check (an Intel Mac).
       - uses: actions/upload-artifact@v7
         with:
           name: guest
           path: build/guest/
           if-no-files-found: error
+      # The same ABI tests on this Mac's own XNU: the kept records have to be what it answers.
+      - name: ABI tests on XNU
+        run: |
+          sw_vers -productVersion; uname -m
+          scripts/test-abi.sh xnu
 
   guest:
     needs: [plan, build-ikernel, guest-kept, guest-build]
