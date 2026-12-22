@@ -55,6 +55,7 @@ type codePatch struct {
 	cpuSubcache string // when set, validate here and apply privately on the CPU only
 	cpuApp      bool   // gate on the app's Metal device, not the window server's
 	always      bool   // apply privately on iOS with or without a GPU (alwaysFile), with cpuSubcache
+	subtype     bool   // apply privately where the device has another's artwork subtype (subtypeFile), with cpuSubcache
 	withGPU     bool   // not a GPU disable: kept where ikernel restores a cache's list for its GPU
 	phone       bool   // only on the known phone cache, plus the known pad if alsoPad
 	alsoPad     bool   // the same target verified in padCacheUUID
@@ -948,6 +949,13 @@ var seCodePatches = []codePatch{
 	// movz/movk x9 = 568.0; fmov d9, x9; nop). SpringBoard fills the taller screen with it.
 	{addr: 0x1AECBDA38, withGPU: true, expect: []uint32{0x34000095, 0x9400003F, 0x4EA01C08, 0x4EA11C29},
 		words: []uint32{0xD2E81029, 0xF2D80009, 0x9E670129, 0xD503201F}},
+	// SpringBoard -[SBApplicationInfo _loadFromProxy:] sets disablesClassicMode for an app
+	// entitled to com.apple.springboard.disablecompatibilitymode.forever. Without it, iOS runs an
+	// app that is not the system's in the 16:9 shape of the SE's own screen, with bars above and
+	// below on the taller one. Take every app as entitled: the branch past the flag goes.
+	// SpringBoard then gives the app the whole screen, as it gives its own.
+	{addr: 0x1B16517A4, cpuSubcache: ".1", subtype: true, sum: "6172a103526e9f4ecdf171f9efac711439b305df8ee69ee1288228eb865fdc64",
+		words: []uint32{0xD503201F}},
 }
 
 // The patches of 22H390's cache (iPhone11,8), by unslid address in it.
@@ -1201,6 +1209,10 @@ const cpuAppsFile = "idroid-cpu-apps"
 // copy of the cache on iOS, whatever draws the window server (kernel/loader.cpp).
 const alwaysFile = "idroid-always"
 
+// The patches ikernel makes the same way where it runs with --artwork-subtype: the iPhone SE as
+// an iPhone X, a setting of the app's that a boot can change.
+const subtypeFile = "idroid-subtype"
+
 // Also runs on an existing install from fwprep job. Only read the
 // subcaches the overlay uses, and never rebase or modify them.
 func saveCPUOverlay(dir string) error {
@@ -1216,6 +1228,9 @@ func saveCPUOverlay(dir string) error {
 	_, err = f.ReadAt(uuid[:], 0x58)
 	f.Close()
 	id := hex.EncodeToString(uuid[:])
+	if err == nil && id == seCacheUUID {
+		return saveCPUFile(main, dir, id, subtypeFile)
+	}
 	if err != nil || (id != phoneCacheUUID && id != padCacheUUID) {
 		return nil
 	}
@@ -1226,11 +1241,20 @@ func saveCPUOverlay(dir string) error {
 	return errors.Join(saveCPUFile(main, dir, id, cpuFile), saveCPUFile(main, dir, id, alwaysFile))
 }
 
+// saveCPUOverlays does so for a root's cache: in the OS cryptex, or in the system itself where
+// iOS has none (the iPhone SE's iOS 15).
+func saveCPUOverlays(root string) error {
+	return errors.Join(saveCPUOverlay(filepath.Join(root, "private/preboot/Cryptexes/OS", iosCacheDir)),
+		saveCPUOverlay(filepath.Join(root, iosCacheDir)))
+}
+
 // The file a patch with cpuSubcache goes to.
 func overlayFile(p codePatch) string {
 	switch {
 	case p.always:
 		return alwaysFile
+	case p.subtype:
+		return subtypeFile
 	case p.cpuApp:
 		return cpuAppsFile
 	}
@@ -1241,7 +1265,11 @@ func saveCPUFile(main, dir, id, name string) error {
 	path := filepath.Join(dir, name)
 	var out strings.Builder
 	fmt.Fprintf(&out, "uuid %s\n", id)
-	for _, p := range codePatches {
+	patches := codePatches
+	if id == seCacheUUID {
+		patches = seCodePatches
+	}
+	for _, p := range patches {
 		if p.cpuSubcache == "" || (id == padCacheUUID && !p.padCPU) || overlayFile(p) != name {
 			continue
 		}

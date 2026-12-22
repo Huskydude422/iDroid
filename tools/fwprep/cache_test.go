@@ -1218,3 +1218,58 @@ func TestRefreshSoftPacgaMacOS(t *testing.T) {
 		t.Fatalf("stamp %q, %v", sb, err)
 	}
 }
+
+// The iPhone SE's cache gets the file of its patches for another artwork subtype and no other,
+// and the shared cache itself keeps the firmware's code there.
+func TestTheSubtypeFileOfTheSE(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, iosCacheDir) // iOS 15 has no OS cryptex
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "dyld_shared_cache_arm64")
+	write := func(path string, b []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	header := make([]byte, 0x100)
+	id, _ := hex.DecodeString(seCacheUUID)
+	copy(header[0x58:], id)
+	write(main, header)
+	b := patchCacheFile(0x48)
+	le.PutUint32(b[0x40+28:], 5)
+	sum := sha256.Sum256(b[0x1040:0x1044])
+	old, active := seCodePatches, activePatches
+	defer func() { seCodePatches, activePatches = old, active }()
+	seCodePatches = []codePatch{
+		{cpuSubcache: ".1", subtype: true, addr: 0x10040, sum: hex.EncodeToString(sum[:]), words: []uint32{0xD503201F}},
+	}
+	activePatches = seCodePatches
+	unchanged := slices.Clone(b)
+	if _, err := applyCodePatches(b); err != nil || !bytes.Equal(b, unchanged) {
+		t.Fatal("the subtype's change reached the shared cache")
+	}
+	write(main+".1", b)
+	if err := saveCPUOverlays(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, subtypeFile)
+	if got, err := os.ReadFile(path); err != nil || string(got) != "uuid "+seCacheUUID+"\n10040 d503201f\nend\n" {
+		t.Fatalf("bad subtype file %q, %v", got, err)
+	}
+	for _, name := range []string{cpuFile, cpuAppsFile, alwaysFile} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s written for the SE", name)
+		}
+	}
+	b[0x1040]++
+	write(main+".1", b)
+	if saveCPUOverlay(dir) == nil {
+		t.Fatal("accepted different code")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("stale subtype file remains")
+	}
+}

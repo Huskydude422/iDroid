@@ -1140,7 +1140,7 @@ func jobCmd(args []string) (result error) {
 	if err := seedDictationStatus(*root); err != nil {
 		fmt.Fprintf(os.Stderr, "fwprep: cannot seed the offline dictation status: %v\n", err)
 	}
-	if err := saveCPUOverlay(filepath.Join(*root, "private/preboot/Cryptexes/OS", iosCacheDir)); err != nil {
+	if err := saveCPUOverlays(*root); err != nil {
 		return err
 	}
 	// The app runs this before every boot.

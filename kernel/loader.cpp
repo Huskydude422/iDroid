@@ -29,6 +29,7 @@
 #include "commpage.h"
 #include "darwin.h"
 #include "gpu.h"
+#include "iokit.h"
 #include "isa_compat.h"
 #include "log.h"
 #include "memobj.h"
@@ -299,6 +300,8 @@ void restore_metal_compositor() {
 // With software compositing, idroid-cpu supplies this cache's fallbacks;
 // for a phone process without Metal, idroid-cpu-apps supplies app fallbacks. idroid-always is
 // for what a system needs with a GPU too (HEVC has no encoder: a wallpaper is saved as PNG).
+// idroid-subtype is for an iPhone with another's artwork subtype (--artwork-subtype): the
+// iPhone SE as an iPhone X gives every app the whole of its taller screen.
 // Their terminators keep a short read from installing a partial overlay.
 void apply_cache_words(const char* host_dir, const char* file) {
   char p[path::kMax];
@@ -313,7 +316,7 @@ void apply_cache_words(const char* host_dir, const char* file) {
   close(fd);
   if (n < 38 || n == sizeof(text) - 1 || memchr(text, 0, n)) return;
   if (strcmp(file, "idroid-cpu") == 0 || strcmp(file, "idroid-cpu-apps") == 0 ||
-      strcmp(file, "idroid-always") == 0) {
+      strcmp(file, "idroid-always") == 0 || strcmp(file, "idroid-subtype") == 0) {
     if (memcmp(text + n - 4, "end\n", 4) != 0) return;
     n -= 4;
   }
@@ -1032,6 +1035,7 @@ void map_shared_cache(const char* guest_dir) {
     apply_cache_words(host, "idroid-cpu");
   }
   if (identity::ios()) apply_cache_words(host, "idroid-always");
+  if (identity::phone() && iokit::g_artwork_subtype) apply_cache_words(host, "idroid-subtype");
   g_cache_cpu_apps = needs_cpu_apps();
   if (g_cache_cpu_apps) apply_cache_words(host, "idroid-cpu-apps");
   if (identity::phone()) set_counter_rate();
