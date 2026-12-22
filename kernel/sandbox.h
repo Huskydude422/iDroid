@@ -376,6 +376,32 @@ inline bool is_potentially_protected_path(const char* p) {
   return false;
 }
 
+// Whether `guest_path` is outside every place an iOS app may write: the root folder's own
+// entries, the system's folders, and /private but for var, tmp and preboot (where a rootless
+// bootstrap lives). iOS's app profile lets an app read much of these and write none of them;
+// what an app may not write under /private/var is not told apart here.
+inline bool is_system_path(const char* guest_path) {
+  char norm[kMaxSubjectLen];
+  if (!normalize_guest_path(guest_path, norm, sizeof norm)) return false;
+  if (!strchr(norm + 1, '/')) return true;  // "/" and what is directly in it
+  if (path_within(norm, "/private")) {
+    return !path_within(norm, "/private/var") && !path_within(norm, "/private/tmp") &&
+           !path_within(norm, "/private/preboot");
+  }
+  static constexpr const char* kSystem[] = {"/System", "/Library", "/Applications", "/usr", "/bin", "/sbin"};
+  for (const char* dir : kSystem) {
+    if (path_within(norm, dir)) return true;
+  }
+  return false;
+}
+
+// Whether `self_container` is an iOS app's Data container (a macOS app's is under /Users).
+inline bool is_ios_app_container(const char* self_container) {
+  char root[kMaxPathLen];
+  return extract_app_container_root(self_container, root, sizeof root) &&
+         strncmp(root, "/private/var/", 13) == 0;
+}
+
 // Classifies a sandbox extension class into filesystem read/write scope.
 inline Access classify_extension(const char* ext_class, uint32_t type, const char* subject) {
   if (!ext_class || !ext_class[0] || !subject || subject[0] != '/') return Access::kNone;
@@ -501,11 +527,16 @@ inline bool target_requires_extension(const char* self_container, const char* gu
 // Evaluates whether a containerized non-root process should be denied access to `guest_path`.
 // Root, uncontainerized daemons/tools, and processes with container-bypass entitlements are
 // never denied here. Containerized apps may freely access their own container, AppGroups,
-// SystemGroups, and system paths, but are denied direct access to another app's Data container
-// or /private/var/{Keychains,keybags} unless covered by a consumed sandbox extension.
+// SystemGroups, and read system paths, but are denied direct access to another app's Data
+// container or /private/var/{Keychains,keybags}, and an iOS app writing to a system path, unless
+// covered by a consumed sandbox extension.
 inline bool should_deny_path(const PolicyContext& ctx, const char* guest_path, bool need_write) {
   if (ctx.euid == 0 || ctx.bypass_entitlement) return false;
   char norm[kMaxSubjectLen];
+  if (need_write && is_ios_app_container(ctx.self_container) && is_system_path(guest_path)) {
+    return !(ctx.extensions && normalize_guest_path(guest_path, norm, sizeof norm) &&
+             ctx.extensions->allows(norm, true));
+  }
   if (!target_requires_extension(ctx.self_container, guest_path, norm, sizeof norm)) return false;
   if (ctx.extensions && ctx.extensions->allows(norm, need_write)) return false;
   return true;

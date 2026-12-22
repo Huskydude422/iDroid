@@ -104,6 +104,18 @@ int main(int argc, char** argv) {
     errno = 0;
     if (sandbox_extension_release(h) != -1 || errno != ENOENT) return 15;
     if (sandbox_check(getpid(), "file-read-data", 1, other_file) != 1) return 16;
+
+    // An app makes no file in the system's folders, which it can read.
+    static const char* const system_files[] = {"/persona-test", "/private/persona-test",
+                                               "/private/etc/persona-test", "/usr/lib/persona-test"};
+    for (int i = 0; i < 4; ++i) {
+      errno = 0;
+      if (open(system_files[i], O_WRONLY | O_CREAT, 0644) != -1 || errno != EPERM) return 17;
+    }
+    errno = 0;
+    if (mkdir("/private/persona-test", 0755) != -1 || errno != EPERM) return 18;
+    if (stat("/private", &st) != 0 || stat("/usr/lib/dyld", &st) != 0) return 19;
+    if (sandbox_check(getpid(), "file-write-data", 1, "/private/persona-test") != 1) return 20;
     return 0;
   }
   int bad = 0;

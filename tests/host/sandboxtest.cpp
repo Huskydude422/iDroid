@@ -210,6 +210,17 @@ static void test_extension_table_and_policy() {
   check("System path allowed", !sb::should_deny_path(ctx, "/System/Library/Frameworks/Foundation.framework", false));
 
   // Cross-app containers and Keychains/keybags are denied without extensions.
+  // An iOS app writes to no system folder, and reads them.
+  for (const char* p : {"/", "/file", "/private", "/private/file", "/private/etc/hosts", "/etc/hosts",
+                        "/Applications/A.app/a", "/Library/a", "/System/Library/a", "/usr/lib/a", "/bin/a",
+                        "/sbin/a", "/private/var/../file", "/private/variant"}) {
+    check("system path write denied", sb::should_deny_path(ctx, p, true));
+    check("system path read allowed", !sb::should_deny_path(ctx, p, false));
+  }
+  for (const char* p : {"/private/var/mobile/Library/a", "/var/tmp/a", "/tmp/a", "/private/tmp/a", "/dev/null",
+                        "/private/preboot/jb/a", "/Volumes/a/b", "/Systems/a"}) {
+    check("write elsewhere allowed", !sb::should_deny_path(ctx, p, true));
+  }
   check("other app container read denied", sb::should_deny_path(ctx, "/private/var/mobile/Containers/Data/Application/UUID-B/Documents/secret", false));
   check("other app container write denied", sb::should_deny_path(ctx, "/private/var/mobile/Containers/Data/Application/UUID-B/Documents/secret", true));
   check("other app container root denied", sb::should_deny_path(ctx, app_b, false));
@@ -223,15 +234,18 @@ static void test_extension_table_and_policy() {
   // Root, uncontainerized processes, and bypass-entitled processes are never denied.
   sb::PolicyContext root_ctx = ctx;
   root_ctx.euid = 0;
+  check("root writes to a system path", !sb::should_deny_path(root_ctx, "/private/file", true));
   check("root allowed other container", !sb::should_deny_path(root_ctx, app_b, true));
   check("root allowed Keychains", !sb::should_deny_path(root_ctx, "/private/var/Keychains/keychain-2.db", true));
 
   sb::PolicyContext daemon_ctx = ctx;
   daemon_ctx.self_container = nullptr;
+  check("uncontainerized daemon writes to a system path", !sb::should_deny_path(daemon_ctx, "/private/file", true));
   check("uncontainerized daemon allowed other container", !sb::should_deny_path(daemon_ctx, app_b, true));
 
   sb::PolicyContext entitled_ctx = ctx;
   entitled_ctx.bypass_entitlement = true;
+  check("bypass-entitled app writes to a system path", !sb::should_deny_path(entitled_ctx, "/private/file", true));
   check("bypass-entitled app allowed other container", !sb::should_deny_path(entitled_ctx, app_b, true));
 
   // Consumed read-only extension grants read (and only read) inside its subtree.
@@ -265,6 +279,7 @@ static void test_extension_table_and_policy() {
   mac_ctx.euid = 501;
   mac_ctx.self_container = "/Users/mobile/Library/Containers/com.apple.TextEdit/Data";
   mac_ctx.extensions = &exts;
+  check("macOS app's system path write not covered", !sb::should_deny_path(mac_ctx, "/Library/a", true));
   check("macOS own container metadata allowed",
         !sb::should_deny_path(mac_ctx, "/Users/mobile/Library/Containers/com.apple.TextEdit/.com.apple.containermanagerd.metadata.plist", false));
   check("macOS own container Data allowed",

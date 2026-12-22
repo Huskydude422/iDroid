@@ -93,17 +93,15 @@ bool evaluate_guest_path_denied(const char* guest_path, bool need_write) {
   if (!g_shared || !g_shared->ready) return false;
   const uint32_t euid = proc::cred().euid;
   if (euid == 0 || g_bypass_entitlement) return false;
-  if (!is_potentially_protected_path(guest_path)) return false;
   if (!proc::has_container()) return false;
+  const bool system_write = need_write && is_system_path(guest_path);
+  if (!system_write && !is_potentially_protected_path(guest_path)) return false;
 
   char self_container[kMaxPathLen];
   if (!current_self_container(self_container, sizeof self_container)) return false;
 
-  char norm[kMaxSubjectLen];
-  if (!target_requires_extension(self_container, guest_path, norm, sizeof norm)) return false;
-
   std::lock_guard<std::mutex> lock(g_ext_mu);
-  return !g_exts.allows(norm, need_write);
+  return should_deny_path({euid, g_bypass_entitlement, self_container, &g_exts}, guest_path, need_write);
 }
 
 }  // namespace
@@ -182,6 +180,9 @@ CheckResult check_path_for_pid(int32_t target_pid, const char* guest_path, bool 
     return CheckResult::kAllow;
   }
 
+  if (need_write && is_ios_app_container(target_container) && is_system_path(guest_path)) {
+    return proc::sandbox_bypass_of_pid(target_pid) ? CheckResult::kAllow : CheckResult::kDeny;
+  }
   char norm[kMaxSubjectLen];
   if (!target_requires_extension(target_container, guest_path, norm, sizeof norm)) {
     return CheckResult::kAllow;
