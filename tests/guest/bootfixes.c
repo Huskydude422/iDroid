@@ -13,6 +13,7 @@
 //  - mprotect on an address unaligned to the 16 KiB guest page returns EINVAL.
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <mach/mach.h>
@@ -32,6 +33,32 @@
 #include <sys/wait.h>
 #include <sys/xattr.h>
 #include <unistd.h>
+
+// Older iOS SDKs declare neither pipe2(2), dup3(2) nor O_CLOFORK. The firmware's
+// libSystem exports both calls, so resolve them at run time: that still goes through
+// its own wrappers (and pipe2's register-return ABI) whatever SDK built this test.
+// O_CLOFORK's value is Darwin's open flag as ikernel defines it (kernel/darwin.h).
+#ifndef O_CLOFORK
+#define O_CLOFORK 0x08000000
+#endif
+static int idroid_pipe2(int fds[2], int flags) {
+  int (*fn)(int[2], int) = (int (*)(int[2], int))dlsym(RTLD_DEFAULT, "pipe2");
+  if (!fn) {
+    errno = ENOSYS;
+    return -1;
+  }
+  return fn(fds, flags);
+}
+static int idroid_dup3(int from, int to, int flags) {
+  int (*fn)(int, int, int) = (int (*)(int, int, int))dlsym(RTLD_DEFAULT, "dup3");
+  if (!fn) {
+    errno = ENOSYS;
+    return -1;
+  }
+  return fn(from, to, flags);
+}
+#define pipe2 idroid_pipe2
+#define dup3 idroid_dup3
 
 extern int __proc_info(int callnum, int pid, uint32_t flavor, uint64_t arg, void* buffer, int buffersize);
 extern int __mac_syscall(const char* policy, int call, void* arg);
