@@ -3670,6 +3670,17 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
         memset(gp<uint8_t>(result), 0, 4);
         return Sys::ok();
       }
+      if (policy && strcmp(policy, "AMFI") == 0 && call == 96) {
+        // The boot-arg state (a 64-bit word written through the argument): which of AMFI's
+        // enforcement boot-args are set. ikernel enforces no code signature at all, so it
+        // reports the two that allow any signature (0x2, 0x80). iOS 15's FrontBoard asks
+        // this once, and only with one of them set does it accept an ad-hoc signed app (a
+        // jailbreak app such as Sileo) instead of refusing it as untrusted.
+        if (!vm::range_in_guest(a[2], 8)) return Sys::fail(d::EFAULT_);
+        const uint64_t state = 0x82;
+        memcpy(gp<uint8_t>(a[2]), &state, 8);
+        return Sys::ok();
+      }
       if (policy && strcmp(policy, "Sandbox") == 0 && call == 4) {
         // sandbox_container_path_for_pid / _for_audit_token: {pid, pidversion, buffer, size,
         // is_audit_token}. Real XNU returns ENOTSUP when the process has no container, and
