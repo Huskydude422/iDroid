@@ -2438,6 +2438,9 @@ struct Swap {
   uint64_t requested = 0;  // the presentation time it asks for, a mach continuous time (0: none)
   bool blank = false;      // no swap: the panel is turned off, and shows no surface
   bool held = false;       // extra queue reference if no layer holds the eventless swap's surface
+  // Its layers lie over one another, or the bottom one leaves part of the panel: as when
+  // iOS 15 scans out an OpenGL ES app's surface by itself, under the status bar's layer.
+  bool overlaid = false;
 };
 // How long a swap waits for its picture before it is shown as it is.
 constexpr uint32_t kSwapWaitMs = 1000;
@@ -2572,9 +2575,10 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
 class Composer {
  public:
   // Whether `swap` is put together here, in a surface of the framebuffer's: one with a
-  // YCbCr layer, a video's frames, which the host cannot show (any other shows the swap's own
-  // surface).
+  // YCbCr layer, a video's frames, which the host cannot show, or one whose layers no one
+  // surface of them shows (any other shows the swap's own surface).
   static bool composes(const Swap& swap) {
+    if (swap.overlaid) return true;
     for (const SwapLayer& l : swap.layers)
       if (l.ycbcr) return true;
     return false;
@@ -5714,12 +5718,18 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           // On macOS 27.3 (sz >= 0x830), swap id / layer ids / rects / active_mask / event ports
           // are shifted by +0x40 relative to 27.2.1 (sz < 0x830).
           const size_t delta = (inband.size() >= 0x830) ? 0x40 : 0;
+          // iOS 15 (Darwin 21) lays them out before: the swap id at 0x50, the layers' surface
+          // ids after it, their rectangles at 0x64 (shown) and 0xc4 (where on the panel).
+          const bool early = identity::ios() && identity::darwin_major() < 22;
+          const size_t ids_at = early ? 0x50 : 0x98 + delta;
+          const size_t src_at = early ? 0x64 : 0xac + delta;
+          const size_t dst_at = early ? 0xc4 : 0x10c + delta;
           // Before them the swap's timestamps, 8 bytes each from 0, as the framework's
           // IOMobileFramebufferSwapSetTimestamps leaves them by their type (1 first): mach
           // continuous times. The first is the presentation time the compositor asks for
           // (measured in the 27.2.1 layout; none is taken from the shifted one).
           uint32_t ids[5];
-          memcpy(ids, inband.data() + 0x98 + delta, sizeof ids);
+          memcpy(ids, inband.data() + ids_at, sizeof ids);
           uint64_t stamps[7];
           memcpy(stamps, inband.data(), sizeof stamps);
           if (log_on(Log::kFrames)) {
@@ -5765,13 +5775,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           }
           // Each layer's rectangles: the part of its surface shown at 0xac and where on the
           // panel at 0x10c, 16 bytes a layer (x, y, width, height).
-          if (!cursor_only && inband.size() >= 0x14c + delta)
+          if (!cursor_only && inband.size() >= dst_at + 0x40)
             for (int l = 0; l < 4; ++l) {
               if (!ids[l + 1]) continue;
               if (mac && l == 1) continue;
               SwapLayer layer{ids[l + 1], {}, {}, nullptr, false};
-              memcpy(layer.src, inband.data() + 0xac + delta + 0x10 * l, 16);
-              memcpy(layer.dst, inband.data() + 0x10c + delta + 0x10 * l, 16);
+              memcpy(layer.src, inband.data() + src_at + 0x10 * l, 16);
+              memcpy(layer.dst, inband.data() + dst_at + 0x10 * l, 16);
               iosurface::Props lp;
               void* base;
               const uint32_t id = layer.surface;
@@ -5782,6 +5792,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
               }
               swap.layers.push_back(layer);
             }
+          // More than one layer, or one that leaves part of the panel, is put together as the
+          // display pipe blends them (a Mac's swaps show their surface, as before).
+          if (!mac && !swap.layers.empty()) {
+            const uint32_t* d = swap.layers.front().dst;
+            const bool partial = d[2] && d[3] && (d[0] || d[1] || d[2] < kPanelWidth || d[3] < kPanelHeight);
+            swap.overlaid = swap.layers.size() > 1 || partial;
+          }
           if (inband.size() >= 0x2d0 + delta) {
             for (int slot = 0; slot < 5; ++slot) {
               uint32_t ports[2];
