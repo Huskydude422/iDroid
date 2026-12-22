@@ -56,6 +56,11 @@ namespace path {
 static char g_shm_dir[256];  // of this run alone (main)
 const char* shm_dir() { return g_shm_dir; }
 }  // namespace path
+// The default phone (iOS 27): the shared state in its current layout.
+namespace identity {
+bool ios() { return true; }
+unsigned darwin_major() { return 27; }
+}  // namespace identity
 namespace shm {
 static std::mutex g_shm_cv_mtx;
 static std::condition_variable g_shm_cv;
