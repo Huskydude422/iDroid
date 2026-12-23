@@ -160,13 +160,16 @@ final class LocationLink {
 
     private static void send(Context app, Location loc) {
         if (loc == null) return;
+        boolean hasSpeed = loc.hasSpeed();
+        float rawSpeed = hasSpeed ? loc.getSpeed() : -1f;
         // When the fix was made (CLOCK_BOOTTIME, ikernel's clock too): a last known fix, or
         // one replayed to a system booted later, keeps its true age.
         BatteryLink.post(app, record(loc.getLatitude(), loc.getLongitude(),
                 loc.hasAltitude() ? (float) loc.getAltitude() : Float.NaN,
                 loc.hasAccuracy() && loc.getAccuracy() > 0 ? loc.getAccuracy() : 65f,
                 Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy() ? loc.getVerticalAccuracyMeters() : -1f,
-                loc.hasSpeed() ? loc.getSpeed() : -1f, loc.hasBearing() ? loc.getBearing() : -1f,
+                MotionAxes.filterSpeed(hasSpeed, rawSpeed),
+                MotionAxes.filterCourse(loc.hasBearing(), loc.hasBearing() ? loc.getBearing() : -1f, hasSpeed, rawSpeed),
                 loc.getElapsedRealtimeNanos()));
     }
 
