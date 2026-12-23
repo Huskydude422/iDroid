@@ -1074,7 +1074,7 @@ public final class SettingsActivity extends Activity {
             indexSetting(R.string.share_install,
                     "helper share extension 助手 分享 安装", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
-            if (phone) {
+            if (current.iPhone()) {
                 indexSetting(R.string.clip_title,
                         "clipboard copy paste sync 剪贴板 复制 粘贴 同步", Page.APPS,
                         R.drawable.ic_ui_home_apps, green);
@@ -1632,7 +1632,7 @@ public final class SettingsActivity extends Activity {
                 v -> { Installer.recover(this); InstallHistory.show(this); });
         row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
                 v -> Installer.manageHelper(this, current));
-        if (current == Device.PHONE)
+        if (current.iPhone())
             row(g, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
         row(g, getString(R.string.folder_title), getString(R.string.folder_detail),
                 v -> AndroidFolder.choose(this, current));
