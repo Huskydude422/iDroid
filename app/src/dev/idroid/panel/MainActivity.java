@@ -483,7 +483,7 @@ public final class MainActivity extends Activity {
             quickActions = new GuestQuickActions(this, panel);
             bootHelp = new BootHelp(this);
         }
-        if (device.iPhone()) lockButton = new LockButton(this, panel);
+        if (device.companion()) lockButton = new LockButton(this, panel);
         if (savedInstanceState == null) handleQuickActions(getIntent());
         else pendingQuickActions = savedInstanceState.getBoolean("pending_quick_actions", false);
         NotificationMirror.pressed(this, getIntent());
@@ -840,7 +840,7 @@ public final class MainActivity extends Activity {
      * at most, plus 4: a touch on the picture's own edge is iOS's, one in the strip Android's.
      */
     private boolean leavesRoomAtTop() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this).iPhone()
+        return Build.VERSION.SDK_INT >= 30 && Device.current(this).companion()
                 && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(STATUS_ROOM, false);
     }
 
@@ -849,7 +849,7 @@ public final class MainActivity extends Activity {
      * while keeping Android's navigation bar hidden (API 30+, an iPhone's, off by default).
      */
     private boolean leavesRoomAtBottom() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this).iPhone()
+        return Build.VERSION.SDK_INT >= 30 && Device.current(this).companion()
                 && !keepsNavigationBar()
                 && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(BOTTOM_ROOM, false);
     }
@@ -860,7 +860,7 @@ public final class MainActivity extends Activity {
      * reveal Android's bar instead (three-button navigation, or gestures on some devices).
      */
     private boolean keepsNavigationBar() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this).iPhone()
+        return Build.VERSION.SDK_INT >= 30 && Device.current(this).companion()
                 && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(NAV_BAR, false);
     }
 

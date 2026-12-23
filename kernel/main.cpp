@@ -63,7 +63,7 @@ namespace {
 void usage() {
   fprintf(stderr,
           "usage: ikernel --root DIR [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-          "[--phone-display WxH@SCALE] [--artwork-subtype N] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+          "[--phone-display WxH@SCALE] [--artwork-subtype N] [--phone-interface] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--bluetooth-socket PATH] [--carplay-bluetooth] [--carplay] [--casefold-volume PATH] "
           "[--scratch DIR] [--pacga-trap] [--rcv-spin US] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
           "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
@@ -161,6 +161,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--pid") && i + 1 < argc) first_pid = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--pacga-trap")) isa_compat::set_pacga_stubs(false);
     else if (!strcmp(argv[i], "--phone-display") && i + 1 < argc) display = argv[++i];
+    else if (!strcmp(argv[i], "--phone-interface")) identity::g_phone_interface = true;
     else if (!strcmp(argv[i], "--artwork-subtype") && i + 1 < argc) {
       char* end;
       const unsigned long n = strtoul(argv[++i], &end, 10);
@@ -325,17 +326,20 @@ int main(int argc, char** argv) {
     if (slash != std::string::npos) d.resize(slash);
     hostlink::g_volume_socket = strdup((d + "/volume.sock").c_str());
   }
-  if (identity::phone() && !scratch) {
+  if (identity::ios() && !scratch) {
     // MobileGestalt caches its answers, main-screen-width, -height and -scale among them, and
     // rebuilds the cache only for a new build (its CacheVersion), as a phone's screen never
-    // changes. iDroid's does (--phone-display): SpringBoard would lay the home screen out for
+    // changes. iDroid's does (--phone-display, --panel): SpringBoard would lay the home screen out for
     // the cached screen (icons of a 320-point layout on a 390-point screen). The cache is
     // dropped when the display differs from the last boot's, recorded beside the root. So is
-    // the artwork subtype (--artwork-subtype), which the cache holds too.
-    const auto& phone = identity::get();
+    // the artwork subtype (--artwork-subtype), which the cache holds too, and with it an iPad's
+    // --phone-interface.
+    const auto& own = identity::get();
+    const unsigned width = iokit::g_panel_width ? iokit::g_panel_width : own.panel_width;
+    const unsigned height = iokit::g_panel_height ? iokit::g_panel_height : own.panel_height;
     char mode[48], subtype[24] = "";
     if (iokit::g_artwork_subtype) snprintf(subtype, sizeof subtype, " subtype %u", iokit::g_artwork_subtype);
-    snprintf(mode, sizeof mode, "%ux%u@%u%s\n", phone.panel_width, phone.panel_height,
+    snprintf(mode, sizeof mode, "%ux%u@%u%s\n", width, height,
              identity::display_scale(), subtype);
     std::string d(root);
     while (d.size() > 1 && d.back() == '/') d.pop_back();

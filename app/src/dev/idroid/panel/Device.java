@@ -11,7 +11,7 @@ import java.nio.file.Files;
 
 /**
  * Each device has its own firmware. tools/fwprep/install.go lists the downloadable ones.
- * The iPhone uses files/ itself. Apple Watch, iPad, Mac, Apple TV and HomeView use
+ * The iPhone uses files/ itself. iPhone XR and SE, Apple Watch, iPads, Mac, Apple TV and HomeView use
  * files/watch/, files/pad/, files/mac/, files/tv/ and files/homeview/. The welcome screen or
  * Settings selects one device at a time and records its model in files/device, absent for the
  * phone.
@@ -88,6 +88,26 @@ enum Device {
             new long[] {26078L, 4992614210L},
             new long[] {6_000_000_000L, 0L, 10_000_000L, 10_000_000L, 300_000_000L},
             24_000_000_000L, 640f / 1136f, 640),
+    /**
+     * iPad (6th generation), Wi-Fi (J71bAP, A10) on iPadOS 17.7.12 (21H472): plain arm64, a plain
+     * System volume, and its two cryptexes deflated in the IPSW. Members and sizes from the IPSW's
+     * BuildManifest and ZIP directory. Experimental, as the XR. Settings can give it the
+     * interface of an iPhone (phoneInterface).
+     */
+    PAD6("iPad7,5", "iPad (6th generation)", "iPad", "iPadOS", "17.7.12", "21H472", "pad6",
+            "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/142-81490/56AE3A7E-FF33-449E-A895-28A179483909/"
+                    + "iPad_64bit_TouchID_ASTC_17.7.12_21H472_Restore.ipsw",
+            6850502398L,
+            new String[] {
+                    "Firmware/all_flash/DeviceTree.j71bap.im4p",
+                    "044-75188-047.dmg",
+                    "044-75414-046.dmg",
+                    "044-75473-046.dmg"
+            },
+            // Inflated: the tree 33055 bytes, the App cryptex 10485760, the OS cryptex 3300917248.
+            new long[] {33005L, 2775780L, 1321022440L, 5140348865L},
+            new long[] {9_000_000_000L, 3_300_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            30_000_000_000L, 1536f / 2048f, 1536),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
     MAC("MacBookAir10,1", "MacBook Air", "Mac", "macOS", "27.2.1", "26B131", "mac",
             "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"
@@ -181,20 +201,67 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD || this == XR || this == SE;
+        return this == PHONE || this == PAD || this == PAD6 || this == XR || this == SE;
     }
 
-    /**
-     * Whether the device is an iPhone (the iPhone 14, the iPhone XR or the iPhone SE): the ones
-     * that take the phone's camera, its microphone and the rootless bootstrap.
-     */
+    /** Whether the device is an iPhone: the iPhone 14, the iPhone XR or the iPhone SE. */
     boolean iPhone() {
         return this == PHONE || this == XR || this == SE;
     }
 
+    /**
+     * Whether the device takes what iDroid adds to an iPhone's iOS: the camera switch, the
+     * microphone, the lock button, the clipboard, notifications and the rootless bootstrap. The
+     * iPhones, and the iPad of the 6th generation.
+     */
+    boolean companion() {
+        return iPhone() || this == PAD6;
+    }
+
+    /** Whether the system is plain arm64 code of an older chip's (A9, A10): what is built for arm64e does not load there. */
+    boolean plainArm64() {
+        return this == SE || this == PAD6;
+    }
+
+    /**
+     * Whether the iPad of the 6th generation shows an iPhone's interface (the setting
+     * PhoneDisplay.PHONE_INTERFACE): iPadOS and its apps take themselves for an iPhone's, on an
+     * iPhone's screen, and only the model in Settings is the iPad's.
+     */
+    boolean phoneInterface(Context c) {
+        return this == PAD6 && c.getSharedPreferences(PhoneDisplay.prefs(PhoneDisplay.Model.PAD6), Context.MODE_PRIVATE)
+                .getBoolean(PhoneDisplay.PHONE_INTERFACE, false);
+    }
+
+    /** Whether iOS has an iPhone's screen, whose size PhoneDisplay gives: an iPhone, or the iPad as one. */
+    boolean phoneScreen(Context c) {
+        return iPhone() || phoneInterface(c);
+    }
+
+    /** The 6th generation iPad's screen as an iPad, in pixels and in this screen's shape; null for any other device or an iPhone's interface. */
+    int[] padPanel(Context c) {
+        if (this != PAD6 || phoneInterface(c)) return null;
+        android.view.Display d = c.getSystemService(android.hardware.display.DisplayManager.class)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        android.view.Display.Mode m = d == null ? null : d.getMode();
+        int w = m == null ? 0 : m.getPhysicalWidth(), h = m == null ? 0 : m.getPhysicalHeight();
+        int longSide = Math.max(w, h);
+        // Above Android's navigation bar, where that is kept.
+        int navigation = m != null && android.os.Build.VERSION.SDK_INT >= 30
+                && c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(MainActivity.NAV_BAR, false)
+                ? navigationHeight(c, d, longSide) : 0;
+        return PhoneDisplay.padPanel(Math.min(w, h), longSide - navigation);
+    }
+
+    /** Whether iOS is laid out as an iPad's: rotation, and a picture that leaves a phone's screen bars. */
+    boolean tablet(Context c) {
+        return this == PAD || this == PAD6 && !phoneInterface(c);
+    }
+
     /** The iPhone's display, for PhoneDisplay: its stock size and its settings. */
     PhoneDisplay.Model displayModel() {
-        return this == XR ? PhoneDisplay.Model.XR : this == SE ? PhoneDisplay.Model.SE : PhoneDisplay.Model.IPHONE_14;
+        return this == XR ? PhoneDisplay.Model.XR : this == SE ? PhoneDisplay.Model.SE
+                : this == PAD6 ? PhoneDisplay.Model.PAD6 : PhoneDisplay.Model.IPHONE_14;
     }
 
     /** Whether the device runs tvOS, as an Apple TV and a HomeView do. */
@@ -240,7 +307,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, XR, SE, PAD, MAC, WATCH, TV, HOMEVIEW};
+        return new Device[] {PHONE, XR, SE, PAD, PAD6, MAC, WATCH, TV, HOMEVIEW};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */

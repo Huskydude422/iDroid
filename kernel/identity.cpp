@@ -13,6 +13,9 @@
 #include "path.h"
 
 namespace idroid::identity {
+
+bool g_phone_interface = false;
+
 namespace {
 
 Identity g_id;
@@ -102,7 +105,9 @@ void shorten_display() {
   --g_id.panel_height;
 }
 
-bool phone() { return strncmp(get().machine, "iPhone", 6) == 0; }
+bool keeps_pad(const char* path) { return g_phone_interface && !strcmp(path, "/usr/libexec/locationd"); }
+
+bool phone() { return g_phone_interface || strncmp(get().machine, "iPhone", 6) == 0; }
 bool homeview() { return strcmp(get().machine, "HomeAccessory17,1") == 0; }
 bool tv() {
   return strncmp(get().machine, "AppleTV", 7) == 0 || homeview();

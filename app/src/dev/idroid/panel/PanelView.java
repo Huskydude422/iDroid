@@ -384,7 +384,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         remote = device == Device.TV ? new TvRemote(slop) : null;
         menuBar = mac ? new MacMenuBar(device.home(context), slop, this::sendDirect) : null;
         touchMouse = mac ? new MacTouchMouse(slop, this::sendContacts) : null;
-        phoneDisplayPrefs = device.iPhone()
+        phoneDisplayPrefs = device.phoneScreen(context)
                 ? context.getSharedPreferences(PhoneDisplay.prefs(device.displayModel()), Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         padZoomPrefs = device == Device.PAD ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
@@ -398,7 +398,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             int[] geom = Device.macPanelGeometry(context);
             defaultAspect = (float) geom[0] / geom[1];
         } else {
-            defaultAspect = device.aspect;
+            int[] pad = device.padPanel(context);
+            defaultAspect = pad != null ? (float) pad[0] / pad[1]
+                    : device.phoneInterface(context) ? Device.XR.aspect : device.aspect;
         }
         readyAtLatest = watch ? WATCH_READY_MS : mac ? MAC_READY_MS : READY_AT_LATEST_MS;
         saverOn = saverOnNow();

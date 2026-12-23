@@ -1020,6 +1020,7 @@ var patchesByCache = map[string][]codePatch{
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 	"c208f2eb29b03d9eba5645fd90e37b16": macCodePatches,
 	seCacheUUID:                        seCodePatches,
+	pad6CacheUUID:                      pad6CodePatches,
 }
 
 // iOS 15.8.8's cache (19H422, iPhone8,4).
@@ -1033,6 +1034,42 @@ const seCacheUUID = "30cea1b5a0e8304683b54b7285736d98"
 var patchesByBuild = map[string][]codePatch{
 	"22H390": xrCodePatches,
 	"19H422": seCodePatches,
+	"21H472": pad6CodePatches,
+}
+
+// iPadOS 17.7.12's cache (21H472, iPad7,5).
+const pad6CacheUUID = "1646532ff3743a52acdeda03456ee435"
+
+// The patches of 21H472's cache (iPad7,5), by unslid address in it. As the iPhone XR's, its window
+// server is left on Metal.
+var pad6CodePatches = []codePatch{
+	// QuartzCore CADeviceUseVBL: on an A10 (chip 0x8010, and on 0x7000 alone beside it) the window
+	// server draws at the display's vertical blank interrupts, which IOMobileFramebuffer passes on
+	// from the display's driver. Every other chip's runs by a timer of its own, told when its frames
+	// were on the glass, which is what ikernel's display does: without interrupts nothing is ever
+	// drawn. Take the timer here too (cset w8, eq becomes mov w8, #0).
+	{addr: 0x189572664, sum: "a240750399dff77198637108d520e2b2150135230a2bc42eb877ec54f6a8fe31", words: []uint32{0x52800008}},
+	// WallpaperKit names the wallpapers made for this screen from its size and the device's class,
+	// "768w-1024h@2x~ipad" here, and the firmware has none for another: on a taller screen, or
+	// with an iPhone's interface, the default resolves to none (black). Always name that one:
+	// d8 = 768.0 and d9 = 1024.0 in place of the Display Zoom branch, and the constant "iPad"
+	// (libMobileGestalt's) in place of MobileGestalt's DeviceClass.
+	{addr: 0x1B96ED6BC, sum: "b7fc6b50f96927cb1752f6e0f379419eb4a12e43ed80fcff3ae4d833de8627a1",
+		words: []uint32{0xD2E81108, 0x9E670108, 0xD2E81208, 0x9E670109}},
+	{addr: 0x1B96ED6CC, sum: "c529da8688649dd0fdfe29fbc5c1dee36ca708b612b37f5e06b0dce3f66d8d4b",
+		words: func() []uint32 {
+			a, b := adrpAdd(0x1B96ED6CC, 0, 0x1E7C53330)
+			return []uint32{a, b, 0xD2800001, 0xD503201F}
+		}()},
+	// libMobileGestalt: the device's class, from the model's name ("iPad" is 3: mov w20, #3). With
+	// an iPhone's interface it is an iPhone's, 1, for all who ask: UIKit's idiom, SpringBoard's
+	// Home Screen, the apps. The model's name stays the iPad's.
+	{addr: 0x1A01F27E4, cpuSubcache: ".11", subtype: true, sum: "897e317c54cddbfe99673e694d8af104046bc67147db3a7b3596b32ac4847ba8",
+		words: []uint32{0x52800034}},
+	// CoreFoundation _CFGetProductName: the "ipad" of NAME~ipad.EXT and KEY~ipad, by the model's name
+	// likewise. "iphone" with an iPhone's interface (phoneinterface.go has what there is no such file of).
+	{addr: 0x187F6CC38, cpuSubcache: ".03", subtype: true, sum: "d22743c9c81e2ec63c784e8547b64ee8084b88ed61d239ffd31d2e9a9329520a",
+		words: func() []uint32 { a, b := adrpAdd(0x187F6CC38, 8, 0x1E6831960); return []uint32{a, b} }()},
 }
 
 // The patches of 19H422's cache (iPhone8,4), by unslid address in it: the window server draws
@@ -1344,7 +1381,7 @@ const cpuAppsFile = "idroid-cpu-apps"
 const alwaysFile = "idroid-always"
 
 // The patches ikernel makes the same way where it runs with --artwork-subtype: the iPhone SE as
-// an iPhone X, a setting of the app's that a boot can change.
+// an iPhone X, or the 6th generation iPad as an iPhone, settings of the app's that a boot can change.
 const subtypeFile = "idroid-subtype"
 
 // Also runs on an existing install from fwprep job. Only read the
@@ -1362,7 +1399,7 @@ func saveCPUOverlay(dir string) error {
 	_, err = f.ReadAt(uuid[:], 0x58)
 	f.Close()
 	id := hex.EncodeToString(uuid[:])
-	if err == nil && id == seCacheUUID {
+	if err == nil && (id == seCacheUUID || id == pad6CacheUUID) {
 		return saveCPUFile(main, dir, id, subtypeFile)
 	}
 	if err != nil || (id != phoneCacheUUID && id != padCacheUUID) {
@@ -1400,8 +1437,11 @@ func saveCPUFile(main, dir, id, name string) error {
 	var out strings.Builder
 	fmt.Fprintf(&out, "uuid %s\n", id)
 	patches := codePatches
-	if id == seCacheUUID {
+	switch id {
+	case seCacheUUID:
 		patches = seCodePatches
+	case pad6CacheUUID:
+		patches = pad6CodePatches
 	}
 	for _, p := range patches {
 		if p.cpuSubcache == "" || (id == padCacheUUID && !p.padCPU) || overlayFile(p) != name {
@@ -1759,7 +1799,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-15\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL
+	phoneCachePatchVersion = "phone-16\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen
 )
 
 func refreshCachePatches(root string) error {

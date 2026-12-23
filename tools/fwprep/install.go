@@ -64,7 +64,10 @@ const (
 	// is a plain UDIF image, the shared cache on it, plain arm64. N69uAP (the other foundry's
 	// A9) runs the same system.
 	seDevice = "iPhone8,4"
-	tvDevice = "AppleTV14,1"
+	// iPad (6th generation), Wi-Fi (J71bAP, A10): iPadOS 17.7.12 (21H472). An OS and an App
+	// cryptex, both deflated in the IPSW, and a plain UDIF System volume; plain arm64.
+	pad6Device = "iPad7,5"
+	tvDevice   = "AppleTV14,1"
 )
 
 // The firmwares install knows, by device. Device.java lists the same IPSW members.
@@ -77,6 +80,7 @@ var firmwares = map[string]firmwareSet{
 	"iPad14,1": {11076975641, "141-10472-224.dmg.aea", 8053063680, "141-09336-234.dmg.aea", 2415919104, appCryptexImage, appCryptexSize, "DeviceTree.j310ap.im4p", 40079, "", 0},
 	xrDevice:   {8683812309, "094-31934-046.dmg.aea", 6576668672, "094-32062-046.dmg.aea", 1677721600, "", 0, "DeviceTree.n841ap.im4p", 37026, "", 0},
 	seDevice:   {5229896987, "098-68807-067.dmg", 4992614210, "", 0, "", 0, "DeviceTree.n69ap.im4p", 26068, "", 0},
+	pad6Device: {6850502398, "044-75473-046.dmg", 5140348865, "044-75414-046.dmg", 3300917248, "044-75188-047.dmg", 10485760, "DeviceTree.j71bap.im4p", 33055, "", 0},
 	// HomeView: 27.3 (24V669), laid out as the watch's.
 	"HomeAccessory17,1": {8534079936, "141-74088-081.dmg.aea", 7449083904, "", 0, "", 0, "DeviceTree.j490ap.im4p", 48817, "", 0},
 	// Apple TV 4K (3rd generation): tvOS 27.3 (24K312).
@@ -88,14 +92,15 @@ var firmwares = map[string]firmwareSet{
 }
 
 // members are what install reads of the firmware's IPSW, the device tree first; the
-// large AEA images are read in place, so they must be stored, not compressed.
+// large AEA images are read in place, so they must be stored, not compressed. (An older
+// firmware's plain cryptex is deflated: openLocal inflates it to a file first.)
 func (f firmwareSet) members() []ipswMember {
 	m := []ipswMember{{deviceTreeDir + f.deviceTree, f.deviceTreeSize, false}}
 	if f.appCryptexImage != "" {
 		m = append(m, ipswMember{f.appCryptexImage, f.appCryptexSize, false})
 	}
 	if f.cryptexImage != "" {
-		m = append(m, ipswMember{f.cryptexImage, f.cryptexSize, true})
+		m = append(m, ipswMember{f.cryptexImage, f.cryptexSize, strings.HasSuffix(f.cryptexImage, ".aea")})
 	}
 	return append(m, ipswMember{f.systemImage, f.systemSize, true})
 }

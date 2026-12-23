@@ -34,6 +34,13 @@ bool configure_display(const char* spec);
 // it knows (414 x 896 pt, an iPhone XR's) by its size, which has none for another iPhone's
 // artwork subtype (a red debug bar instead), and that of any other screen by the subtype alone.
 void shorten_display();
+// The iPad of the 6th generation with an iPhone's interface (--phone-interface): phone() is true
+// for it, while machine and the rest of the identity stay the iPad's. fwprep's patches of its cache
+// (idroid-subtype) and IOKit's product node (kernel/iokit.cpp) tell the firmware.
+extern bool g_phone_interface;
+// Whether path is a program that stays an iPad's with an iPhone's interface: locationd, which
+// takes an iPhone to have the motion sensors of one (a barometer) and uses them unasked.
+bool keeps_pad(const char* path);
 // The points' scale: the identity's display_scale (an iPhone XR's 2), else 3, or this boot's display's.
 unsigned display_scale();
 

@@ -173,7 +173,7 @@ public final class SettingsActivity extends Activity {
         }
         if (rebuildIcons != null && rebuildIcons.isChecked() != panelPrefs.getBoolean(
                 IconCache.REBUILD + Device.current(this).model, false)) render();
-        if (resumedOnce && page == Page.HARDWARE && Device.current(this).iPhone()
+        if (resumedOnce && page == Page.HARDWARE && Device.current(this).companion()
                 && (micEnabled != MicLink.enabled(this) || notifyGranted != NotificationRelay.granted(this))) render();
         // The preference listener is unregistered on stop: a routing changed from the panel
         // while this task was away is not replayed, so re-read it here.
@@ -863,7 +863,7 @@ public final class SettingsActivity extends Activity {
             summaryRes = R.string.settings_mac_top_handle_detail;
         else if (titleRes == R.string.folder_title) summaryRes = R.string.folder_detail;
         else if (titleRes == R.string.share_install)
-            summaryRes = Device.current(this) == Device.PAD
+            summaryRes = Device.current(this).tablet(this)
                     ? R.string.share_detail_pad : R.string.share_detail;
         else if (titleRes == R.string.ipa_history) summaryRes = R.string.ipa_history_detail;
         else if (titleRes == R.string.nav_title) summaryRes = R.string.nav_detail;
@@ -1221,7 +1221,7 @@ public final class SettingsActivity extends Activity {
             indexSetting(R.string.share_install,
                     "helper share extension 助手 分享 安装", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
-            if (current.iPhone()) {
+            if (current.companion()) {
                 indexSetting(R.string.clip_title,
                         "clipboard copy paste sync 剪贴板 复制 粘贴 同步", Page.APPS,
                         R.drawable.ic_ui_home_apps, green);
@@ -1437,7 +1437,7 @@ public final class SettingsActivity extends Activity {
                 FirmwareConnectionChooser.label(this, FirmwareConnectionChooser.get(this)),
                 R.string.settings_download_connections_help,
                 v -> FirmwareConnectionChooser.show(this, ui, this::render));
-        if (Device.current(this).iPhone()) {
+        if (Device.current(this).companion()) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             String key = SileoBootstrap.ENABLED + Device.current(this).model;
             java.io.File home = Kernel.home(this);
@@ -1564,6 +1564,17 @@ public final class SettingsActivity extends Activity {
         TextView phoneZoomDetail = null;
         PhoneDisplay phoneDisplay = null;
         LinearLayout g;
+        if (current == Device.PAD6) {
+            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.prefs(current.displayModel()), MODE_PRIVATE);
+            LinearLayout face = group(getString(R.string.phone_display));
+            ui.switchRow(face, getString(R.string.pad_phone_interface), getString(R.string.pad_phone_interface_detail),
+                    current.phoneInterface(this),
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(PhoneDisplay.PHONE_INTERFACE, checked).apply();
+                        button.post(this::render);
+                    });
+            ui.footer(face, getString(R.string.pad_phone_interface_next_boot));
+        }
         if (current.iPhone()) {
             // The iPhone 14's, the iPhone XR's and the iPhone SE's, each with its own settings and stock size.
             android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.prefs(current.displayModel()), MODE_PRIVATE);
@@ -1737,7 +1748,7 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);  // (not inside the switch's own callback)
                     });
         }
-        if (current.iPhone() && android.os.Build.VERSION.SDK_INT >= 30) {
+        if (current.companion() && android.os.Build.VERSION.SDK_INT >= 30) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             boolean on = prefs.getBoolean(MainActivity.NAV_BAR, false);
             ui.switchRow(g, getString(R.string.settings_nav_bar),
@@ -1830,9 +1841,9 @@ public final class SettingsActivity extends Activity {
                 v -> InstallActivity.pick(this));
         row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),
                 v -> { Installer.recover(this); InstallHistory.show(this); });
-        row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
+        row(g, getString(R.string.share_install), getString(current.tablet(this) ? R.string.share_detail_pad : R.string.share_detail),
                 v -> Installer.manageHelper(this, current));
-        if (current.iPhone())
+        if (current.companion())
             row(g, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
         row(g, getString(R.string.folder_title), getString(R.string.folder_detail),
                 v -> AndroidFolder.choose(this, current));
@@ -1843,8 +1854,8 @@ public final class SettingsActivity extends Activity {
         Device current = Device.current(this);
         android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
         LinearLayout g = current.ios() ? group(null) : null;
-        if (current.iPhone()) {
-            // Every iPhone's; the audio effects serve the iPhone 14's system only.
+        if (current.companion()) {
+            // Every iPhone's, and the 6th generation iPad's; the audio effects serve the iPhone 14's system only.
             ui.switchRow(g, getString(R.string.settings_camera), getString(R.string.settings_camera_detail),
                     prefs.getBoolean(CameraLink.ENABLED, true),
                     (button, checked) -> prefs.edit().putBoolean(CameraLink.ENABLED, checked).apply());

@@ -219,7 +219,7 @@ final class Gpu {
             Device device = policy.device;
             File bundleDst = new File(home, "root/System/Library/Extensions/reims-graphics.bundle");
             String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE : device == Device.MAC ? MAC_BUNDLE
-                : device == Device.SE ? IOS15_BUNDLE : BUNDLE;
+                : device.plainArm64() ? IOS15_BUNDLE : BUNDLE;
             if (device.tvos()) {
                 if (!installTvBundle(c, new File(dir, "watch.bundle"), bundleDst)) return Collections.emptyList();
             } else if (!installBundle(c, bundleAsset, bundleDst)) {
@@ -255,7 +255,8 @@ final class Gpu {
                 } else if (drawn != null) {
                     Collections.addAll(cmd, "--mode", drawn.mode());
                 } else if (device != Device.WATCH) {
-                    int[] panel = panel(home);
+                    int[] panel = device.padPanel(c);
+                    if (panel == null) panel = panel(home);
                     if (panel != null)
                         Collections.addAll(cmd, "--mode", panel[0] + "x" + panel[1]);
                 }
@@ -263,7 +264,7 @@ final class Gpu {
                 String socket = newSocket(false);
                 cmd.add(socket);
                 long from = log.length();
-                Process p = launch(cmd, dir, log, a.small);
+                Process p = launch(cmd, dir, log, a.small || device == Device.PAD6);
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, socket)) {
                     Probe probe = a.effectiveProbe(policy.device, policy.appsOnly, log, from);
@@ -284,7 +285,7 @@ final class Gpu {
                         }
                     }
                     if (a.probe == Probe.SERVICES)
-                        return serviceOptions(home, socket, true, device.iPhone() && enableCamera);
+                        return serviceOptions(home, socket, true, device.companion() && enableCamera);
                     List<String> o = options(c, home, socket, device, a, enableCamera);
                     if (probe == Probe.APPS) Collections.addAll(o, "--gpu-not", "backboardd");
                     return o;

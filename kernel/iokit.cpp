@@ -1481,6 +1481,31 @@ void load() {
         if (key == "artwork-device-subtype" && v.t == Value::kData && v.s.size() == 4)
           memcpy(v.s.data(), &g_artwork_subtype, 4);
   }
+  if (identity::g_phone_interface) {
+    // What the tree of an iPhone says where an iPad's says otherwise, and MobileGestalt answers
+    // from: whose artwork, no Slide Over, Split View or accounts, and an iPhone's Picture in
+    // Picture, Reachability, corners and landscape Home Screen (a 414-point phone's).
+    auto word = [](uint32_t v) {
+      Value d;
+      d.t = Value::kData;
+      d.s.assign(reinterpret_cast<const char*>(&v), 4);
+      return d;
+    };
+    for (auto& n : g_nodes) {
+      if (n.name != "product") continue;
+      std::erase_if(n.props.dict, [](const DictEntry& e) {
+        for (const char* k : {"medusa-overlay-app-capability", "ui-overlay-app", "ui-pinned-app",
+                              "multiuser-sessions", "peek-ui-width"})
+          if (e.first == k) return true;
+        return false;
+      });
+      Value idiom;
+      idiom.t = Value::kData;
+      idiom.s.assign("phone", 6);
+      set_prop(n.props, "artwork-device-idiom", std::move(idiom));
+      for (const char* k : {"ui-pip", "ui-reachability", "large-format-phone"}) set_prop(n.props, k, word(1));
+    }
+  }
   sync_display_timing();
   configure_platform();
   size_disk();

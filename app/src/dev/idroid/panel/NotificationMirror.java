@@ -88,7 +88,7 @@ final class NotificationMirror {
 
     /** iOS runs (BackgroundService's life, on the main thread). */
     static void start(Context c) {
-        if (running != null || !Device.current(c).iPhone()) return;
+        if (running != null || !Device.current(c).companion()) return;
         running = new NotificationMirror(c);
         running.prefs.registerOnSharedPreferenceChangeListener(running.changed);
         Thread t = new Thread(running::run, "notification mirror");

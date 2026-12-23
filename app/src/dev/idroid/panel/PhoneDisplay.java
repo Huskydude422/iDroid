@@ -36,10 +36,29 @@ final class PhoneDisplay {
     static final String X_SUBTYPE = "iphone-x-subtype";
     static final int SUBTYPE_X = 2436;
 
+    // The iPad of the 6th generation as an iPhone: iOS then gives it an iPhone's interface, with
+    // SUBTYPE_15_PRO for the Dynamic Island, on the iPhone XR's screen (414 x 896 pt at 2x: the
+    // firmware has the pictures of a 2x screen alone). Off, it has its own screen.
+    static final String PHONE_INTERFACE = "iphone-interface";
+    static final int[] PAD6_WIDTHS = {414};
+
+    // The iPad of the 6th generation as an iPad: its own width (768 pt at 2x), and the height that
+    // gives its screen the shape of this one, so that iPadOS fills it. Never shorter than its own
+    // 1024 pt, for a tablet's screen, nor longer than 21:9.
+    static final int PAD6_WIDTH = 1536, PAD6_HEIGHT = 2048, PAD6_PPI = 264;
+
+    static int[] padPanel(int shortSide, int longSide) {
+        if (shortSide <= 0 || longSide <= 0) return new int[] {PAD6_WIDTH, PAD6_HEIGHT};
+        float ratio = Math.min((float) longSide / shortSide, 21f / 9);
+        return new int[] {PAD6_WIDTH, Math.max(PAD6_HEIGHT, 4 * Math.round(PAD6_WIDTH * ratio / 4))};
+    }
+
     /** The iPhone whose display this is. (Device passes its own: this class compiles without Android, for PhoneDisplayTest.) */
     enum Model {
         // stock points, stock scale, stock height in points, the settings' suffix
-        IPHONE_14(390, 3, 844, ""), XR(414, 2, 896, "-xr"), SE(320, 2, 568, "-se");
+        IPHONE_14(390, 3, 844, ""), XR(414, 2, 896, "-xr"), SE(320, 2, 568, "-se"),
+        // The iPad of the 6th generation with an iPhone's interface.
+        PAD6(414, 2, 896, "-pad6");
 
         final int points, scale, height;
         final String suffix;
@@ -77,7 +96,7 @@ final class PhoneDisplay {
 
     /** The widths the device offers. */
     static int[] widths(Model m) {
-        return m == Model.XR ? XR_WIDTHS : m == Model.SE ? SE_WIDTHS : WIDTHS;
+        return m == Model.XR ? XR_WIDTHS : m == Model.SE ? SE_WIDTHS : m == Model.PAD6 ? PAD6_WIDTHS : WIDTHS;
     }
 
     PhoneDisplay(int requested, int quality) {
@@ -287,9 +306,9 @@ final class PhoneDisplay {
         return cache.delete() || !cache.exists();
     }
 
-    /** Whether this is the device's own screen, which needs no --phone-display. */
+    /** Whether this is the device's own screen, which needs no --phone-display (an iPad's never is one of these). */
     boolean standard() {
-        return width == model.points * model.scale && height == model.height * model.scale;
+        return model != Model.PAD6 && width == model.points * model.scale && height == model.height * model.scale;
     }
 
     /** Whether the iPhone's resolution matches the available portrait area. */

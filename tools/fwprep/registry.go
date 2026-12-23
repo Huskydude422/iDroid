@@ -270,6 +270,28 @@ var padFills = map[string][]byte{
 	"board-id":                u32(0x04),
 }
 
+// What differs on an iPad of the 6th generation, Wi-Fi (iPad7,5, board J71bAP: the A10, T8010).
+// Chip and board from the IPSW's BuildManifest. Its iPadOS 17 may ask the product node whether
+// the device "hactivates", as iOS 15 does (seAdded).
+var pad6Fills = map[string][]byte{
+	"serial-number":           []byte("F2LXJ0NNJ71B\x00"),
+	"mlb-serial-number":       []byte("C07J71B00000000AB\x00"),
+	"region-info":             []byte("LL/A\x00"),
+	"model-number":            []byte("MR7F2\x00"),
+	"regulatory-model-number": []byte("A1893\x00"),
+	"chip-id":                 u32(0x8010),
+	"board-id":                u32(0x18),
+}
+
+// Its home button is not there to press, on a screen that is all touch: its tree gets the button
+// type of the devices without one (2, as the iPhone XR's has), for the home indicator and the
+// swipes that go home, switch apps and unlock.
+func pad6Added() map[string][]kv {
+	added := seAdded()
+	added["buttons"] = []kv{{"home-button-type", vData(u32(2))}}
+	return added
+}
+
 func doubleScaleAdded() map[string][]kv {
 	chosen := append([]kv{}, phoneAdded["chosen"]...)
 	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
@@ -293,7 +315,7 @@ func xrAdded() map[string][]kv {
 	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
 }
 
-// What the first iPhone SE (iPhone8,4: the A9) adds to the phone's: iOS 15's activation asks the
+// What the first iPhone SE (iPhone8,4: the A9), and the iPad of the 6th generation, add to the phone's: iOS 15's activation asks the
 // product node whether the device may "hactivate", where the later firmware goes by the fuse
 // state alone. Without it the SE is not activated and SpringBoard stays in Setup. Its panel is
 // at @2x (640 x 1136, 320 x 568 points).
@@ -476,6 +498,9 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	}
 	if strings.HasPrefix(cstr(m), "iPad") {
 		deviceFills, deviceAdded = padFills, doubleScaleAdded()
+	}
+	if cstr(m) == pad6Device {
+		deviceFills, deviceAdded = pad6Fills, pad6Added()
 	}
 	homeView := cstr(m) == "HomeAccessory17,1"
 	if homeView {
@@ -1135,6 +1160,9 @@ const macRegistryVersion = "mac-12\n"
 // And of an iPad's tree.
 const padRegistryVersion = "pad-12\n"
 
+// And of the 6th generation iPad's (pad6Added), of its own as the iPhone SE's.
+const pad6RegistryVersion = "pad6-2\n" // 2: no home button
+
 // And of the first iPhone SE's (seAdded), so that a change to it leaves the other phones' alone.
 const seRegistryVersion = "se-4\n" // 2: no bluetooth node; 3: the scaler; 4: the identity's ARMv8 subtype
 
@@ -1142,6 +1170,8 @@ const seRegistryVersion = "se-4\n" // 2: no bluetooth node; 3: the scaler; 4: th
 func stampFor(dt *dtNode) string {
 	if m, _ := dt.prop("model"); cstr(m) == seDevice {
 		return seRegistryVersion
+	} else if cstr(m) == pad6Device {
+		return pad6RegistryVersion
 	} else if strings.HasPrefix(cstr(m), "Watch") {
 		return watchRegistryVersion
 	} else if strings.HasPrefix(cstr(m), "Mac") {

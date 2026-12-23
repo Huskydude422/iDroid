@@ -141,7 +141,7 @@ public final class NotificationRelay extends NotificationListenerService {
     // ---- the connection ------------------------------------------------------------------------
 
     private void connect() {
-        if (out != null || !enabled(this) || !Device.current(this).iPhone()) return;
+        if (out != null || !enabled(this) || !Device.current(this).companion()) return;
         root = new File(Kernel.home(this), "root");
         try {
             socket = HostSocket.connect(new File(root, SOCKET));

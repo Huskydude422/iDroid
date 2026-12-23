@@ -86,7 +86,7 @@ final class GuestClipboard {
     static void copy(Activity a, boolean toGuest) {
         // Any iPhone: the iPhone XR and SE keep their inbox in their own home.
         Device device = Device.current(a);
-        if (busy || !device.iPhone()) return;
+        if (busy || !device.companion()) return;
         busy = true;
         if (toGuest) {
             transfer(a, true, device);

@@ -873,6 +873,10 @@ Sys do_open(ThreadHost* th, int64_t dirfd, uint64_t p, int dflags, int mode) {
   char host_path[path::kMax];
   bool follow = !(dflags & (d::O_NOFOLLOW_ | d::O_SYMLINK_));
   if (int e = at_path(dirfd, p, follow, host_path)) return Sys::fail(e);
+  // MobileGestalt's answers for an iPhone are not for a program that keeps the iPad's.
+  if (identity::keeps_pad(g_exe_path) &&
+      std::string_view(host_path).ends_with("/Library/Caches/com.apple.MobileGestalt.plist"))
+    return Sys::fail(d::ENOENT_);
   int lflags = d::open_flags_to_linux(dflags, host_path);
   // Keep O_NOFOLLOW on host open(2) for "/.nofollow/" paths so a concurrent swap of the
   // final component to a symlink after path::resolve() cannot open or truncate its target.

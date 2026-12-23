@@ -40,6 +40,8 @@
 #include "trap.h"
 #include "vm.h"
 
+namespace idroid { extern char g_exe_path[1024]; }
+
 namespace idroid::loader {
 
 uint64_t g_exe_mh = 0;
@@ -120,6 +122,12 @@ bool needs_metal() {
 bool g_cache_cpu_apps = false;
 bool needs_cpu_apps() {
   return identity::phone() && (!gpu::present() || gpu::kept_from_here());
+}
+// The patches of another iPhone's artwork subtype, and of an iPad's iPhone interface with them:
+// a process that keeps the iPad's (identity::keeps_pad) goes without.
+bool g_cache_subtype = false;
+bool needs_subtype() {
+  return identity::phone() && iokit::g_artwork_subtype && !identity::keeps_pad(g_exe_path);
 }
 bool g_cache_overflow = false;
 
@@ -265,6 +273,7 @@ void map_cache_file(const char* host_path, bool first) {
 // next to the cache. Layout (dyld-1378 DynamicRegion, v3): magic[16], FileIdTuple
 // {fsid_t, fsobj_id_t}, u32 osCryptexPathOffset, u32 cachePathOffset, u64 pad,
 // u128 systemWideFunctionVariantFlags, u128 processorFunctionVariantFlags; strings after.
+// iOS 17's (Darwin 23) is v0, the magic and the FileIdTuple alone, and its dyld takes no other.
 void make_dynamic_region(const char* guest_dir) {
   if (!g_cache.dynamic_offset || !g_cache.dynamic_size) return;
   uint64_t addr = g_cache.base + g_cache.dynamic_offset;
@@ -274,7 +283,7 @@ void make_dynamic_region(const char* guest_dir) {
     fatal("dynamic region: %s", strerror(errno));
   vm::mark(addr, len, true);
   auto* p = reinterpret_cast<uint8_t*>(addr);
-  memcpy(p, "dyld_data    v3", 16);
+  memcpy(p, identity::darwin_major() < 24 ? "dyld_data    v0" : "dyld_data    v3", 16);
   uint32_t fsid[2] = {static_cast<uint32_t>(g_cache.dev), 0};
   uint32_t objid[2] = {static_cast<uint32_t>(g_cache.ino), static_cast<uint32_t>(g_cache.ino >> 32)};
   memcpy(p + 16, fsid, 8);
@@ -1066,7 +1075,8 @@ void map_shared_cache(const char* guest_dir) {
     apply_cache_words(host, "idroid-cpu");
   }
   if (identity::ios()) apply_cache_words(host, "idroid-always");
-  if (identity::phone() && iokit::g_artwork_subtype) apply_cache_words(host, "idroid-subtype");
+  g_cache_subtype = needs_subtype();
+  if (g_cache_subtype) apply_cache_words(host, "idroid-subtype");
   g_cache_cpu_apps = needs_cpu_apps();
   if (g_cache_cpu_apps) apply_cache_words(host, "idroid-cpu-apps");
   if (identity::phone()) set_counter_rate();
@@ -1170,6 +1180,7 @@ void reset_and_map_shared_cache(const char* guest_dir) {
   // One thread now: a lock another thread held at fork is no one's.
   g_pacga_lock.clear();
   if (g_cache_ready && g_cache_metal == needs_metal() && g_cache_cpu_apps == needs_cpu_apps() &&
+      g_cache_subtype == needs_subtype() &&
       !vm::ro_cache_dirty() && strcmp(guest_dir, g_cache_dir) == 0) {
     vm::reset_keeping(g_ro_ranges, g_nro_ranges);
     g_nknown = 0;

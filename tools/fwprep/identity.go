@@ -29,11 +29,12 @@ var panels = map[string][3]int{
 	"MacBookAir10,1": {2560, 1600, 227}, // MacBook Air 13" M1
 	// iPad mini (6th generation)
 	"iPad14,1": {1488, 2266, 326}, "iPad14,2": {1488, 2266, 326},
+	"iPad7,5": {1536, 2048, 264}, // iPad (6th generation), at @2x (768 x 1024 points)
 	"iPhone11,8": {828, 1792, 326}, // iPhone XR, at @2x (414 x 896 points)
 	"iPhone8,4":  {640, 1136, 326}, // iPhone SE (1st generation), at @2x (320 x 568 points)
 }
 
-// What else differs on a phone that is not the iPhone 14: the points' scale, and its chip's
+// What else differs on an older iPhone or iPad than the iPhone 14 and its iPad mini: the points' scale, and its chip's
 // CPU family (XNU's public mach/machine.h: CPUFAMILY_ARM_VORTEX_TEMPEST for the A12).
 var phoneChips = map[string]struct {
 	scale  int
@@ -43,11 +44,13 @@ var phoneChips = map[string]struct {
 	"iPhone11,8": {2, 0x07d34b9f, "T8020"},
 	// CPUFAMILY_ARM_TWISTER (the A9).
 	"iPhone8,4": {2, 0x92fb37c8, "S8000"},
+	// CPUFAMILY_ARM_HURRICANE (the A10).
+	pad6Device: {2, 0x67ceee93, "T8010"},
 }
 
 // darwinRelease is the Darwin version an iOS version runs on, for kern.osrelease and
-// kern.version: iOS 18.x is Darwin 24.x (18.6 and later are 24.6.0), iOS 15.x Darwin 21.x (15.6
-// and later 21.6.0). "" for any other, which
+// kern.version: iOS 18.x is Darwin 24.x (18.6 and later are 24.6.0), iOS 17.x Darwin 23.x (17.6
+// and later 23.6.0), iOS 15.x Darwin 21.x (15.6 and later 21.6.0). "" for any other, which
 // keeps ikernel's own (the phone's).
 func darwinRelease(ios string) string {
 	var major, minor int
@@ -57,6 +60,8 @@ func darwinRelease(ios string) string {
 	switch major {
 	case 18:
 		return fmt.Sprintf("24.%d.0", min(minor, 6))
+	case 17:
+		return fmt.Sprintf("23.%d.0", min(minor, 6))
 	case 15:
 		return fmt.Sprintf("21.%d.0", min(minor, 6))
 	}
@@ -106,12 +111,13 @@ func writeIdentity(dir string, dt *dtNode) error {
 				"kern_version=Darwin Kernel Version %s: Thu Jan  1 00:00:00 PST 2026; root:xnu/RELEASE_ARM64_%s", rel, chip.soc))
 		}
 	}
-	// A plain arm64 cache (an A9's firmware): the CPU is ARMv8, not ARMv8E. XNU's cpu_init picks
+	// A plain arm64 cache (an A9's or A10's firmware): the CPU is ARMv8, not ARMv8E. XNU's cpu_init picks
 	// the subtype from the CPU's architecture, CPU_SUBTYPE_ARM64_V8 (1) for ARMv8; it never
 	// reports CPU_SUBTYPE_ARM64_ALL. With 0, Procursus's firmware tool names the CPU's
 	// sub-architecture "arm64", like its architecture, and writes cy+cpu.arm64 to dpkg's status
 	// twice, which dpkg then refuses to read.
-	if cacheMainIn(filepath.Join(root, iosCacheDir)) == cacheMainArm64 {
+	if cacheMainIn(filepath.Join(root, "private/preboot/Cryptexes/OS", iosCacheDir)) == cacheMainArm64 ||
+		cacheMainIn(filepath.Join(root, iosCacheDir)) == cacheMainArm64 {
 		lines = append(lines, "cpu_subtype=1")
 	}
 	if p, ok := panels[model]; ok {

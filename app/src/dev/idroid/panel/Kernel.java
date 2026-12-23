@@ -28,6 +28,7 @@ final class Kernel {
     static final String DEFAULT_SERIAL = "F2LXJ0NN0D27";
     private static final String DEFAULT_PAD_SERIAL = "F2LXJ0NN0J31";
     private static final String DEFAULT_XR_SERIAL = "F2LXJ0NNN841";
+    private static final String DEFAULT_PAD6_SERIAL = "F2LXJ0NNJ71B";
     private static final String DEFAULT_MAC_SERIAL = "C02MAC00IDRD";
     private static final String DEVICE_IDENTITY_PATH = "private/var/db/idroid/device-identity";
     static final int MAX_SERIAL_LENGTH = 32;
@@ -195,8 +196,8 @@ final class Kernel {
         // Read once so a change during startup takes effect on the next boot.
         File root = new File(home, "root");
         android.content.SharedPreferences panelPrefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
-        boolean camera = !device.iPhone() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
-        boolean sileoSetting = !safe && device.iPhone()
+        boolean camera = !device.companion() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
+        boolean sileoSetting = !safe && device.companion()
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         // Not in safe mode: that starts the XR as it is, should iOS not come up with it.
         boolean proSubtype = device == Device.XR && !safe
@@ -207,9 +208,11 @@ final class Kernel {
         boolean xSubtype = device == Device.SE
                 && c.getSharedPreferences(PhoneDisplay.prefs(PhoneDisplay.Model.SE), Context.MODE_PRIVATE)
                         .getBoolean(PhoneDisplay.X_SUBTYPE, true);
+        // The iPad of the 6th generation with an iPhone's interface; not in safe mode, as the XR's.
+        boolean phoneInterface = !safe && device.phoneInterface(c);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
-        if (device.iPhone()) {
+        if (device.iPhone() || phoneInterface) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device.displayModel()), Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(device.displayModel()));
             int points = prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(device.displayModel()));
@@ -263,6 +266,11 @@ final class Kernel {
         boolean tweaks = sileo && panelPrefs.getBoolean(SileoBootstrap.TWEAKS_ENABLED + device.model, false);
         if (sileo && !extra.contains("--sileo")) cmd.add("--sileo");
         if (tweaks && !extra.contains("--tweaks")) cmd.add("--tweaks");
+        int[] padPanel = safe ? null : device.padPanel(c);
+        if (padPanel != null) {
+            cmd.add("--panel");
+            cmd.add(padPanel[0] + "x" + padPanel[1] + "@" + PhoneDisplay.PAD6_PPI);
+        }
         if (device == Device.MAC) {
             cmd.add("--panel");
             cmd.add(macPanelSpec);
@@ -281,7 +289,8 @@ final class Kernel {
             return State.FAILED;
         }
         cmd.addAll(gpu);
-        if (device.iPhone()) {
+        if (phoneInterface && !extra.contains("--phone-interface")) cmd.add("--phone-interface");
+        if (device.iPhone() || phoneInterface) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
@@ -299,7 +308,7 @@ final class Kernel {
                 cmd.add("--phone-display");
                 cmd.add(display.spec());
             }
-            if (proSubtype && !extra.contains("--artwork-subtype")) {
+            if ((proSubtype || phoneInterface) && !extra.contains("--artwork-subtype")) {
                 cmd.add("--artwork-subtype");
                 cmd.add(String.valueOf(PhoneDisplay.SUBTYPE_15_PRO));
             }
@@ -631,12 +640,12 @@ final class Kernel {
     }
 
     /**
-     * Finish a requested restart even if its activity goes away while the guest stops. Any
-     * iPhone restarts as itself: the iPhone XR and SE as well as the iPhone 14.
+     * Finish a requested restart even if its activity goes away while the guest stops. Each
+     * restarts as itself: the iPhone XR and SE and the 6th generation iPad as well as the iPhone 14.
      */
     static synchronized void restartPhone(Context c) {
         Device d = Device.current(c);
-        if (!d.iPhone() || !hasFirmware(c)) return;
+        if (!d.companion() || !hasFirmware(c)) return;
         switchTo(c, d);
         boot(c);
     }
@@ -644,7 +653,7 @@ final class Kernel {
     /** Accept a delayed package reboot only while its original guest boot still owns it. */
     static synchronized boolean restartPhoneIfCurrent(Context c, int expectedGeneration) {
         synchronized (bootLock) {
-            if (generation != expectedGeneration || !Device.current(c).iPhone()
+            if (generation != expectedGeneration || !Device.current(c).companion()
                     || !hasFirmware(c)) return false;
             ++generation;  // claim the request before an end watcher can advance this boot
         }
@@ -655,7 +664,7 @@ final class Kernel {
     /** Recheck the confirmed boot under the switch lock. The Home signal can beat its observer. */
     static synchronized boolean restartWaitingPhone(Context c, BootStats expected) {
         if (expected == null || expected != stats || process == null || process != expected.child
-                || !Device.current(c).iPhone() || !hasFirmware(c)) return false;
+                || !Device.current(c).companion() || !hasFirmware(c)) return false;
         String report = BootDiagnostics.summary(c, expected);
         if (expected.waiting(android.os.SystemClock.elapsedRealtime()) == null || HomeReady.isSince(c, 0))
             return false;
@@ -1022,6 +1031,7 @@ final class Kernel {
         if (d == Device.TV) return "F2LXJ0NNJ255";
         if (d == Device.PAD) return DEFAULT_PAD_SERIAL;
         if (d == Device.XR) return DEFAULT_XR_SERIAL;
+        if (d == Device.PAD6) return DEFAULT_PAD6_SERIAL;
         if (d == Device.MAC) return DEFAULT_MAC_SERIAL;
         return DEFAULT_SERIAL;
     }

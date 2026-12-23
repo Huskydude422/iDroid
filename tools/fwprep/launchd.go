@@ -1028,12 +1028,27 @@ func carPlayPhone(root string) bool {
 	return false
 }
 
+// modelOf is the model in the root's identity, "" for an iPhone 14's, which has none.
+func modelOf(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, registryDir, identityFile))
+	if err != nil {
+		return ""
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if model, ok := strings.CutPrefix(line, "machine="); ok {
+			return model
+		}
+	}
+	return ""
+}
+
 func jobCmd(args []string) (result error) {
 	fl := flag.NewFlagSet("job", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
 	carPlay := fl.Bool("carplay", false, "restore the iPhone's CarPlay services on demand")
 	packages := fl.Bool("packages", false, "register the launch daemons of the rootless bootstrap's packages")
 	islandFill := fl.String("island-fill", "", "yes or no: draw the idle Dynamic Island pill in SpringBoard; empty: leave it")
+	phoneInterface := fl.Bool("phone-interface", false, "an iPad's root that ikernel runs with an iPhone's interface: its iPad-only resources under their plain names too")
 	fl.Parse(args)
 	if *root == "" || fl.NArg() != 0 {
 		usage()
@@ -1180,6 +1195,16 @@ func jobCmd(args []string) (result error) {
 		seedScreenRecording(*root)
 		if err := seedManagedGlobalPrefs(*root, false); err != nil {
 			fmt.Fprintf(os.Stderr, "fwprep: cannot set managed global preferences: %v\n", err)
+		}
+	}
+	if modelOf(*root) == pad6Device {
+		if err := syncInterface(*root, *phoneInterface); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot change the Home Screen's layout: %v\n", err)
+		}
+	}
+	if *phoneInterface {
+		if err := linkPhoneResources(*root); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot give an iPhone the iPad's resources: %v\n", err)
 		}
 	}
 	if err := ensureOwnJobs(*root); err != nil {

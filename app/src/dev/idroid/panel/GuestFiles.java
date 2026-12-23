@@ -51,7 +51,7 @@ final class GuestFiles {
         if (device == Device.MAC) {
             copyCached(c, "assets/audio-mac/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
             copyCached(c, "assets/daemons-mac/", new File(root, "usr/libexec"));
-            daemonJobs(c, root, false, null);
+            daemonJobs(c, root, false, null, false);
             timeZone(root, device);
             registry(c, root);
             return;
@@ -64,14 +64,14 @@ final class GuestFiles {
         if (!device.ios()) {  // the daemons and the driver are built for iOS
             // fwprep's part of an update all the same: its daemon lists and the cache's code
             // patches for a root an older build prepared (iDroid's own jobs it leaves out there).
-            daemonJobs(c, root, false, null);
+            daemonJobs(c, root, false, null, false);
             registry(c, root);
             return;
         }
-        if (device.iPhone()) MicLink.prepare(c, root.getParentFile());
+        if (device.companion()) MicLink.prepare(c, root.getParentFile());
         // The iPhone SE's iOS 15 cannot load the arm64e builds for newer systems: it has its own
         // (scripts/build-guest-ios15.sh), and goes without what a build of the app lacks.
-        String variant = device == Device.SE ? "-ios15" : "";
+        String variant = device.plainArm64() ? "-ios15" : "";
         copyCached(c, "assets/audio" + variant + "/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copyCached(c, "assets/daemons" + variant + "/", new File(root, "usr/libexec"));
         // The HEVC (screen mirroring) and ftvc (mirroring, CarPlay) encoders in H264H7.videoencoder.
@@ -87,13 +87,13 @@ final class GuestFiles {
         // With the launch daemons of the bootstrap's packages where that setting is on: a
         // boot without it (off, or a safe boot) runs none of them.
         boolean jobsReady = daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),
-                device == Device.PHONE ? (islandFill ? "yes" : "no") : null);
+                device == Device.PHONE ? (islandFill ? "yes" : "no") : null, device.phoneInterface(c));
         if (!jobsReady && CarPlay.enabled(c)) {
             Log.w(TAG, "CarPlay disabled for this boot: the guest services could not be prepared");
             CarPlay.stop();
         }
         shallowFramebuffer(root);
-        if (device.iPhone()) LockButton.install(c, root);
+        if (device.companion()) LockButton.install(c, root);
         timeZone(root, device);
         registry(c, root);
         if (enableCamera) camera(c, root);
@@ -471,7 +471,7 @@ final class GuestFiles {
      * a root needs (an older prune version, a missing stamp, iDroid's jobs, the guest daemons
      * present) and changes nothing where it is current, so it runs before every boot.
      */
-    private static boolean daemonJobs(Context c, File root, boolean packages, String islandFill) {
+    private static boolean daemonJobs(Context c, File root, boolean packages, String islandFill, boolean phoneInterface) {
         if (!new File(root, "System/Library/xpc/launchd.plist").exists()
                 && !new File(root, "System/Library/xpc/launchd.plist.orig").exists()) return false;
         try {
@@ -484,6 +484,7 @@ final class GuestFiles {
                     java.util.Arrays.asList(fwprep.getPath(), "job", "-root", root.getPath()));
             if (packages) command.add("-packages");
             if (CarPlay.enabled(c)) command.add("-carplay");
+            if (phoneInterface) command.add("-phone-interface");
             if (islandFill != null) {
                 command.add("-island-fill");
                 command.add(islandFill);

@@ -98,12 +98,12 @@ final class MicLink {
     }
 
     static boolean available(Context c) {
-        return Device.current(c).iPhone() && prepared(Kernel.home(c));
+        return Device.current(c).companion() && prepared(Kernel.home(c));
     }
 
     void focus(boolean focused) {
         synchronized (gate) {
-            if (!focused || !enabled(panel) || !Device.current(panel).iPhone()) {
+            if (!focused || !enabled(panel) || !Device.current(panel).companion()) {
                 Thread old = worker;
                 worker = null;
                 if (old != null) old.interrupt();
