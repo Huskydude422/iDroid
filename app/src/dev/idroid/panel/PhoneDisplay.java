@@ -8,7 +8,8 @@ package dev.idroid.panel;
  */
 final class PhoneDisplay {
     static final String PREFS = "phone-display", WIDTH = "points", SCALE = "scale";
-    static final String PIXEL_PERFECT = "pixel-perfect";
+    static final String PIXEL_PERFECT = "pixel-perfect", IMMERSIVE = "immersive";
+    static final float TALL_MAX = 5f / 2;
     static final int AUTO = -1, IPHONE_14 = -2;
     // The iPhone XR with the artwork subtype of an iPhone 15 Pro, the height of its screen in
     // pixels, in place of its own 1792: what MobileGestalt's ArtworkDeviceSubType answers.
@@ -56,6 +57,7 @@ final class PhoneDisplay {
     final Model model;
     /** Whether this is the iPhone XR's display, whose stock layout is 414 pt at 2x. */
     final boolean xr;
+    private final boolean fillTall;
     final int requestedWidth, points, quality, scale, width, height;
 
     /** The device's own settings: each iPhone keeps its display apart, as its root is apart. */
@@ -87,23 +89,34 @@ final class PhoneDisplay {
     }
 
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide) {
-        this(requested, quality, saving, shortSide, longSide, 0, Model.IPHONE_14);
+        this(requested, quality, saving, shortSide, longSide, 0, false, Model.IPHONE_14);
     }
 
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide, int navigation) {
-        this(requested, quality, saving, shortSide, longSide, navigation, Model.IPHONE_14);
+        this(requested, quality, saving, shortSide, longSide, navigation, false);
+    }
+
+    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide,
+                 int navigation, boolean fillTall) {
+        this(requested, quality, saving, shortSide, longSide, navigation, fillTall, Model.IPHONE_14);
     }
 
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide, Model model) {
-        this(requested, quality, saving, shortSide, longSide, 0, model);
+        this(requested, quality, saving, shortSide, longSide, 0, false, model);
     }
 
-    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide, int navigation, Model model) {
+    /** Immersive (fillTall) is the iPhone 14's: iOS 18 and 15 know only their own screens' shapes. */
+    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide,
+                 int navigation, boolean immersive, Model model) {
+        boolean fillTall = immersive && model == Model.IPHONE_14;
         this.shortSide = shortSide;
         this.longSide = longSide;
+        this.fillTall = fillTall;
         // Keep Auto's width tied to the physical panel. Only the tall-screen extension
         // uses the room left by MainActivity.aboveNavigationBar, down to the stock aspect.
-        usableHeight = phoneAspect(shortSide, longSide) && navigation > 0 && navigation < longSide
+        // Immersive still subtracts that inset when the panel is taller than 22.5:9, then
+        // the ceiling is applied to the usable ratio.
+        usableHeight = navigationRoom(shortSide, longSide, navigation, fillTall)
                 ? longSide - navigation : longSide;
         this.model = model;
         this.xr = model == Model.XR;
@@ -120,7 +133,7 @@ final class PhoneDisplay {
             points = 390;
         } else if (requested == AUTO && own) {
             requestedWidth = AUTO;
-            points = autoPoints(shortSide, longSide, scale);
+            points = autoPoints(shortSide, longSide, scale, fillTall);
         } else {
             int valid = stockPoints(model);
             for (int w : widths(model)) if (w == requested) valid = w;
@@ -129,15 +142,17 @@ final class PhoneDisplay {
         }
         width = points * scale;
         // Round in points first so both backing scales have the same layout and even pixels.
-        // Extend the iPhone layout on tall phones, up to 21:9. Keep the stock
-        // layout on tablets, foldable inner displays and unusually long screens, and always on
-        // the XR, whose iOS 18 lays its status bar out only for screens it knows. The SE's
-        // 4-inch screen (16:9) would fill a phone's with wide bars above and below: its iOS 15
-        // takes a taller one as the iPhone 14's does, with the X's artwork subtype or without.
+        // Extend the iPhone layout on tall phones, up to 21:9, or 22.5:9 when Immersive is on.
+        // Keep the stock layout on tablets, foldable inner displays and unusually long screens,
+        // and always on the XR, whose iOS 18 lays its status bar out only for screens it knows.
+        // The SE's 4-inch screen (16:9) would fill a phone's with wide bars above and below: its
+        // iOS 15 takes a taller one as the iPhone 14's does, with the X's artwork subtype or without.
         boolean tall = own || model == Model.SE;
         float ratio = shortSide > 0 && tall ? (float) usableHeight / shortSide : 0;
         if (!tall) ratio = (float) model.height / model.points;
+        else if (fillTall && ratio > 21f / 9) ratio = Math.min(ratio, TALL_MAX);
         else if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
+        // The iPhone 14 preset stays 390 × 844 pt even when Immersive would extend the layout.
         height = (requestedWidth == IPHONE_14 ? 844 : 2 * Math.round(points * ratio / 2)) * scale;
     }
 
@@ -153,7 +168,11 @@ final class PhoneDisplay {
      * Falls back to 390 pt when panel dimensions are unknown or non-phone aspect (tablets / foldables).
      */
     static int autoPoints(int shortSide, int longSide, int scale) {
-        if (!phoneAspect(shortSide, longSide) || scale <= 0) return 390;
+        return autoPoints(shortSide, longSide, scale, false);
+    }
+
+    static int autoPoints(int shortSide, int longSide, int scale, boolean fillTall) {
+        if (!phoneAspect(shortSide, longSide, fillTall) || scale <= 0) return 390;
         int best = WIDTHS[0];
         for (int w : WIDTHS) {
             if (w <= 390 && w * scale <= shortSide) best = w;
@@ -161,10 +180,19 @@ final class PhoneDisplay {
         return best;
     }
 
-    private static boolean phoneAspect(int shortSide, int longSide) {
+    private static boolean phoneAspect(int shortSide, int longSide, boolean fillTall) {
         if (shortSide <= 0 || longSide <= 0) return false;
         float ratio = (float) longSide / shortSide;
-        return ratio >= 844f / 390 && ratio <= 21f / 9;
+        return ratio >= 844f / 390 && ratio <= (fillTall ? TALL_MAX : 21f / 9);
+    }
+
+    /** The gesture bar sits in a phone-shaped panel whose layout can use the space above it.
+     * Immersive includes a panel above {@link #TALL_MAX}; the ceiling is applied after the inset. */
+    private static boolean navigationRoom(int shortSide, int longSide, int navigation, boolean fillTall) {
+        if (shortSide <= 0 || navigation <= 0 || navigation >= longSide) return false;
+        float ratio = (float) longSide / shortSide;
+        if (ratio < 844f / 390) return false;
+        return fillTall || ratio <= 21f / 9;
     }
 
     String spec() { return mode() + "@" + scale; }
@@ -233,9 +261,18 @@ final class PhoneDisplay {
             if (candidate.spec().equals(found.spec)) return candidate;
             candidate = new PhoneDisplay(w, s, false, shortSide, longSide, model);
             if (candidate.spec().equals(found.spec)) return candidate;
-            if (usableHeight != longSide) {
-                candidate = new PhoneDisplay(w, s, false, shortSide, longSide, longSide - usableHeight, model);
+            if (fillTall) {
+                candidate = new PhoneDisplay(w, s, false, shortSide, longSide, 0, true, model);
                 if (candidate.spec().equals(found.spec)) return candidate;
+            }
+            if (usableHeight != longSide) {
+                candidate = new PhoneDisplay(w, s, false, shortSide, longSide, longSide - usableHeight, false, model);
+                if (candidate.spec().equals(found.spec)) return candidate;
+                if (fillTall) {
+                    candidate = new PhoneDisplay(w, s, false, shortSide, longSide,
+                            longSide - usableHeight, true, model);
+                    if (candidate.spec().equals(found.spec)) return candidate;
+                }
             }
         }
         throw new IllegalArgumentException("Invalid --phone-display");
@@ -266,13 +303,14 @@ final class PhoneDisplay {
      * taller than the available area above the navigation bar.
      */
     AutoFit autoFit() {
+        if (!phoneAspect(shortSide, longSide, fillTall)) return AutoFit.FALLBACK;
         if (nativeFit()) return AutoFit.NATIVE;
         if (shortSide > 0 && usableHeight > 0 && width <= shortSide && height <= usableHeight) {
             return AutoFit.FITS;
         }
-        if (phoneAspect(shortSide, longSide) && points == WIDTHS[0]) {
-            return AutoFit.MIN_WIDTH;
-        }
+        // phoneAspect above already applied the Immersive ceiling, so the smallest width on a
+        // narrow panel between 21:9 and 22.5:9 is still the smallest-width case.
+        if (points == WIDTHS[0]) return AutoFit.MIN_WIDTH;
         return AutoFit.FALLBACK;
     }
     String mode() { return width + "x" + height; }

@@ -49,7 +49,7 @@ index 567a1f60ff1a2c63150e488643932bd2605f7aad..09a5537da6574bb82f073ab41f05d364
      let word = formats::integer_channels_word(pf);
      let bits: [u32; 4] = std::array::from_fn(|c| 32 - ((word >> (8 * c)) & 0xff));
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index dd286c47c40034267800c4900ce977bbf14db39d..bb82cab1d179869d01563e71aa6ed836e58a6884 100644
+index 116d13e308eeede2db941bd2c815219b14d6c6b9..162c4a90610a5cab28ec34e1081bdbba2d80840f 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
