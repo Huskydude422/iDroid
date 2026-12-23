@@ -12,21 +12,21 @@ Signed-off-by: iDroid <idroid@localhost>
 ---
  crates/metal2vulkan/src/cache/mod.rs          |  2 +-
  .../metal2vulkan/src/lower/texture/planes.rs  | 92 +++++++++++++++----
- .../metal2vulkan/src/metal/format/planes.rs   | 10 +-
+ .../metal2vulkan/src/metal/format/planes.rs   | 15 ++-
  crates/metal2vulkan/tests/resource_words.tsv  | 12 +++
  docs/RESOURCE-ID.md                           | 13 ++-
- 5 files changed, 100 insertions(+), 29 deletions(-)
+ 5 files changed, 104 insertions(+), 30 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index a3d0fa1ee0abc53c2967f3eb7acac02686f5744e..4c1bc54157bc90864de4cb0a1eb3a1c68577d361 100644
+index 50bafd11819b6172fb1c8ed8752bcf6e0c249731..dd286c47c40034267800c4900ce977bbf14db39d 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2492;
-+pub const SEMANTICS_VERSION: u32 = 2493;
+-pub const SEMANTICS_VERSION: u32 = 2510;
++pub const SEMANTICS_VERSION: u32 = 2511;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
@@ -244,10 +244,10 @@ index 9b23747c3bed8296dbd84ce5aa501bdb284d7f0e..0ca14193b41d6e47ec26482d85a7c06c
          let mut b = ModuleBuilder::new();
          let void = b.ty(SType::Void).expect("void");
 diff --git a/crates/metal2vulkan/src/metal/format/planes.rs b/crates/metal2vulkan/src/metal/format/planes.rs
-index c83bbc96a4d62837a06314a8a000194754672a5b..3ae8e454493e0050fcf81045422d9ad27d9b0369 100644
+index bdcf7ac38db7295537c88697f68cfc30e152afbd..03cfc784143468780001865c68c268f3f6ba543e 100644
 --- a/crates/metal2vulkan/src/metal/format/planes.rs
 +++ b/crates/metal2vulkan/src/metal/format/planes.rs
-@@ -43,14 +43,18 @@ pub enum YCbCrMatrix {
+@@ -43,13 +43,20 @@ pub enum YCbCrMatrix {
  /// x 2 luma texels of a 4:2:0 format and for each luma texel of a 4:4:4 one
  /// (`ChromaSubsampling::halved`): `R16Unorm` and `RG16Unorm` for `YCBCR10_420_2P`, whose codes are
  /// the high 10 bits of 16-bit words, and `R8Unorm` and `RG8Unorm`, a byte a code, for
@@ -259,16 +259,19 @@ index c83bbc96a4d62837a06314a8a000194754672a5b..3ae8e454493e0050fcf81045422d9ad2
  pub fn plane_formats(pf: PixelFormat) -> Option<[PixelFormat; 2]> {
      let f = ycbcr_format(pf)?;
      match (f.bits, f.packed, f.subsampling, f.reads) {
--        (10, false, ChromaSubsampling::Chroma420, YCbCrReads::Converted) => {
-+        (10, false, ChromaSubsampling::Chroma420, YCbCrReads::Converted | YCbCrReads::Srgb) => {
-             Some([PixelFormat::R16Unorm, PixelFormat::RG16Unorm])
-         }
+-        (10, false, ChromaSubsampling::Chroma420, YCbCrReads::Codes | YCbCrReads::Converted) => {
+-            Some([PixelFormat::R16Unorm, PixelFormat::RG16Unorm])
++        (
++            10,
++            false,
++            ChromaSubsampling::Chroma420,
++            YCbCrReads::Codes | YCbCrReads::Converted | YCbCrReads::Srgb,
++        ) => Some([PixelFormat::R16Unorm, PixelFormat::RG16Unorm]),
 +        (8, false, ChromaSubsampling::Chroma420, YCbCrReads::Srgb) => {
 +            Some([PixelFormat::R8Unorm, PixelFormat::RG8Unorm])
-+        }
+         }
          (
              8,
-             false,
 diff --git a/crates/metal2vulkan/tests/resource_words.tsv b/crates/metal2vulkan/tests/resource_words.tsv
 index aff83fcbdde247b889a97d5f18e8b385d1ded48d..6209109d5ec6481f6439e45b68b118b4553ca61d 100644
 --- a/crates/metal2vulkan/tests/resource_words.tsv
@@ -293,10 +296,10 @@ index aff83fcbdde247b889a97d5f18e8b385d1ded48d..6209109d5ec6481f6439e45b68b118b4
  ycbcr	540	2	3	4	5	0	1	0x021c5f24
  ycbcr	540	2	3	4	5	0	2	0x021c9f24
 diff --git a/docs/RESOURCE-ID.md b/docs/RESOURCE-ID.md
-index 70129830c1d6b87f022f92fef38e034b0e13911f..08d4a7d61f44b1817a9460894a670fa13eef3898 100644
+index 9bbaa9f1b5953c4ebc080274e193639edb2f3de1..baf4002735a4b989a2b37da9a224e99b8b02e148 100644
 --- a/docs/RESOURCE-ID.md
 +++ b/docs/RESOURCE-ID.md
-@@ -155,7 +155,7 @@ format held rotated (`ARGB8Unorm`) reads red from the color's green, green from
+@@ -157,7 +157,7 @@ format held rotated (`ARGB8Unorm`) reads red from the color's green, green from
  its alpha and alpha from its red; a depth or stencil format reads as red, green and blue, alpha 1.
  Bits 13-15 are 0 for every format but a two-plane YCbCr one held as its planes
  (`metal::format::plane_formats`: `YCBCR10_420_2P`, `YCBCR8_420_2P`, `RGB8_420_2P`, `RGB8_444_2P`,
@@ -305,7 +308,7 @@ index 70129830c1d6b87f022f92fef38e034b0e13911f..08d4a7d61f44b1817a9460894a670fa1
  `TextureWord::of_ycbcr(pixelFormat, swizzle, range, matrix)` takes the surface's range and matrix
  beside the descriptor, as Metal makes such a texture only over a surface, and
  `TextureWord::ycbcr_conversion` reads them back, refusing the reserved matrix value 3
-@@ -172,17 +172,18 @@ function's lookup is flagged, the word's out-of-bounds alpha in bit 31. Where th
+@@ -174,17 +174,18 @@ function's lookup is flagged, the word's out-of-bounds alpha in bit 31. Where th
  lowered for the textures that need it, the load replaces the word's bits with marks its readers
  test. The marks are the translator's own, formed in the shader from the word; no ID carries them.
  
@@ -328,7 +331,7 @@ index 70129830c1d6b87f022f92fef38e034b0e13911f..08d4a7d61f44b1817a9460894a670fa1
  `RGB10A8_2P_XR10` reader bits 29 and 30. The handle of element 5 over a full-range BT.601 surface:
  
  | Format | Handle |
-@@ -192,6 +193,8 @@ may carry; a two-plane reader tests its format's shape bits with them (mask `0x7
+@@ -194,6 +195,8 @@ may carry; a two-plane reader tests its format's shape bits with them (mask `0x7
  | `RGB8_420_2P` (540) | `0x3049_0005` |
  | `RGB8_444_2P` (542) | `0x3079_0005` |
  | `YCBCR8_444_2P` (503) | `0x3039_0005` |

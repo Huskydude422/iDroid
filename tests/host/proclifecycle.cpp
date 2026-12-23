@@ -42,7 +42,7 @@ bool copy_in(void* dst, uint64_t src, size_t n) {
 bool icmp_poll_err_is_readable(int) { return false; }
 bool persona_adopts_others(uint32_t) { return true; }
 }
-namespace identity { bool watch() { return false; } }
+namespace identity { bool watch() { return false; } bool tv() { return false; } }
 bool test_autoreap;
 std::atomic<int> thread_error{0};
 std::atomic<int> thread_attempts{0};
@@ -50,9 +50,16 @@ bool test_signal_pending;
 bool guest_sigchld_autoreap() { return test_autoreap; }
 bool guest_signal_has_pending(ThreadHost*) { return test_signal_pending; }
 bool guest_signal_is_caught(int) { return false; }
+namespace iokit {
+std::atomic<int32_t> last_released;
+void release_process(int32_t pid) { last_released = pid; }
+}
 namespace torch {
 void on_process_exit() {}
 void release_process(int32_t) {}
+}
+namespace identity {
+bool mac() { return false; }
 }
 
 namespace vm {
@@ -72,6 +79,10 @@ int create_host_thread(pthread_t* th, const pthread_attr_t* attr, void* (*fn)(vo
   ++thread_attempts;
   if (int err = thread_error.exchange(0)) return err;
   return pthread_create(th, attr, fn, arg);
+}
+extern "C" int idroid_guest_write(void* dst, const void* src, size_t n) {
+  memcpy(dst, src, n);
+  return 0;
 }
 }
 
@@ -336,6 +347,7 @@ void silent_termination() {
   check(!w.result.err && w.result.v0 == static_cast<uint64_t>(c.pid) && w.status == SIGTERM,
         "wildcard wait returns unreported host signal");
   refs(baseline_refs);
+  check(idroid::iokit::last_released == c.pid, "waiter releases unreported producer by guest PID");
   puts("ok blocked wildcard wait catches silent SIGTERM");
 }
 
@@ -350,6 +362,7 @@ void killed_after_exit_report() {
   host_ended(c);
   p::poll_children();
   check(p::g->procs[c.slot].task_gone, "observer cleans reported-but-killed child");
+  check(idroid::iokit::last_released == c.pid, "observer releases dead producer by guest PID");
   check(p::g->procs[c.slot].status == SIGKILL, "host signal supersedes pre-exit status");
   refs(baseline_refs);
   p::poll_children();

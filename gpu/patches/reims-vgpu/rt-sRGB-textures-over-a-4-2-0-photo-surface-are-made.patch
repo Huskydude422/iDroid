@@ -8,15 +8,15 @@ YCBCR8_420_2P_sRGB (520) and YCBCR10_420_2P_sRGB (525) over plane 0 of a surface
 Upstream-Status: Pending
 Signed-off-by: iDroid <idroid@localhost>
 ---
- .../src/rt_platform/buffer.rs                 | 30 ++++++++++++++-----
- .../src/rt_platform/unbuilt.rs                |  7 +++++
- 2 files changed, 29 insertions(+), 8 deletions(-)
+ .../src/rt_platform/buffer.rs                 | 41 ++++++++++++-------
+ .../src/rt_platform/unbuilt.rs                |  7 ++++
+ 2 files changed, 34 insertions(+), 14 deletions(-)
 
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs b/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
-index b5e573728de98b281a62ac308aa7c5dffee9a991..22848d60bbb78ecad5e991e1bbd707c71fe556a4 100644
+index dcc53849f750ba6e08a8a3659e0e40cdfd670193..c2c8fe7dd9808a17dbb9b59a81725f5c603265dd 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/buffer.rs
-@@ -268,7 +268,9 @@ use super::device::RtDevice;
+@@ -287,7 +287,9 @@ use super::device::RtDevice;
  use super::diag::{Call, ImportPath, InBuffer, Made, Shape};
  use super::texture::{self, RtTexture, refused_metal};
  use super::tiled::{self, Tiled};
@@ -27,17 +27,23 @@ index b5e573728de98b281a62ac308aa7c5dffee9a991..22848d60bbb78ecad5e991e1bbd707c7
  use super::{RtObj, RtPlatform, TextureFields};
  
  /// The log target of the buffers' lines.
-@@ -3414,7 +3416,8 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+@@ -3563,10 +3565,11 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+     /// two-plane YCbCr format the Vulkan platform's runtime reads, a two-plane XR10 one:
      /// `crate::gpu::device::plane_facts_taken`) is unbuilt: nil ([`Unbuilt::IosurfaceTexture`]),
      /// as rt's texture over a buffer reads one plane; but over plane 0, a format rt holds as its
-     /// planes, `RGB8_420_2P` (540), `RGB8_444_2P` (542), `YCBCR8_420_2P` (500),
--    /// `YCBCR8_444_2P` (503) or `YCBCR10_420_2P` (505), is rt's texture over both planes, plane 1 where the facts place it,
+-    /// planes, `RGB8_420_2P` (540), `RGB8_444_2P` (542), `YCBCR8_420_2P` (500), `YCBCR8_444_2P`
+-    /// (503) or `YCBCR10_420_2P` (505), is rt's texture over both planes, plane 1 where the facts
+-    /// place it, read by the surface's range and matrix ([`ycbcr_conversion`], which says where it
+-    /// stays unbuilt), and so is `RGB10A8_2P_XR10` (550), its colour words over plane 0 and its alpha
++    /// planes, `RGB8_420_2P` (540), `RGB8_444_2P` (542), `YCBCR8_420_2P` (500),
 +    /// `YCBCR8_444_2P` (503), `YCBCR10_420_2P` (505) or an sRGB twin of a 4:2:0 one (520, 525), is
 +    /// rt's texture over both planes, plane 1 where the facts place it,
-     /// read by the surface's range and matrix ([`ycbcr_conversion`], which says where it stays
-     /// unbuilt), and so is `RGB10A8_2P_XR10` (550), its colour words over plane 0 and its alpha
++    /// read by the surface's range and matrix ([`ycbcr_conversion`], which says where it stays
++    /// unbuilt), and so is `RGB10A8_2P_XR10` (550), its colour words over plane 0 and its alpha
      /// bytes over plane 1; each nil where rt refuses it, counted under rt's kind. Metal makes
-@@ -3451,7 +3454,17 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+     /// such a texture over plane 1 too, which stays unbuilt, and of the sRGB twin
+     /// `RGB10A8_2P_XR10_sRGB` (551), which rt makes none of. Without facts the texture is the
+@@ -3601,7 +3604,17 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
                      let conversion = (pf.filter(|_| plane.plane == 0))
                          .and_then(|pf| ycbcr_conversion(pf, &facts));
                      let Some(conversion) = conversion else {
@@ -56,30 +62,32 @@ index b5e573728de98b281a62ac308aa7c5dffee9a991..22848d60bbb78ecad5e991e1bbd707c7
                          return Ok(None);
                      };
                      let planes = [
-@@ -3469,11 +3482,12 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
+@@ -3619,13 +3632,13 @@ impl Buffer<RtPlatform> for RtObj<RtBuffer> {
  }
  
  /// The range and matrix of rt's texture of `pf` over plane 0 of a two-plane surface of `facts`
 -/// (rt's `Buffer::new_ycbcr_texture`), for the five formats rt holds as their planes
 +/// (rt's `Buffer::new_ycbcr_texture`), for the seven formats rt holds as their planes
  /// (`metal2vulkan::metal::format::plane_formats`): `RGB8_420_2P` (540) and `RGB8_444_2P` (542),
- /// whose texels are their codes, and `YCBCR8_420_2P` (500), `YCBCR8_444_2P` (503) and `YCBCR10_420_2P` (505), whose
--/// texels are their codes converted by the range and matrix; and for `RGB10A8_2P_XR10` (550),
--/// whose texture reads neither. `None` for any other format, and for 500, 503 or 505 over a surface whose OSType names no range here or whose matrix
+-/// whose texels are their codes, and `YCBCR8_420_2P` (500), `YCBCR8_444_2P` (503) and
+-/// `YCBCR10_420_2P` (505), whose texels are their codes converted by the range and matrix.
+-/// A texture of `RGB10A8_2P_XR10` (550) reads neither. `None` for any other format, and for
+-/// 500, 503 or 505 over a surface whose OSType names no range here or whose matrix has no
+-/// value here, each of which stays unbuilt.
++/// whose texels are their codes, and `YCBCR8_420_2P` (500), `YCBCR8_444_2P` (503) and `YCBCR10_420_2P` (505), whose
 +/// texels are their codes converted by the range and matrix, as are those of `YCBCR8_420_2P_sRGB`
 +/// (520) and `YCBCR10_420_2P_sRGB` (525), then through the sRGB curve; and for `RGB10A8_2P_XR10` (550),
 +/// whose texture reads neither. `None` for any other format, and for a converted one over a surface whose OSType names no range here or whose matrix
- /// has no value here, each of which stays unbuilt.
++/// has no value here, each of which stays unbuilt.
  ///
  /// `RGB10A8_2P_XR10` (550), a format with a second plane of its own
-@@ -3533,11 +3547,11 @@ fn ycbcr_conversion(
-     // The OSTypes of the format's video and full range, whether its texels are its codes, and
-     // whether a surface with no matrix reads as BT.601 (the doc above).
-     let (video, full, codes, unmatrixed) = match pf {
+ /// (`metal2vulkan::metal::format::second_plane`), is rt's texture over both planes over a surface
+@@ -3684,9 +3697,9 @@ fn ycbcr_conversion(
+         P::RGB84202P => (*b"420v", *b"420f", true, false),
+         P::RGB104202P => (*b"x420", *b"xf20", true, false),
+         P::RGB84442P => (*b"444v", *b"444f", true, false),
 -        P::YCBCR84202P => (*b"420v", *b"420f", false, true),
 +        P::YCBCR84202P | P::YCBCR84202PSRGB => (*b"420v", *b"420f", false, true),
-         P::RGB84202P => (*b"420v", *b"420f", true, false),
-         P::RGB84442P => (*b"444v", *b"444f", true, false),
          P::YCBCR84442P => (*b"444v", *b"444f", false, true),
 -        P::YCBCR104202P => (*b"x420", *b"xf20", false, true),
 +        P::YCBCR104202P | P::YCBCR104202PSRGB => (*b"x420", *b"xf20", false, true),
@@ -87,7 +95,7 @@ index b5e573728de98b281a62ac308aa7c5dffee9a991..22848d60bbb78ecad5e991e1bbd707c7
          P::RGB10A82PXR10 => return Some((rt::YCbCrRange::Video, rt::YCbCrMatrix::Bt601)),
          _ => return None,
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs b/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
-index 9c229ce5e6805f1698747e726941f95733310b59..87be53f46c1ee49f2c2578b3a8d491a583ccfc37 100644
+index 798eeb8f8f4564b066ec42f0def8ae75c400aa5f..1c6a4776f6a28d1991dc808b7d75782a086316d3 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/unbuilt.rs
 @@ -252,6 +252,13 @@ pub fn refuse_create(piece: Unbuilt, sel: &'static str) {

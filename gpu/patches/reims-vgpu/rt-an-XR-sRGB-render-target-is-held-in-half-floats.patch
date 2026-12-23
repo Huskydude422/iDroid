@@ -149,10 +149,10 @@ index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87
              pixel_format: 80,
              blending_enabled: true,
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede80265016c3c83f8 100644
+index 5959b400f04b7d5b3554f059a22a1dea5cef6ab3..1b74b132f5a7c397a728ad0500eae3f5ed6c91ed 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-@@ -125,7 +125,7 @@ use crate::core::sync::Mutex;
+@@ -127,7 +127,7 @@ use crate::core::sync::Mutex;
  
  use super::buffer::RtBuffer;
  use super::copied::Copied;
@@ -161,7 +161,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
  use super::device::RtDevice;
  use super::diag::{Call, Made, Shape};
  use super::fault::Flights;
-@@ -295,6 +295,9 @@ pub struct RtTexture {
+@@ -297,6 +297,9 @@ pub struct RtTexture {
      /// `new_ycbcr_texture`): a copy's write tracking reads it as sampled
      /// ([`Self::shader_writes`]).
      planes_alone: bool,
@@ -171,7 +171,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
      /// The descriptor's `protectionOptions`, 0 where none was set.
      protection_options: u64,
      /// Its index where it is one of the platform's own ([`OwnIndices`]), which its drop gives
-@@ -547,9 +550,14 @@ impl RtObj<RtTexture> {
+@@ -549,9 +552,14 @@ impl RtObj<RtTexture> {
          resource_index: u64,
      ) -> Option<RtObj<RtTexture>> {
          let d = self.rt().descriptor();
@@ -187,7 +187,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
          let raw_type = texture_type.unwrap_or(u64::from(d.texture_type.as_raw()));
          let Some(view_type) =
              (u32::try_from(raw_type).ok()).and_then(|raw| rt::TextureType::try_from(raw).ok())
-@@ -650,6 +658,7 @@ impl RtObj<RtTexture> {
+@@ -652,6 +660,7 @@ impl RtObj<RtTexture> {
              options: self.options,
              usage,
              planes_alone: self.planes_alone,
@@ -195,7 +195,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
              protection_options: self.protection_options,
              own,
              purgeable: purgeable_state(),
-@@ -831,8 +840,14 @@ pub fn make_or_cause(
+@@ -833,8 +842,14 @@ pub fn make_or_cause(
  ) -> Result<RtObj<RtTexture>, NilCause> {
      let options = desc.resource_options.unwrap_or(0);
      let cause = std::cell::Cell::new(NilCause::Other);
@@ -211,7 +211,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
          super::device::note_private_peak(&device.rt().counters().gauges());
          if let Err(error) = &made {
              cause.set(super::unbuilt::nil_cause(error));
-@@ -1012,6 +1027,9 @@ fn answered(
+@@ -1014,6 +1029,9 @@ fn answered(
          .and_then(|pf| metal2vulkan::metal::PixelFormat::try_from(pf).ok())
          .and_then(crate::gpu::device::plane_facts_taken)
          == Some(crate::gpu::device::PlaneFacts::YCbCr);
@@ -221,7 +221,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
      if let Err(error) = &made {
          let what = TextureDetail { desc, options };
          super::unbuilt::refusal_detail(sel, error, Some(&what));
-@@ -1025,6 +1043,7 @@ fn answered(
+@@ -1027,6 +1045,7 @@ fn answered(
          options: tracked(options),
          usage,
          planes_alone,
@@ -229,7 +229,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
          protection_options: desc.protection_options.unwrap_or(0),
          own,
          purgeable: purgeable_state(),
-@@ -1093,6 +1112,7 @@ pub(super) fn drawable(
+@@ -1095,6 +1114,7 @@ pub(super) fn drawable(
          options: tracked(STORAGE_PRIVATE),
          usage: USAGE_RENDER_TARGET,
          planes_alone: false,
@@ -237,7 +237,7 @@ index 9051544912f994c4763aaf808a8034570411de38..16e259a14fed363a8e4133ede8026501
          protection_options: 0,
          own,
          purgeable: purgeable_state(),
-@@ -1864,7 +1884,8 @@ impl Texture<RtPlatform> for RtObj<RtTexture> {
+@@ -1871,7 +1891,8 @@ impl Texture<RtPlatform> for RtObj<RtTexture> {
      }
  
      fn pixel_format(&self) -> u64 {
