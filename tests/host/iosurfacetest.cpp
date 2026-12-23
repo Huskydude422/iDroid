@@ -61,10 +61,12 @@ namespace path {
 static char g_shm_dir[256];  // of this run alone (main)
 const char* shm_dir() { return g_shm_dir; }
 }  // namespace path
-// The default phone (iOS 27): the shared state in its current layout.
+// The default phone (iOS 27): the shared state in its current layout. ios15_locks' child is an
+// iPhone of iOS 15, set before its first surface.
 namespace identity {
+static unsigned g_darwin = 27;
 bool ios() { return true; }
-unsigned darwin_major() { return 27; }
+unsigned darwin_major() { return g_darwin; }
 }  // namespace identity
 namespace shm {
 static std::mutex g_shm_cv_mtx;
@@ -202,7 +204,46 @@ static bool make_fifo(const char* path, const char* what) {
   return false;
 }
 
+// iOS 15's framework locks and unlocks through methods 2 and 3, not the traps: a lock answers
+// with the surface's record, and a writer's unlock with its changed seed. In a process of its
+// own, as the layout is chosen once.
+static void ios15_locks() {
+  fflush(nullptr);
+  const pid_t child = ::fork();
+  if (child == 0) {
+    identity::g_darwin = 21;
+    const char* base = getenv("TMPDIR");
+    if (!base) base = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
+    snprintf(path::g_shm_dir, sizeof path::g_shm_dir, "%s/iosurfacetest15.%d", base, getpid());
+    iosurface::init();
+    iosurface::Props p{};
+    p.width = p.height = 16;
+    p.pixel_format = 0x42475241;  // 'BGRA'
+    std::vector<uint64_t> out;
+    std::vector<uint8_t> made, reply;
+    check(iosurface::method(0, {}, "", &p, out, made) == 0 && made.size() >= 0x1c, "iOS 15: a surface to lock");
+    uint32_t args[3] = {0, 0, 0};
+    if (made.size() >= 0x1c) memcpy(&args[0], made.data() + 0x18, 4);
+    const std::string in(reinterpret_cast<const char*>(args), sizeof args);
+    check(iosurface::method(2, {}, in, nullptr, out, reply) == 0 && reply.size() >= 0x1c,
+          "iOS 15: method 2 locks a surface and answers with its record");
+    uint32_t seeds[2] = {0, 0};
+    for (uint32_t& seed : seeds) {
+      reply.clear();
+      check(iosurface::method(3, {}, in, nullptr, out, reply) == 0 && reply.size() == 4,
+            "iOS 15: method 3 unlocks a surface and answers with its seed");
+      if (reply.size() == 4) memcpy(&seed, reply.data(), 4);
+    }
+    check(seeds[1] == seeds[0] + 1, "iOS 15: a writer's unlock changes the seed");
+    fflush(nullptr);
+    _exit(failures ? 1 : 0);
+  }
+  int status = -1;
+  check(child > 0 && waitpid(child, &status, 0) == child && status == 0, "iOS 15's locks");
+}
+
 int main() {
+  ios15_locks();
   // 514x514 RGBA with 32-byte aligned stride (2080) and tight last-row alloc_size (513*2080 + 514*4).
   {
     iosurface::Props p{};

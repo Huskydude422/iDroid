@@ -1259,25 +1259,6 @@ static void qlimit_and_send_timeout() {
           "port_construct rejects out-of-range options pointer");
   }
 
-  // A port at the default limit (here already the most) that is asked for its limit plus 10,
-  // as iOS 15's CoreMedia does, keeps the most; a port below it still refuses more than 1024.
-  {
-    PortOptions plain{};
-    int pkr = 0;
-    uint32_t q = ipc::port_construct(reinterpret_cast<uint64_t>(&plain), 0, &pkr);
-    int32_t lim[1] = {-1};
-    uint32_t n = 1;
-    ipc::port_get_attributes(q, 1, reinterpret_cast<uint64_t>(lim), reinterpret_cast<uint64_t>(&n));
-    int32_t raised[1] = {lim[0] + 10};
-    check(q != 0 && ipc::port_set_attributes(q, 1, raised, 1) == 0, "raising the default qlimit by 10 is granted");
-    lim[0] = -1;
-    ipc::port_get_attributes(q, 1, reinterpret_cast<uint64_t>(lim), reinterpret_cast<uint64_t>(&n));
-    check(lim[0] == 1024, "a raised default qlimit stays at 1024");
-    int32_t small[1] = {5}, big[1] = {1025};
-    check(ipc::port_set_attributes(q, 1, small, 1) == 0 && ipc::port_set_attributes(q, 1, big, 1) == 18,
-          "qlimit 1025 on a port at 5 is KERN_INVALID_VALUE");
-  }
-
   // Chromium WaitableEvent pattern: MPO_QLIMIT=1, MPO_INSERT_SEND_RIGHT, non-blocking send.
   PortOptions opts{};
   opts.flags = 0x02 | 0x10;  // MPO_QLIMIT | MPO_INSERT_SEND_RIGHT

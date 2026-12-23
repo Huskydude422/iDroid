@@ -1473,6 +1473,21 @@ void fit_lock_result(std::vector<uint8_t>& reply, size_t size) {
   reply.swap(v1);
 }
 
+// Locks surface `id` for the CPU, or unlocks it, and gives its seed, which a writer's unlock
+// changes: the trap's, and the methods iOS 15 calls in its place.
+static int32_t change_lock(uint32_t id, uint64_t options, bool lock, uint32_t* seed) {
+  const bool read_only = options & 1;
+  const Access access = read_only ? Access::Read : (lock ? Access::LockWrite : Access::UnlockWrite);
+  SurfacePin pin(id, access);
+  const uint64_t addr = pin.state_addr;
+  if (!addr) return kIOReturnNotFound;
+  // A surface the GPU works on in place: its pixels hold what the GPU drew once the lock
+  // is given, and what a CPU writes under it the GPU reads at its next use.
+  if (lock && word(addr, kStOnGpu)->load(std::memory_order_relaxed)) gpu::surface_lock(id, read_only);
+  *seed = (!lock && !read_only) ? word(addr, kStSeed)->fetch_add(1) + 1 : word(addr, kStSeed)->load();
+  return 0;
+}
+
 int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::string& struct_in,
                const Props* props, std::vector<uint64_t>& out, std::vector<uint8_t>& struct_out) {
   if (surface_event::is_method(selector))
@@ -1602,8 +1617,7 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       uint32_t args[2];
       memcpy(args, struct_in.data(), sizeof args);
       uint32_t seed = 0;
-      const uint64_t p[3] = {args[0], args[1], reinterpret_cast<uint64_t>(&seed)};
-      if (uint64_t r = trap(selector, p)) return static_cast<int32_t>(r);
+      if (int32_t r = change_lock(args[0], args[1], selector == 2, &seed)) return r;
       if (selector == 2) return current_reply(args[0], struct_out);
       struct_out.resize(4);
       memcpy(struct_out.data(), &seed, 4);
@@ -1760,15 +1774,8 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
     }
     case 2: case 3: {  // lock / unlock (id, options, seed*): writers change the seed
       if (p[2] && !vm::range_in_guest(p[2], 4)) return static_cast<uint32_t>(kIOReturnBadArgument);
-      bool read_only = p[1] & 1;
-      const Access access = read_only ? Access::Read : (index == 2 ? Access::LockWrite : Access::UnlockWrite);
-      SurfacePin pin(id, access);
-      const uint64_t addr = pin.state_addr;
-      if (!addr) return static_cast<uint32_t>(kIOReturnNotFound);
-      // A surface the GPU works on in place: its pixels hold what the GPU drew once the lock
-      // is given, and what a CPU writes under it the GPU reads at its next use.
-      if (index == 2 && word(addr, kStOnGpu)->load(std::memory_order_relaxed)) gpu::surface_lock(id, read_only);
-      uint32_t seed = (index == 3 && !read_only) ? word(addr, kStSeed)->fetch_add(1) + 1 : word(addr, kStSeed)->load();
+      uint32_t seed;
+      if (int32_t r = change_lock(id, p[1], index == 2, &seed)) return static_cast<uint32_t>(r);
       if (p[2]) memcpy(reinterpret_cast<void*>(p[2]), &seed, 4);
       return 0;
     }
