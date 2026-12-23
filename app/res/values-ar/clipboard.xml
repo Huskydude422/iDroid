@@ -8,6 +8,6 @@
     <string name="clip_title">الحافظة</string>
     <string name="clip_detail">نسخ النص بين Android وiOS</string>
     <string name="clip_sent">تم الإرسال. في iOS، اضغط مطولًا على حقل نص ثم اضغط على لصق.</string>
-    <string name="clip_failed_ios">لم يُنسخ أي شيء. انسخ نصًا أولًا، وافتح قفل iOS، وتأكد من تثبيت iDroid Assistant.</string>
+    <string name="clip_failed_ios">لم يُنسخ. انسخ نصًا أولًا وافتح قفل iOS.</string>
     <string name="clip_help">من Android إلى iOS\n1. انسخ النص في أي تطبيق على Android.\n2. افتح قفل iOS، ثم اضغط على «%1$s» أدناه.\n3. في iOS، اضغط مطولًا على حقل نص ثم اضغط على لصق.\n\nمن iOS إلى Android\n1. انسخ النص في iOS.\n2. اضغط على «%2$s» أدناه. إذا طلب iOS الإذن باللصق، فاسمح به.\n3. الصقه في أي تطبيق على Android.\n\nيتطلب ذلك تطبيقًا في iOS اسمه %3$s. إذا لم يكن مثبتًا، فاضغط على «%3$s» أدناه لتثبيته.</string>
 </resources>

@@ -11,6 +11,6 @@
     <string name="clip_title">Clipboard</string>
     <string name="clip_detail">Copy text between Android and iOS</string>
     <string name="clip_sent">Sent. In iOS, hold a text box and tap Paste.</string>
-    <string name="clip_failed_ios">Nothing was copied. Copy some text first, unlock iOS, and check that iDroid Assistant is installed.</string>
+    <string name="clip_failed_ios">Not copied. Copy some text first and make sure iOS is unlocked.</string>
     <string name="clip_help">Android to iOS\n1. Copy the text in any Android app.\n2. Unlock iOS, then tap “%1$s” below.\n3. In iOS, hold your finger on a text box and tap Paste.\n\niOS to Android\n1. Copy the text in iOS.\n2. Tap “%2$s” below. If iOS asks, tap Allow Paste.\n3. Paste it in any Android app.\n\nThis needs an app in iOS called %3$s. If it is missing, tap “%3$s” below to install it.</string>
 </resources>

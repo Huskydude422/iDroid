@@ -7,7 +7,7 @@
     <string name="clip_long">Teks ini terlalu panjang. Coba bagian yang lebih pendek.</string>
     <string name="clip_title">Papan klip</string>
     <string name="clip_detail">Salin teks antara Android dan iOS</string>
-    <string name="clip_sent">Terkirim. Di iOS, tekan lama kotak teks lalu ketuk Tempel.</string>
-    <string name="clip_failed_ios">Tidak ada yang disalin. Salin teks dahulu, buka kunci iOS, dan pastikan iDroid Assistant sudah terpasang.</string>
+    <string name="clip_sent">Terkirim. Di iOS, tekan lama kotak teks, ketuk Tempel.</string>
+    <string name="clip_failed_ios">Tidak disalin. Salin teks dahulu dan buka kunci iOS.</string>
     <string name="clip_help">Dari Android ke iOS\n1. Salin teks di aplikasi Android mana pun.\n2. Buka kunci iOS, lalu ketuk “%1$s” di bawah.\n3. Di iOS, tekan lama kotak teks lalu ketuk Tempel.\n\nDari iOS ke Android\n1. Salin teks di iOS.\n2. Ketuk “%2$s” di bawah. Jika iOS meminta izin menempel, izinkan.\n3. Tempel di aplikasi Android mana pun.\n\nIni memerlukan aplikasi di iOS bernama %3$s. Jika belum ada, ketuk “%3$s” di bawah untuk memasangnya.</string>
 </resources>

@@ -7,7 +7,7 @@
     <string name="clip_long">Bu metin çok uzun. Daha kısa bir parça deneyin.</string>
     <string name="clip_title">Pano</string>
     <string name="clip_detail">Android ile iOS arasında metin kopyalayın</string>
-    <string name="clip_sent">Gönderildi. iOS\'ta bir metin kutusunu basılı tutup Yapıştır\'a dokunun.</string>
-    <string name="clip_failed_ios">Hiçbir şey kopyalanmadı. Önce bir metin kopyalayın, iOS\'un kilidini açın ve iDroid Yardımcısı\'nın yüklü olduğunu kontrol edin.</string>
+    <string name="clip_sent">Gönderildi. iOS\'ta metin kutusunu basılı tutup yapıştırın.</string>
+    <string name="clip_failed_ios">Kopyalanmadı. Önce metin kopyalayın ve iOS\'un kilidini açın.</string>
     <string name="clip_help">Android\'den iOS\'a\n1. Metni herhangi bir Android uygulamasında kopyalayın.\n2. iOS\'un kilidini açın, sonra aşağıdaki “%1$s” seçeneğine dokunun.\n3. iOS\'ta bir metin kutusunu basılı tutup Yapıştır\'a dokunun.\n\niOS\'tan Android\'e\n1. Metni iOS\'ta kopyalayın.\n2. Aşağıdaki “%2$s” seçeneğine dokunun. iOS yapıştırma izni isterse izin verin.\n3. Metni herhangi bir Android uygulamasına yapıştırın.\n\nBunun için iOS\'ta %3$s adlı uygulama gerekir. Yüklü değilse aşağıdaki “%3$s” seçeneğine dokunarak yükleyin.</string>
 </resources>
