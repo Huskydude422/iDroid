@@ -193,6 +193,7 @@ void clear_outside_nesting(uint64_t lo, uint64_t hi) {
 
 void reserve_all() {
   if (identity::mac()) g_guest_hi = kGuestHiMac;
+  else if (identity::ios() && identity::darwin_major() == 23) g_guest_hi = kGuestHiIos17;
   void* r = mmap(reinterpret_cast<void*>(kGuestLo), g_guest_hi - kGuestLo, PROT_NONE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (r != reinterpret_cast<void*>(kGuestLo))

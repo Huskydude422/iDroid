@@ -69,6 +69,7 @@ func TestLinkPhoneResources(t *testing.T) {
 		put(b + n)
 	}
 	put("Library/Wallpaper/Lake~ipad.collection/x.plist")
+	put("System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPad.dat")
 	for range 2 {
 		if err := linkPhoneResources(root); err != nil {
 			t.Fatal(err)
@@ -79,6 +80,9 @@ func TestLinkPhoneResources(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(root, b, "both.png")); string(got) != b+"both.png" {
 		t.Errorf("both.png was replaced: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPhone.dat")); err != nil {
+		t.Error(err)
 	}
 	for _, n := range []string{b + "own.png", "Library/Wallpaper/Lake.collection"} {
 		if _, err := os.Lstat(filepath.Join(root, n)); err == nil {

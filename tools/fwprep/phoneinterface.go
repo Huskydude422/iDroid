@@ -18,7 +18,13 @@ import (
 // an iPad finds stays the same.
 
 const phoneResourcesStamp = "phone-resources.version"
-const phoneResourcesVersion = "1\n"
+const phoneResourcesVersion = "2\n" // 2: phoneFiles
+
+// Files of an iPhone's under names of their own, and the iPad's that serves for each. The iPad's
+// keyboards have the iPhone's layouts among them, for its floating keyboard.
+var phoneFiles = map[string]string{
+	"System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPhone.dat": "KBLayouts_iPad.dat",
+}
 
 // Where the system keeps its bundles, its removable apps' containers among them.
 var phoneResourceDirs = []string{"Applications", "System/Library", "Library", "usr/lib", "usr/share",
@@ -115,6 +121,15 @@ func linkPhoneResources(root string) error {
 			return nil
 		})
 		if err != nil && !os.IsNotExist(err) {
+			failed = errors.Join(failed, err)
+		}
+	}
+	for rel, pad := range phoneFiles {
+		link := filepath.Join(root, rel)
+		if _, err := os.Stat(filepath.Join(filepath.Dir(link), pad)); err != nil {
+			continue
+		}
+		if err := os.Symlink(pad, link); err != nil && !os.IsExist(err) {
 			failed = errors.Join(failed, err)
 		}
 	}
