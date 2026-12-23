@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="clip_send">テキストを iOS に送信</string>
-    <string name="clip_get">iOS からテキストをコピー</string>
+    <string name="clip_send">Android のテキストを iOS に送る</string>
+    <string name="clip_get">iOS のテキストを Android にコピー</string>
     <string name="clip_ok">テキストをコピーしました</string>
     <string name="clip_failed">テキストがないか、クリップボードを利用できません</string>
-    <string name="clip_long">テキストが 4087 UTF-8 バイトを超えています</string>
+    <string name="clip_long">テキストが長すぎます。短く分けてお試しください。</string>
     <string name="clip_title">クリップボード</string>
-    <string name="clip_detail">iDroid アシスタント経由でプレーンテキストをやり取りします</string>
+    <string name="clip_detail">Android と iOS の間でテキストをコピーします</string>
+    <string name="clip_sent">送信しました。iOS で入力欄を長押しして「ペースト」をタップしてください。</string>
+    <string name="clip_failed_ios">コピーできませんでした。先にテキストをコピーし、iOS のロックを解除して、iDroid アシスタントがインストールされているか確認してください。</string>
+    <string name="clip_help">Android から iOS へ\n1. Android のアプリでテキストをコピーします。\n2. iOS のロックを解除し、下の「%1$s」をタップします。\n3. iOS で入力欄を長押しして「ペースト」をタップします。\n\niOS から Android へ\n1. iOS でテキストをコピーします。\n2. 下の「%2$s」をタップします。iOS がペーストの許可を求めたら許可します。\n3. Android のアプリに貼り付けます。\n\niOS に「%3$s」というアプリが必要です。ない場合は、下の「%3$s」をタップしてインストールしてください。</string>
 </resources>

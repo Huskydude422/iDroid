@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="clip_send">Enviar texto a iOS</string>
-    <string name="clip_get">Copiar texto de iOS</string>
+    <string name="clip_send">Enviar texto de Android a iOS</string>
+    <string name="clip_get">Copiar texto de iOS a Android</string>
     <string name="clip_ok">Texto copiado</string>
     <string name="clip_failed">No hay texto o el portapapeles no está disponible</string>
-    <string name="clip_long">El texto supera los 4087 bytes UTF-8</string>
+    <string name="clip_long">El texto es demasiado largo. Prueba con un fragmento más corto.</string>
     <string name="clip_title">Portapapeles</string>
-    <string name="clip_detail">Transfiere texto sin formato mediante el Asistente de iDroid</string>
+    <string name="clip_detail">Copia texto entre Android e iOS</string>
+    <string name="clip_sent">Enviado. En iOS, mantén pulsado un campo de texto y toca Pegar.</string>
+    <string name="clip_failed_ios">No se copió nada. Primero copia un texto, desbloquea iOS y comprueba que el Asistente de iDroid esté instalado.</string>
+    <string name="clip_help">De Android a iOS\n1. Copia el texto en cualquier app de Android.\n2. Desbloquea iOS y toca «%1$s» aquí abajo.\n3. En iOS, mantén pulsado un campo de texto y toca Pegar.\n\nDe iOS a Android\n1. Copia el texto en iOS.\n2. Toca «%2$s» aquí abajo. Si iOS pide permiso para pegar, acéptalo.\n3. Pégalo en cualquier app de Android.\n\nHace falta una app en iOS llamada %3$s. Si no la tienes, toca «%3$s» aquí abajo para instalarla.</string>
 </resources>

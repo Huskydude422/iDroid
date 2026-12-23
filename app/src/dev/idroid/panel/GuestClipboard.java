@@ -43,6 +43,7 @@ final class GuestClipboard {
         String[] items = {a.getString(R.string.clip_send), a.getString(R.string.clip_get),
                 a.getString(R.string.share_install)};
         Dialogs.builder(a).setTitle(R.string.clip_title)
+                .setMessage(a.getString(R.string.clip_help, (Object[]) items))
                 .setItems(items, (dialog, i) -> {
                     if (i == 2) Installer.manageHelper(a, Device.current(a));
                     else copy(a, i == 0);
@@ -114,7 +115,7 @@ final class GuestClipboard {
             if (clip != null && clip.getItemCount() > 0) content = clip.getItemAt(0).getText();
             if (content == null || content.length() == 0) {
                 busy = false;
-                Toast.makeText(a, R.string.clip_failed, Toast.LENGTH_SHORT).show();
+                Toast.makeText(a, mac ? R.string.clip_failed : R.string.clip_failed_ios, Toast.LENGTH_LONG).show();
                 return;
             }
         }
@@ -141,8 +142,10 @@ final class GuestClipboard {
                 busy = false;
                 if (a.isDestroyed() || a.isFinishing() || !a.hasWindowFocus()) return;
                 int tooLong = mac ? R.string.clip_long_mac : R.string.clip_long;
-                Toast.makeText(a, count < 0 ? tooLong : count == 0 ? R.string.clip_failed :
-                        R.string.clip_ok, Toast.LENGTH_SHORT).show();
+                int failed = mac ? R.string.clip_failed : R.string.clip_failed_ios;
+                // Text from the guest is announced above: a success here was sent to it.
+                Toast.makeText(a, count < 0 ? tooLong : count == 0 ? failed :
+                        mac ? R.string.clip_ok : R.string.clip_sent, Toast.LENGTH_LONG).show();
             });
         }, "Clipboard transfer").start();
     }

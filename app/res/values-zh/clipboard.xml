@@ -1,13 +1,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="clip_send">发送文字到 iOS</string>
-    <string name="clip_get">从 iOS 复制文字</string>
+    <string name="clip_send">将 Android 文字发送到 iOS</string>
+    <string name="clip_get">将 iOS 文字复制到 Android</string>
     <string name="clip_send_mac">将 Android 剪贴板文字复制到 Mac</string>
     <string name="clip_get_mac">将 Mac 剪贴板文字复制到 Android</string>
     <string name="clip_ok">文字已复制</string>
     <string name="clip_failed">没有文字或剪贴板不可用</string>
-    <string name="clip_long">文字超过 4087 个 UTF-8 字节</string>
+    <string name="clip_long">文字太长，请缩短后重试。</string>
     <string name="clip_long_mac">文字超过 65,534 个 UTF-8 字节</string>
     <string name="clip_title">剪贴板</string>
-    <string name="clip_detail">通过 iDroid 助手传递纯文本</string>
+    <string name="clip_detail">在 Android 和 iOS 之间复制文字</string>
+    <string name="clip_sent">已发送。在 iOS 中长按输入框，然后点按“粘贴”。</string>
+    <string name="clip_failed_ios">没有复制任何内容。请先复制文字、解锁 iOS，并确认已安装 iDroid 助手。</string>
+    <string name="clip_help">从 Android 到 iOS\n1. 在任意 Android 应用中复制文字。\n2. 解锁 iOS，然后点按下方的“%1$s”。\n3. 在 iOS 中长按输入框，然后点按“粘贴”。\n\n从 iOS 到 Android\n1. 在 iOS 中复制文字。\n2. 点按下方的“%2$s”。如果 iOS 询问是否允许粘贴，请允许。\n3. 在任意 Android 应用中粘贴。\n\n此功能需要在 iOS 中安装“%3$s”。如果尚未安装，请点按下方的“%3$s”进行安装。</string>
 </resources>
