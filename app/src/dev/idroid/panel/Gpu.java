@@ -264,7 +264,7 @@ final class Gpu {
                 String socket = newSocket(false);
                 cmd.add(socket);
                 long from = log.length();
-                Process p = launch(cmd, dir, log, a.small || device == Device.PAD6);
+                Process p = launch(cmd, dir, log, a.small, device);
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, socket)) {
                     Probe probe = a.effectiveProbe(policy.device, policy.appsOnly, log, from);
@@ -383,7 +383,7 @@ final class Gpu {
                 String socket = newSocket(true);
                 Collections.addAll(cmd, "-v", socket);
                 long from = log.length();
-                Process p = launch(cmd, dir, log, a.small);
+                Process p = launch(cmd, dir, log, a.small, policy.device);
                 boolean up = listens(p, log, from, socket);
                 if (!up && p.isAlive()) timedOut = true;
                 boolean ended = end(p);
@@ -725,7 +725,7 @@ final class Gpu {
     }
 
     /** The host started in `dir`, its output added to `log`, its caches (compiled pipelines) under HOME. */
-    private static Process launch(List<String> cmd, File dir, File log, boolean small) throws IOException {
+    private static Process launch(List<String> cmd, File dir, File log, boolean small, Device device) throws IOException {
         File mesaCache = new File(dir, ".cache/mesa");
         mesaCache.mkdirs();
         ProcessBuilder b = new ProcessBuilder(cmd)
@@ -737,6 +737,9 @@ final class Gpu {
         b.environment().put("MESA_SHADER_CACHE_DIR", mesaCache.getPath());
         b.environment().put("MESA_SHADER_CACHE_MAX_SIZE", "512M");
         if (small) b.environment().put("M2V_SMALL_FLOOR", "1");
+        // iOS 17's window server on an A10 copies in place with raster order groups, which few
+        // of Android's drivers can order; its copies do not overlap (metal2vulkan's floor.rs).
+        if (device == Device.PAD6) b.environment().put("M2V_UNORDERED_RASTER_GROUPS", "1");
         b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
         b.environment().put(ShaderPrecompile.ENV, ShaderPrecompile.dir(dir).getPath());
         return b.start();

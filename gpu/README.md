@@ -65,6 +65,9 @@ Besides the device and build requirements ([README.md](../README.md),
   On ARM Mali-G78 (Google Pixel 6 / Tensor, driver `v1.r54p3`, Vulkan 1.4.305),
   apps and wallpaper extensions can use Metal under the small floor while
   `backboardd` composites on the CPU. This driver needs no API translation.
+  `M2V_UNORDERED_RASTER_GROUPS` takes, of the small floor, the unordered raster order groups
+  alone, on a device without the fragment interlock: the app sets it for the 6th generation
+  iPad, whose iOS 17 copies in place with them ([docs/ipad-6.md](../docs/ipad-6.md)).
   For a phone without the [adapter](#vulkan-adapter), or if that attempt fails,
   the app can still accelerate just the built-in wallpaper extensions and the
   camera service. To try this services-only mode in a development boot, start the host with

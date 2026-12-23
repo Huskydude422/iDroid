@@ -481,6 +481,21 @@ func TestSEHactivation(t *testing.T) {
 	if v, i := node(seDevice, "chosen").get("effective-production-status-ap"); i < 0 || !bytes.Equal([]byte(v.(vData)), u32(0)) {
 		t.Errorf("SE: effective-production-status-ap = %v, want the demoted state", v)
 	}
+	// The iPad of the 6th generation may too, at @2x, and is without a home button to press.
+	for _, w := range []struct {
+		node, prop string
+		want       uint32
+	}{{"product", "allow-hactivation", 1}, {"chosen", "display-scale", 2}, {"chosen", "effective-production-status-ap", 0}} {
+		if v, i := node(pad6Device, w.node).get(w.prop); i < 0 || !bytes.Equal([]byte(v.(vData)), u32(w.want)) {
+			t.Errorf("iPad 6: %s = %v, want %d", w.prop, v, w.want)
+		}
+	}
+	if b := pad6Added()["buttons"]; len(b) != 1 || b[0].k != "home-button-type" || !bytes.Equal([]byte(b[0].v.(vData)), u32(2)) {
+		t.Errorf("iPad 6: buttons get %v, want home-button-type 2", b)
+	}
+	if got := stampFor(tree(pad6Device)); got != pad6RegistryVersion {
+		t.Errorf("stampFor(iPad 6) = %q, want %q", got, pad6RegistryVersion)
+	}
 	for _, model := range []string{"iPhone14,7", "iPhone11,8", "iPad14,1", "Watch7,1"} {
 		if _, i := node(model, "product").get("allow-hactivation"); i >= 0 {
 			t.Errorf("%s: allow-hactivation was added", model)

@@ -164,6 +164,7 @@ public final class PhoneDisplayTest {
         checkNativeRim();
         checkXr();
         checkSe();
+        checkPad6();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError();
         if (!stock.effective(java.util.Arrays.asList("--phone-display", stock.spec(),
@@ -265,6 +266,23 @@ public final class PhoneDisplayTest {
                 || !java.util.Arrays.equals(PhoneDisplay.widths(se), new int[] {320}))
             throw new AssertionError("SE stock sizes");
         if (PhoneDisplay.SUBTYPE_X != 2436) throw new AssertionError("the iPhone X's subtype");
+    }
+
+    /** The 6th generation iPad: an iPhone XR's screen as an iPhone, and as an iPad the shape of this one. */
+    private static void checkPad6() {
+        PhoneDisplay.Model pad = PhoneDisplay.Model.PAD6;
+        PhoneDisplay phone = new PhoneDisplay(-1, 0, false, 1268, 2756, pad);
+        if (!phone.spec().equals("828x1792@2") || phone.standard()
+                || phone.effective(java.util.Collections.emptyList()) == null)
+            throw new AssertionError("the iPad as an iPhone " + phone.spec());
+        int[][] cases = {{0, 0, 2048}, {1268, 2756, 3340}, {1268, 2639, 3196}, {1080, 2400, 3412}, {1000, 3000, 3584},
+                {1536, 2048, 2048}, {1600, 1700, 2048}};
+        for (int[] c : cases) {
+            int[] panel = PhoneDisplay.padPanel(c[0], c[1]);
+            if (panel[0] != 1536 || panel[1] != c[2])
+                throw new AssertionError(c[0] + "x" + c[1] + " -> " + panel[0] + "x" + panel[1]);
+        }
+        if (!PhoneDisplay.prefs(pad).equals("phone-display-pad6")) throw new AssertionError("settings apart");
     }
 
     private static void checkNativeRim() {

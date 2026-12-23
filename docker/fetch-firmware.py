@@ -45,6 +45,20 @@ DEVICES = {
             "094-31934-046.dmg.aea": 6576668672,
         },
     },
+    "iPad7,5": {
+        "name": "iPad 6th generation (iPadOS 17.7.12 / 21H472, experimental)",
+        "url": (
+            "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/142-81490/"
+            "56AE3A7E-FF33-449E-A895-28A179483909/"
+            "iPad_64bit_TouchID_ASTC_17.7.12_21H472_Restore.ipsw"
+        ),
+        "members": {
+            "Firmware/all_flash/DeviceTree.j71bap.im4p": 33005,
+            "044-75188-047.dmg": 2775780,
+            "044-75414-046.dmg": 1321022440,
+            "044-75473-046.dmg": 5140348865,
+        },
+    },
     "Watch7,1": {
         "name": "Apple Watch Series 9 (watchOS 27.2 / 24S118)",
         "url": (

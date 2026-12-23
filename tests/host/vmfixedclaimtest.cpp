@@ -50,6 +50,8 @@ void logf(const char* fmt, ...) {
 
 namespace identity {
 bool mac() { return false; }
+bool ios() { return false; }
+unsigned darwin_major() { return 27; }
 }  // namespace identity
 
 namespace memobj {

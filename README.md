@@ -27,7 +27,8 @@ Apple's other systems are built on the same kernel, so xrDroid runs them too: se
 [Supported systems](#supported-systems).
 
 xrDroid is a fork of [iDroid](https://github.com/tiann/iDroid): it follows that project and adds an
-iPhone XR ([docs/iphone-xr.md](docs/iphone-xr.md)) and an iPhone SE with iOS versions of their own.
+iPhone XR ([docs/iphone-xr.md](docs/iphone-xr.md)) an iPhone SE and an iPad of
+the 6th generation ([docs/ipad-6.md](docs/ipad-6.md)) with iOS versions of their own.
 
 > **Work in progress.** Expect rough edges and missing features. xrDroid contains no Apple
 > software: the app downloads the firmware directly from Apple's servers onto your device.

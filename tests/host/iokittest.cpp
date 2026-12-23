@@ -116,6 +116,7 @@ const Identity& get() {
 // The default identity's Darwin (iOS 27's): the digitizer's events in iOS 27's framing.
 unsigned darwin_major() { return static_cast<unsigned>(atoi(get().os_release)); }
 bool ios() { return !g_test_mac; }
+bool g_phone_interface = false;
 }  // namespace identity
 
 namespace proc {

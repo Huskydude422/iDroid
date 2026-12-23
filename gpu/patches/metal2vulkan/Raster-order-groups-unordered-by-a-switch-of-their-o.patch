@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Wed, 23 Dec 2026 18:38:51 -0500
+Subject: [PATCH] Raster order groups unordered by a switch of their own
+
+M2V_SMALL_FLOOR takes a fragment function's raster order groups unordered where the device has no fragment interlock, and lowers the floor with it. An iPad of the 6th generation's iOS 17 composites with such a function (Core Animation's inplace_copy_lph, on Apple's A10) on a device of the whole floor, an ARM Mali-G720, which has no interlock either: refused, the window server aborts. M2V_UNORDERED_RASTER_GROUPS takes the groups alone, and leaves the floor as it is.
+
+Upstream-Status: Pending
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan-runtime/README.md     | 3 ++-
+ crates/metal2vulkan-runtime/src/device.rs | 4 ++--
+ crates/metal2vulkan-runtime/src/floor.rs  | 8 ++++++++
+ 3 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/README.md b/crates/metal2vulkan-runtime/README.md
+index d5739c43ef591e2e695e1e4ec22d467d38973d51..82ff41211b1720b1448adce859d8a31d7e6e49fa 100644
+--- a/crates/metal2vulkan-runtime/README.md
++++ b/crates/metal2vulkan-runtime/README.md
+@@ -8994,7 +8994,8 @@ A fragment function's raster order group on memory the function reads and writes
+ texture or an argument buffer's member) runs inside the ordered pixel interlock
+ (`PixelInterlockOrderedEXT`) where the device lists `VK_EXT_fragment_shader_interlock` and reports
+ the feature below. Device creation enables both. Without the feature the translator refuses the
+-function by default (`RasterOrderGroups`). With `M2V_SMALL_FLOOR` set it instead records
++function by default (`RasterOrderGroups`). With `M2V_SMALL_FLOOR` or
++`M2V_UNORDERED_RASTER_GROUPS` set it instead records
+ `PrecisionNote::UnorderedRasterOrderGroup` and allows fragments of one draw covering the same
+ pixel to interleave their accesses. Separate draws remain ordered.
+ 
+diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
+index 4574d76f18921d4fea65fe236a505c3388709202..b4675cd9ec3ce4bcd76aa265a3c966b35bfdd90f 100644
+--- a/crates/metal2vulkan-runtime/src/device.rs
++++ b/crates/metal2vulkan-runtime/src/device.rs
+@@ -2278,8 +2278,8 @@ unsafe fn description(
+         .and_then(|description| description.with_enabled(&floor::shader_enables(capabilities)))
+         .map(|mut description| {
+             // A host of the small floor takes raster order groups unordered on a device
+-            // without the fragment interlock ([`floor::small`]).
+-            description.unordered_raster_order_groups = floor::small();
++            // without the fragment interlock ([`floor::unordered_groups`]).
++            description.unordered_raster_order_groups = floor::unordered_groups();
+             description
+         })
+         .map_err(Error::translation)
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index dcf47a864b6c53095859219de4b5db9b179108c7..09aa790b0022580e3426578fe15d3c8f1f5374b6 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -1017,6 +1017,14 @@ pub(crate) fn small() -> bool {
+     *SMALL.get_or_init(|| std::env::var_os("M2V_SMALL_FLOOR").is_some())
+ }
+ 
++/// Whether a fragment function's raster order groups are taken unordered where the device has
++/// no fragment interlock: with the small floor, or with `M2V_UNORDERED_RASTER_GROUPS` set in
++/// the environment, for a guest whose window server needs those alone on a device of the whole
++/// floor (iOS 17 on an A10, whose Core Animation copies in place with them).
++pub(crate) fn unordered_groups() -> bool {
++    small() || std::env::var_os("M2V_UNORDERED_RASTER_GROUPS").is_some()
++}
++
+ /// A compute workgroup's threads, in all and along each of the first two axes, under the
+ /// small floor ([`small`]).
+ pub(crate) const SMALL_WORKGROUP: u32 = 512;

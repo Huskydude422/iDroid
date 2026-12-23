@@ -1,0 +1,44 @@
+# iPad (6th generation) on iPadOS 17.7.12 (experimental)
+
+The iPad of the 6th generation, Wi-Fi (`iPad7,5`, board J71bAP, A10 / T8010) on iPadOS 17.7.12
+(21H472). The guide and Settings list it as **iPad (6th generation)**; its root is in
+`files/pad6/`. As the first iPhone SE's, its programs are plain arm64: the Metal bundle and
+iDroid's own daemons are the `-ios15` builds (`scripts/build-gpu.sh bundle-ios15`,
+`scripts/build-guest-ios15.sh`).
+
+## As an iPad
+
+- **Screen.** 1536 pixels (768 pt at 2x) wide, as its own, and as tall as gives it the shape of
+  the phone's screen, less Android's navigation bar where that is kept (`PhoneDisplay.padPanel`,
+  passed as `--panel`). On a tablet's screen it stays 1536 x 2048.
+- **No home button.** Its registry has the button type of the devices without one, so it has the
+  home indicator and its swipes: go home, switch apps, unlock.
+
+## With an iPhone's interface
+
+**iPhone interface** in Settings -> Display and graphics (the app passes `--phone-interface
+--artwork-subtype 2556 --phone-display 828x1792@2`). iPadOS is the same system as iOS, with the
+interface of both; this makes it take itself for an iPhone's everywhere but in its model's name,
+which About shows:
+
+| What asks | What answers |
+| --- | --- |
+| MobileGestalt's device class: UIKit's idiom, SpringBoard, apps of the system's and others | A patch of libMobileGestalt in the cache's `idroid-subtype` (`subtype` in `tools/fwprep/cache.go`), made in each process's copy where ikernel has the option |
+| CoreFoundation's `NAME~iphone.EXT` and `KEY~iphone` | A patch in the same file |
+| Files an iPad's firmware has under `~ipad` alone, and the iPhone's key layouts | Links under their plain names (`tools/fwprep/phoneinterface.go`) |
+| The device tree's `product` node: artwork, Slide Over, Split View, Picture in Picture, Reachability | `kernel/iokit.cpp` |
+| The screen and the Dynamic Island | The iPhone XR's 414 x 896 pt at 2x (the firmware's pictures are for 2x), with the iPhone 15 Pro's artwork subtype |
+
+`locationd` stays an iPad's (`identity::keeps_pad`): it uses the motion sensors it takes an iPhone
+to have without asking whether they are there. Each interface has a Home Screen layout of its own,
+which changes with the switch. Apps an iPad does not come with (Phone, Calculator, Compass, Wallet,
+Watch) are not in its firmware, and so not on its Home Screen.
+
+## What iOS 17 and the A10 needed
+
+- dyld takes the first version of the shared cache's dynamic region (`dyld_data    v0`).
+- On an A10 the window server draws at vertical blank interrupts, which ikernel's display does not
+  give; a cache patch has it run by its timer, as on every later chip.
+- Its in-place copies are raster order groups. Few Android GPUs can order them: the app sets
+  `M2V_UNORDERED_RASTER_GROUPS` for the GPU's host ([gpu/README.md](../gpu/README.md)).
+- WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).

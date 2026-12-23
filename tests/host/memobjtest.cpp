@@ -147,7 +147,7 @@ int port_deallocate(uint32_t name) {
 }  // namespace ipc
 
 #ifdef IDROID_MEMOBJ_REAL_VM
-namespace identity { bool mac() { return false; } }
+namespace identity { bool mac() { return false; } bool ios() { return false; } unsigned darwin_major() { return 27; } }
 #else
 namespace vm {
 static std::mutex g_vm_mu;
