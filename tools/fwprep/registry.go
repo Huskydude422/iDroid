@@ -530,7 +530,7 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	if !watch {
 		services = append(services, stylusService(id))
 		services = append(services, motionServices(id)...)
-		services = append(services, ringerService(id), keyboardService(id), gamepadService(id), mouseService(id))
+		services = append(services, ringerService(id), keyboardService(id), gamepadService(id), mouseService(id), lightService(id))
 	}
 
 	services = append(services, batteryService(id))
@@ -768,6 +768,13 @@ func motionServices(id *ids) []*regNode {
 		hidService(id, "devicemotion", "Device Motion", 0xFF0C, 0x05, vDict{
 			{"IOCFPlugInTypes", vDict{{"0B842ADD-C395-4352-95F6-6585EB515623", vStr("IOHIDFamily.kext/PlugIns/IOHIDLib.plugin")}}}}),
 		hidService(id, "orientation", "Device Orientation", 0x20, 0x8A, nil)}
+}
+
+// The ambient light sensor, on the AOP's page and usage (0xFF00, 4), fed by the host's light
+// sensor. CoreBrightness takes it for a colour sensor by its ALSSensorType (8, 9 or 11): its
+// events then carry the light's XYZ (Y in lux), which True Tone adapts the white point to.
+func lightService(id *ids) *regNode {
+	return hidService(id, "als", "ALS", 0xFF00, 0x04, vDict{{"ALSSensorType", vNum(9)}})
 }
 
 // The ring/silent switch: a telephony device whose Ringer key (0x2E) is down at ring. At start
