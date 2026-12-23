@@ -14,7 +14,7 @@
     <string name="net_consent">गेस्ट नेटवर्क की अभी तक जांच नहीं की गई है। %1$s के अंदर जांच चलाएं? यह इंटरफ़ेस की जांच करेगा, example.com को हल करेगा और बिना कुकीज़, क्रेडेंशियल या फ़ाइलों के https://example.com/ पर एक HTTPS HEAD अनुरोध भेजेगा। साइट आपका सार्वजनिक IP पता देख सकती है।</string>
     <string name="net_run">जांच चलाएं</string>
     <string name="net_not_running">गेस्ट की जांच नहीं हुई। चयनित सिस्टम शुरू करें और फिर से प्रयास करें।</string>
-    <string name="net_unavailable">कोई गेस्ट परिणाम नहीं। जांचें कि गेस्ट में iDroid हेल्पर का वर्तमान संस्करण चल रहा है।</string>
+    <string name="net_unavailable">कोई गेस्ट परिणाम नहीं। जांचें कि गेस्ट में xrDroid हेल्पर का वर्तमान संस्करण चल रहा है।</string>
     <string name="net_in_progress">%s की जांच हो रही है…</string>
     <string name="net_busy">%s में पिछली जांच अभी भी चल रही है। बाद में प्रयास करें।</string>
     <string name="net_previous">पिछली जांच\n\n%s</string>

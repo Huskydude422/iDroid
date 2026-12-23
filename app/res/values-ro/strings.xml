@@ -14,8 +14,8 @@
     <string name="back">Înapoi</string>
     <string name="retry">Verifică din nou</string>
 
-    <string name="welcome_title">Bun venit la iDroid</string>
-    <string name="welcome_body">iDroid rulează iOS, sistemul de operare pentru iPhone, în interiorul acestei aplicații.</string>
+    <string name="welcome_title">Bun venit la xrDroid</string>
+    <string name="welcome_body">xrDroid rulează iOS, sistemul de operare pentru iPhone, în interiorul acestei aplicații.</string>
     <string name="welcome_note">Firmware-ul este descărcat de pe serverele Apple și pregătit o singură dată; poți părăsi aplicația între timp. Este software Apple: prin descărcare accepți să îl folosești conform licenței Apple.</string>
     <string name="welcome_start">Începe</string>
     <string name="welcome_choose">Alege ce să rulezi. Celelalte pot fi adăugate ulterior, în Setări.</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">Pe telefoanele Xiaomi, Redmi și POCO activează mai întâi <b>Depanare USB (Setări de securitate)</b> în Opțiuni dezvoltator: fără ea, ultima comandă va fi refuzată.</string>
     <string name="phantom_adb_note">Aplicația nu poate citi limita setată prin ADB. O repornire a dispozitivului o poate anula; dacă iOS se oprește după o repornire, rulează din nou comenzile.</string>
     <string name="battery_item">Optimizare baterie</string>
-    <string name="battery_off">Dezactivată pentru iDroid</string>
+    <string name="battery_off">Dezactivată pentru xrDroid</string>
     <string name="battery_on">Activată: Android poate opri descărcarea sau iOS în fundal</string>
     <string name="battery_allow">Permite rularea în fundal</string>
-    <string name="vendor_hint">Pe unele telefoane (Xiaomi, Huawei, OPPO, vivo…) permite-i lui iDroid și pornirea automată și rularea în fundal în setările aplicației din sistem.</string>
+    <string name="vendor_hint">Pe unele telefoane (Xiaomi, Huawei, OPPO, vivo…) permite-i lui xrDroid și pornirea automată și rularea în fundal în setările aplicației din sistem.</string>
 
     <string name="firmware_title">Firmware iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) pentru %3$s, de pe serverele Apple: %4$s de descărcat, doar părțile folosite de iDroid.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) pentru %3$s, de pe serverele Apple: %4$s de descărcat, doar părțile folosite de xrDroid.</string>
     <string name="firmware_installed">Firmware-ul este instalat.</string>
     <string name="firmware_metered">Aceasta este o conexiune contorizată (date mobile?). Descărcarea are %1$s.</string>
     <string name="firmware_download">Descarcă</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">Prima pornire</string>
-    <string name="first_boot_body">Prima pornire a iOS își construiește registrul aplicațiilor și ecranul principal. Aceasta durează <b>aproximativ un minut</b>. Pornirile ulterioare sunt mai rapide.\n\n• Ține iDroid deschis și ecranul aprins. Nu îl elimina din aplicațiile recente: acest lucru poate întrerupe configurarea.\n• Mai bine conectat la încărcător: solicită intens procesorul.\n• Gestul Înapoi de pe marginea stângă a Android este Înapoi în iOS. Tastele de volum sunt cele ale iPhone-ului.</string>
-    <string name="first_boot_body_mac">Prima pornire a macOS bootează până la LoginWindow și construiește sesiunea desktop. Aceasta durează <b>aproximativ un minut</b>. Pornirile ulterioare sunt mai rapide.\n\n• Conectează-te în LoginWindow cu contul <b>darwin</b> și parola inițială <b>darwin</b>.\n• Atingerea funcționează direct pe ecran în mod implicit. Trage în jos (sau atinge) micul marcaj de la decupajul din centrul superior pentru a deschide bara Mac și a comuta instant între atingerea nativă și modul <b>Trackpad</b> (un deget mută cursorul, atinge pentru clic, ține apăsat jumătate de secundă apoi glisează pentru a trage, două degete pentru clic dreapta sau derulare).\n• Deschide tastatura Android și tastele modificatoare Mac din bara de sus sau din butonul flotant <b>⌨</b> din colțul din dreapta jos (care poate fi ascuns în Setări).\n• Ține iDroid deschis și ecranul aprins. Mai bine conectat la încărcător: solicită intens procesorul.</string>
+    <string name="first_boot_body">Prima pornire a iOS își construiește registrul aplicațiilor și ecranul principal. Aceasta durează <b>aproximativ un minut</b>. Pornirile ulterioare sunt mai rapide.\n\n• Ține xrDroid deschis și ecranul aprins. Nu îl elimina din aplicațiile recente: acest lucru poate întrerupe configurarea.\n• Mai bine conectat la încărcător: solicită intens procesorul.\n• Gestul Înapoi de pe marginea stângă a Android este Înapoi în iOS. Tastele de volum sunt cele ale iPhone-ului.</string>
+    <string name="first_boot_body_mac">Prima pornire a macOS bootează până la LoginWindow și construiește sesiunea desktop. Aceasta durează <b>aproximativ un minut</b>. Pornirile ulterioare sunt mai rapide.\n\n• Conectează-te în LoginWindow cu contul <b>darwin</b> și parola inițială <b>darwin</b>.\n• Atingerea funcționează direct pe ecran în mod implicit. Trage în jos (sau atinge) micul marcaj de la decupajul din centrul superior pentru a deschide bara Mac și a comuta instant între atingerea nativă și modul <b>Trackpad</b> (un deget mută cursorul, atinge pentru clic, ține apăsat jumătate de secundă apoi glisează pentru a trage, două degete pentru clic dreapta sau derulare).\n• Deschide tastatura Android și tastele modificatoare Mac din bara de sus sau din butonul flotant <b>⌨</b> din colțul din dreapta jos (care poate fi ascuns în Setări).\n• Ține xrDroid deschis și ecranul aprins. Mai bine conectat la încărcător: solicită intens procesorul.</string>
     <string name="first_boot_start">Pornește iOS</string>
     <string name="first_boot_no_firmware">Firmware-ul nu este încă instalat.</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">Descărcare firmware</string>
     <string name="notification_title">Se descarcă firmware-ul iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Instalează IPA</string>
     <string name="ipa_pick_detail">Alege un fișier local .ipa sau .tipa pentru a-l instala în %1$s</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">Folder Android partajat</string>
-    <string name="folder_detail">Alege un folder pentru acces doar în citire de către aplicațiile iOS, apoi conectează-te în iDroid Assistant. Copiile descărcate rămân în iOS.</string>
+    <string name="folder_detail">Alege un folder pentru acces doar în citire de către aplicațiile iOS, apoi conectează-te în xrDroid Assistant. Copiile descărcate rămân în iOS.</string>
     <string name="folder_selected">Se partajează %1$s. Copiile descărcate rămân în iOS la oprirea partajării.</string>
     <string name="folder_choose">Alege folderul</string>
     <string name="folder_stop">Oprește partajarea</string>
-    <string name="folder_ready">Folder aprobat. Conectează-te în iDroid Assistant din iOS.</string>
+    <string name="folder_ready">Folder aprobat. Conectează-te în xrDroid Assistant din iOS.</string>
     <string name="folder_failed">Nu se poate păstra accesul de citire la acest folder</string>
     <string name="share_detail">Gestionează aplicația iOS pentru fișierele IPA și TIPA partajate și transferurile din clipboard</string>
     <string name="share_detail_pad">Gestionează aplicația iPad pentru instalarea fișierelor IPA și TIPA partajate</string>
-    <string name="helper_install_pad">Instalezi iDroid Assistant pentru a deschide fișiere IPA și TIPA partajate pe iPad?</string>
-    <string name="helper_remove_pad">Dezinstalezi iDroid Assistant și extensia sa de partajare pentru iPad?</string>
-    <string name="helper_unavailable">Această versiune nu include iDroid Assistant.</string>
-    <string name="helper_install_confirm">Instalezi iDroid Assistant în iOS? Înlocuiește iDroid Clip.</string>
-    <string name="helper_remove_confirm">Dezinstalezi iDroid Assistant? Aceasta elimină transferurile prin clipboard și extensia de partajare iOS.</string>
+    <string name="helper_install_pad">Instalezi xrDroid Assistant pentru a deschide fișiere IPA și TIPA partajate pe iPad?</string>
+    <string name="helper_remove_pad">Dezinstalezi xrDroid Assistant și extensia sa de partajare pentru iPad?</string>
+    <string name="helper_unavailable">Această versiune nu include xrDroid Assistant.</string>
+    <string name="helper_install_confirm">Instalezi xrDroid Assistant în iOS? Înlocuiește iDroid Clip.</string>
+    <string name="helper_remove_confirm">Dezinstalezi xrDroid Assistant? Aceasta elimină transferurile prin clipboard și extensia de partajare iOS.</string>
     <string name="helper_install">Instalează</string>
     <string name="helper_update">Actualizează asistentul</string>
     <string name="helper_remove">Dezinstalează</string>
     <string name="helper_offline">Pornește iOS înainte de a dezinstala asistentul</string>
-    <string name="share_pending">Se instalează în iOS. Așteaptă pictograma iDroid.</string>
-    <string name="share_failed">Nu se poate încărca iDroid Assistant</string>
+    <string name="share_pending">Se instalează în iOS. Așteaptă pictograma xrDroid.</string>
+    <string name="share_failed">Nu se poate încărca xrDroid Assistant</string>
     <string name="ipa_no_picker">Nu este disponibil niciun selector de fișiere.</string>
     <string name="ipa_invalid_selection">Nu se poate citi selecția. Alege un fișier IPA local.</string>
     <string name="ipa_target">Instalează în iOS</string>
     <string name="ipa_not_ipa">Selectează un fișier IPA sau TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s nu este un fișier IPA (nu este o arhivă ZIP).</string>
     <string name="ipa_no_payload">%1$s nu conține nicio aplicație (lipsește folderul Payload).</string>
-    <string name="ipa_no_ios">Configurează mai întâi iOS în iDroid.</string>
+    <string name="ipa_no_ios">Configurează mai întâi iOS în xrDroid.</string>
     <string name="ipa_storage_full">Spațiul de stocare s-a umplut în timpul despachetării IPA. Eliberează spațiu și încearcă din nou.</string>
     <string name="ipa_no_space">Spațiu insuficient: %1$s necesari, %2$s liberi.</string>
     <string name="ipa_phone_only">Aplicațiile se instalează pe iPhone sau iPad: comută mai întâi la unul dintre ele în Setări.</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">Limbă</string>
     <string name="settings_language_app">Limba aplicației</string>
     <string name="settings_language_system">Implicit sistem</string>
-    <string name="settings_language_note">Interfața iDroid folosește această limbă.</string>
+    <string name="settings_language_note">Interfața xrDroid folosește această limbă.</string>
     <string name="settings_language_guest">Limba sistemului oaspete</string>
     <string name="settings_language_guest_system">Urmează Android</string>
     <string name="settings_language_guest_note">Sistemul oaspete folosește această limbă la următoarea pornire.</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">Gesturile de sistem Android rămân active la marginile de sus și de jos</string>
     <string name="location_access">Permisiune locație Android</string>
     <string name="location_allowed">Permisă. Fiecare aplicație are nevoie și de permisiune în sistemul oaspete.</string>
-    <string name="location_denied">Dezactivată. Pentru a folosi locația în Hărți, deschide Permisiuni → Locație și permite accesul în timp ce folosești iDroid.</string>
+    <string name="location_denied">Dezactivată. Pentru a folosi locația în Hărți, deschide Permisiuni → Locație și permite accesul în timp ce folosești xrDroid.</string>
     <string name="settings_audio_effects">Efecte audio de sistem</string>
     <string name="settings_audio_effects_on">Direcționează sunetul sistemului oaspete prin mixerul normal, astfel încât dispozitivul să poată aplica efecte de sistem (de ex. Dolby Atmos / sunet spațial, dacă sunt acceptate de dispozitiv și căști), ceea ce poate îmbunătăți calitatea sunetului. Dezactivează dacă observi probleme de sincronizare haptică.</string>
     <string name="settings_audio_effects_off">Cale cu latență redusă (implicit), păstrează tonul de apel și vibrația sincronizate</string>
     <string name="settings_camera">Camera iPhone</string>
     <string name="settings_camera_detail">Dezactivează pentru a reduce utilizarea memoriei și a GPU atunci când nu ai nevoie de cameră. Are efect la următoarea pornire iOS.</string>
-    <string name="bluetooth_permission_off">Pentru a descoperi dispozitive Bluetooth în iOS, permite Dispozitive din apropiere în permisiunile Android pentru iDroid, apoi reactivează Bluetooth în iOS.</string>
-    <string name="camera_permission_off">Permite accesul la cameră în setările aplicației Android pentru iDroid.</string>
+    <string name="bluetooth_permission_off">Pentru a descoperi dispozitive Bluetooth în iOS, permite Dispozitive din apropiere în permisiunile Android pentru xrDroid, apoi reactivează Bluetooth în iOS.</string>
+    <string name="camera_permission_off">Permite accesul la cameră în setările aplicației Android pentru xrDroid.</string>
     <string name="camera_wide">Preferă ultra-wide</string>
     <string name="camera_wide_detail">Folosește cea mai largă vedere la următoarea deschidere a camerei spate iPhone. Etichetele de zoom din iOS rămân aceleași.</string>
     <string name="settings_pip">Imagine în imagine</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">Nu tot sistemul a putut fi șters.</string>
     <string name="settings_delete_system_installing">Se instalează o aplicație. Încearcă din nou după finalizare.</string>
     <string name="settings_shutdown_all">Oprește toate instanțele</string>
-    <string name="settings_shutdown_all_detail">Oprește fiecare sistem iDroid care rulează și închide aplicația pentru a elibera memoria</string>
+    <string name="settings_shutdown_all_detail">Oprește fiecare sistem xrDroid care rulează și închide aplicația pentru a elibera memoria</string>
     <string name="settings_shutdown_all_confirm">Oprești toate instanțele?</string>
-    <string name="settings_shutdown_all_confirm_detail">Fiecare sistem iDroid care rulează se oprește și aplicația se închide. Aplicațiile și datele instalate rămân.</string>
+    <string name="settings_shutdown_all_confirm_detail">Fiecare sistem xrDroid care rulează se oprește și aplicația se închide. Aplicațiile și datele instalate rămân.</string>
     <string name="settings_shutdown_all_action">Oprește</string>
     <string name="settings_mac_touch">Intrare tactilă macOS</string>
     <string name="settings_mac_touchscreen">Ecran tactil nativ</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">Se colectează jurnalele…</string>
     <string name="logs_failed">Nu s-au putut colecta jurnalele: %1$s</string>
     <string name="settings_licenses">Licențe</string>
-    <string name="about_body">iDroid rulează sistemul unui iPhone, iOS, într-o aplicație Android, direct pe procesorul acestui dispozitiv.</string>
+    <string name="about_body">xrDroid rulează sistemul unui iPhone, iOS, într-o aplicație Android, direct pe procesorul acestui dispozitiv.</string>
     <string name="about_site">Site web</string>
     <string name="about_source">Cod sursă</string>
     <string name="about_releases">Toate versiunile</string>
-    <string name="about_firmware">Firmware-ul iOS este software Apple, descărcat de pe serverele Apple și utilizat sub licența Apple; iDroid nu conține nicio parte din el. iDroid nu este afiliat cu Apple sau Google.</string>
+    <string name="about_firmware">Firmware-ul iOS este software Apple, descărcat de pe serverele Apple și utilizat sub licența Apple; xrDroid nu conține nicio parte din el. xrDroid nu este afiliat cu Apple sau Google.</string>
     <string name="about_trademark">Numele iDroid și sigla sa aparțin proiectului: licența codului nu acordă drepturi asupra lor (TRADEMARKS.md în codul sursă).</string>
-    <string name="licenses_body">iDroid este software liber: îl poți redistribui și modifica sub licența GNU General Public License, versiunea 3 sau (la alegerea ta) orice versiune ulterioară. Este furnizat fără nicio garanție.</string>
+    <string name="licenses_body">xrDroid este software liber: îl poți redistribui și modifica sub licența GNU General Public License, versiunea 3 sau (la alegerea ta) orice versiune ulterioară. Este furnizat fără nicio garanție.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Notificări ale componentelor</string>
     <string name="licenses_components">Componente de la terți</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">Descarcă și instalează instrumentele CLI Procursus, dpkg/apt și Sileo sub /var/jb</string>
     <string name="settings_sileo_confirm">Activezi Sileo?</string>
     <string name="settings_sileo_enable">Activează</string>
-    <string name="settings_sileo_warning">Doar în scop educațional. Sileo este dezactivat implicit. Sileo și bootstrap-ul Procursus nu fac parte din iDroid: activarea le descarcă (aproximativ 23 MB) din proiectele lor (github.com/Sileo și apt.procurs.us), sub propriile licențe, iar următoarea pornire le instalează. Reactivarea folosește mediul existent fără a restaura pachetele eliminate. Instalează doar pachete de încredere. Acestea pot rula scripturi și modifica fișierele sistemului oaspete.\n\nInjectarea de tweak-uri necesită propriul comutator separat și un injector instalat. Dezactivarea Sileo păstrează pachetele și pictogramele instalate.</string>
+    <string name="settings_sileo_warning">Doar în scop educațional. Sileo este dezactivat implicit. Sileo și bootstrap-ul Procursus nu fac parte din xrDroid: activarea le descarcă (aproximativ 23 MB) din proiectele lor (github.com/Sileo și apt.procurs.us), sub propriile licențe, iar următoarea pornire le instalează. Reactivarea folosește mediul existent fără a restaura pachetele eliminate. Instalează doar pachete de încredere. Acestea pot rula scripturi și modifica fișierele sistemului oaspete.\n\nInjectarea de tweak-uri necesită propriul comutator separat și un injector instalat. Dezactivarea Sileo păstrează pachetele și pictogramele instalate.</string>
     <string name="settings_sileo_downloading">Se descarcă Sileo și bootstrap-ul Procursus… %1$d%%</string>
     <string name="settings_sileo_download_failed">Nu s-au putut descărca Sileo și bootstrap-ul Procursus. Sileo rămâne dezactivat.\n\n%1$s</string>
     <string name="settings_tweaks">Activează injectarea de tweak-uri</string>
     <string name="settings_tweaks_detail">Încarcă tweak-urile instalate în SpringBoard, aplicațiile sistemului oaspete și daemonii de sistem menționați la următoarea pornire</string>
     <string name="settings_tweaks_confirm">Activezi injectarea de tweak-uri?</string>
     <string name="settings_tweaks_enable">Activează injectarea</string>
-    <string name="settings_tweaks_warning">Dezactivat implicit. Această setare are efect la următoarea pornire și încarcă tweak-uri doar dacă sunt instalate un injector compatibil și tweak-uri. Tweak-urile rulează în SpringBoard, în aplicațiile sistemului oaspete și în daemonii de sistem pe care îi menționează. Ele pot citi sau modifica datele sistemului oaspete, pot cauza blocări sau pot împiedica pornirea acestuia. Instalează doar tweak-uri în care ai încredere și care sunt compatibile cu această versiune de iOS.\n\nDupă blocări repetate ale SpringBoard, iDroid încearcă să îl pornească fără tweak-uri și afișează o notificare privind modul sigur; acest lucru poate să nu rezolve fiecare eroare. Pentru recuperare, dezactivează acest comutator și repornește sistemul oaspete, apoi elimină tweak-ul cu probleme din Sileo. Dezactivarea comutatorului nu dezinstalează pachetele și nu anulează modificările acestora.</string>
+    <string name="settings_tweaks_warning">Dezactivat implicit. Această setare are efect la următoarea pornire și încarcă tweak-uri doar dacă sunt instalate un injector compatibil și tweak-uri. Tweak-urile rulează în SpringBoard, în aplicațiile sistemului oaspete și în daemonii de sistem pe care îi menționează. Ele pot citi sau modifica datele sistemului oaspete, pot cauza blocări sau pot împiedica pornirea acestuia. Instalează doar tweak-uri în care ai încredere și care sunt compatibile cu această versiune de iOS.\n\nDupă blocări repetate ale SpringBoard, xrDroid încearcă să îl pornească fără tweak-uri și afișează o notificare privind modul sigur; acest lucru poate să nu rezolve fiecare eroare. Pentru recuperare, dezactivează acest comutator și repornește sistemul oaspete, apoi elimină tweak-ul cu probleme din Sileo. Dezactivarea comutatorului nu dezinstalează pachetele și nu anulează modificările acestora.</string>
     <string name="safemode_channel">Alerte mod sigur</string>
     <string name="safemode_title">Pornit în modul sigur</string>
     <string name="safemode_body_culprit">SpringBoard s-a blocat repetat cu tweak-urile activate, așa că tweak-urile au fost dezactivate temporar.\n\nTweak suspect: %1$s\n\nDeschide Sileo pentru a elimina acest tweak.</string>

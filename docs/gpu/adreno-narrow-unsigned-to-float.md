@@ -69,5 +69,5 @@ the grid on the S24 showed square-cropped thumbnails again.
 
 The upstream fix advanced `cache::SEMANTICS_VERSION` to 2457 so the cache would rebuild
 those translations. [Upstream refreshed the golden hashes](https://github.com/steelbrain/metal2vulkan/commit/4328769fbe63f38f5f99d9bb44ced24e1f2db15a)
-for the affected `air.convert.f.*.u.i8` and `.u.i16` conversions. The final iDroid patch
+for the affected `air.convert.f.*.u.i8` and `.u.i16` conversions. The final xrDroid patch
 regenerates the table for the remaining local changes.

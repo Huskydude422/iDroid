@@ -13,7 +13,7 @@
     <string name="net_consent">Síť hosta ještě nebyla testována. Spustit kontrolu uvnitř %1$s? Zkontroluje rozhraní, přeloží example.com a odešle požadavek HTTPS HEAD na https://example.com/ bez souborů cookie, přihlašovacích údajů nebo souborů. Stránka může vidět vaši veřejnou IP adresu.</string>
     <string name="net_run">Spustit kontrolu</string>
     <string name="net_not_running">Host nebyl testován. Spusťte vybraný systém a zkuste to znovu.</string>
-    <string name="net_unavailable">Žádný výsledek od hosta. Zkontrolujte, zda v hostovi běží aktuální verze pomocníka iDroid.</string>
+    <string name="net_unavailable">Žádný výsledek od hosta. Zkontrolujte, zda v hostovi běží aktuální verze pomocníka xrDroid.</string>
     <string name="net_in_progress">Kontrola %s…</string>
     <string name="net_busy">Předchozí kontrola stále běží v %s. Zkuste to později.</string>
     <string name="net_previous">Předchozí kontrola\n\n%s</string>

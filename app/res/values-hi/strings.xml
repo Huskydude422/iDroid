@@ -14,8 +14,8 @@
     <string name="back">पीछे</string>
     <string name="retry">फिर से जांचें</string>
 
-    <string name="welcome_title">iDroid में आपका स्वागत है</string>
-    <string name="welcome_body">iDroid इस ऐप के अंदर iPhone के ऑपरेटिंग सिस्टम, iOS को चलाता है।</string>
+    <string name="welcome_title">xrDroid में आपका स्वागत है</string>
+    <string name="welcome_body">xrDroid इस ऐप के अंदर iPhone के ऑपरेटिंग सिस्टम, iOS को चलाता है।</string>
     <string name="welcome_note">फ़र्मवेयर Apple के सर्वर से डाउनलोड करके एक बार तैयार किया जाता है; इस दौरान आप ऐप छोड़ सकते हैं। यह Apple का सॉफ़्टवेयर है: इसे डाउनलोड करके आप इसे Apple के लाइसेंस के तहत उपयोग करने के लिए सहमत होते हैं।</string>
     <string name="welcome_start">शुरू करें</string>
     <string name="welcome_choose">चुनें कि क्या चलाना है। अन्य को बाद में सेटिंग्स में जोड़ा जा सकता है।</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">Xiaomi, Redmi और POCO फ़ोनों पर पहले डेवलपर विकल्पों में <b>USB debugging (Security settings)</b> चालू करें: इसके बिना अंतिम कमांड अस्वीकार कर दिया जाता है।</string>
     <string name="phantom_adb_note">ऐप ADB द्वारा सेट की गई सीमा को नहीं पढ़ सकता। डिवाइस रीस्टार्ट करने से यह पूर्ववत हो सकती है; यदि रीस्टार्ट के बाद iOS रुक जाता है, तो कमांड फिर से चलाएं।</string>
     <string name="battery_item">बैटरी अनुकूलन</string>
-    <string name="battery_off">iDroid के लिए बंद</string>
+    <string name="battery_off">xrDroid के लिए बंद</string>
     <string name="battery_on">चालू: Android पृष्ठभूमि में डाउनलोड या iOS को रोक सकता है</string>
     <string name="battery_allow">पृष्ठभूमि में चलने की अनुमति दें</string>
-    <string name="vendor_hint">कुछ फ़ोनों (Xiaomi, Huawei, OPPO, vivo…) पर सिस्टम की ऐप सेटिंग्स में iDroid को ऑटो-स्टार्ट करने और पृष्ठभूमि में चलने की भी अनुमति दें।</string>
+    <string name="vendor_hint">कुछ फ़ोनों (Xiaomi, Huawei, OPPO, vivo…) पर सिस्टम की ऐप सेटिंग्स में xrDroid को ऑटो-स्टार्ट करने और पृष्ठभूमि में चलने की भी अनुमति दें।</string>
 
     <string name="firmware_title">iOS फ़र्मवेयर</string>
-    <string name="firmware_body">%3$s के लिए Apple के सर्वर से %5$s %1$s (%2$s): डाउनलोड करने के लिए %4$s, केवल वे भाग जिनका iDroid उपयोग करता है।</string>
+    <string name="firmware_body">%3$s के लिए Apple के सर्वर से %5$s %1$s (%2$s): डाउनलोड करने के लिए %4$s, केवल वे भाग जिनका xrDroid उपयोग करता है।</string>
     <string name="firmware_installed">फ़र्मवेयर इंस्टॉल हो गया है।</string>
     <string name="firmware_metered">यह एक मीटर्ड कनेक्शन है (मोबाइल डेटा?)। डाउनलोड %1$s है।</string>
     <string name="firmware_download">डाउनलोड करें</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">पहली शुरुआत</string>
-    <string name="first_boot_body">iOS की पहली शुरुआत इसकी ऐप रजिस्ट्री और होम स्क्रीन बनाती है। इसमें <b>लगभग एक मिनट</b> लगता है। बाद की शुरुआत तेज़ होती हैं।\n\n• iDroid को खुला और स्क्रीन को चालू रखें। इसे हाल के ऐप्स से स्वाइप करके न हटाएं: इससे सेटअप बाधित हो सकता है।\n• प्लग इन रखना बेहतर है: यह प्रोसेसर पर अधिक काम करता है।\n• बाएँ किनारे से Android का बैक जेस्चर iOS का बैक है। वॉल्यूम कुंजियाँ iPhone की हैं।</string>
-    <string name="first_boot_body_mac">macOS की पहली शुरुआत LoginWindow पर बूट होती है और डेस्कटॉप सत्र बनाती है। इसमें <b>लगभग एक मिनट</b> लगता है। बाद की शुरुआत तेज़ होती हैं।\n\n• LoginWindow पर खाता <b>darwin</b> और प्रारंभिक पासवर्ड <b>darwin</b> से साइन इन करें।\n• डिफ़ॉल्ट रूप से स्क्रीन पर टच सीधे काम करता है। Mac बार खोलने के लिए ऊपर-मध्य में छोटे नॉच टैब को नीचे खींचें (या टैप करें) और नेटिव टच तथा <b>Trackpad</b> मोड के बीच तुरंत स्विच करें (एक उंगली पॉइंटर घुमाती है, क्लिक करने के लिए टैप करें, ड्रैग करने के लिए आधा सेकंड दबाकर स्लाइड करें, राइट-क्लिक या स्क्रॉल करने के लिए दो उंगलियों का उपयोग करें)।\n• ऊपर की बार या नीचे-दाएँ कोने में फ़्लोटिंग <b>⌨</b> बटन से Android कीबोर्ड और Mac मॉडिफ़ायर कुंजियाँ खोलें (जिसे सेटिंग्स में छुपाया जा सकता है)।\n• iDroid को खुला और स्क्रीन को चालू रखें। प्लग इन रखना बेहतर है: यह प्रोसेसर पर अधिक काम करता है।</string>
+    <string name="first_boot_body">iOS की पहली शुरुआत इसकी ऐप रजिस्ट्री और होम स्क्रीन बनाती है। इसमें <b>लगभग एक मिनट</b> लगता है। बाद की शुरुआत तेज़ होती हैं।\n\n• xrDroid को खुला और स्क्रीन को चालू रखें। इसे हाल के ऐप्स से स्वाइप करके न हटाएं: इससे सेटअप बाधित हो सकता है।\n• प्लग इन रखना बेहतर है: यह प्रोसेसर पर अधिक काम करता है।\n• बाएँ किनारे से Android का बैक जेस्चर iOS का बैक है। वॉल्यूम कुंजियाँ iPhone की हैं।</string>
+    <string name="first_boot_body_mac">macOS की पहली शुरुआत LoginWindow पर बूट होती है और डेस्कटॉप सत्र बनाती है। इसमें <b>लगभग एक मिनट</b> लगता है। बाद की शुरुआत तेज़ होती हैं।\n\n• LoginWindow पर खाता <b>darwin</b> और प्रारंभिक पासवर्ड <b>darwin</b> से साइन इन करें।\n• डिफ़ॉल्ट रूप से स्क्रीन पर टच सीधे काम करता है। Mac बार खोलने के लिए ऊपर-मध्य में छोटे नॉच टैब को नीचे खींचें (या टैप करें) और नेटिव टच तथा <b>Trackpad</b> मोड के बीच तुरंत स्विच करें (एक उंगली पॉइंटर घुमाती है, क्लिक करने के लिए टैप करें, ड्रैग करने के लिए आधा सेकंड दबाकर स्लाइड करें, राइट-क्लिक या स्क्रॉल करने के लिए दो उंगलियों का उपयोग करें)।\n• ऊपर की बार या नीचे-दाएँ कोने में फ़्लोटिंग <b>⌨</b> बटन से Android कीबोर्ड और Mac मॉडिफ़ायर कुंजियाँ खोलें (जिसे सेटिंग्स में छुपाया जा सकता है)।\n• xrDroid को खुला और स्क्रीन को चालू रखें। प्लग इन रखना बेहतर है: यह प्रोसेसर पर अधिक काम करता है।</string>
     <string name="first_boot_start">iOS शुरू करें</string>
     <string name="first_boot_no_firmware">फ़र्मवेयर अभी तक इंस्टॉल नहीं हुआ है।</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">फ़र्मवेयर डाउनलोड</string>
     <string name="notification_title">iOS फ़र्मवेयर डाउनलोड हो रहा है</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">IPA इंस्टॉल करें</string>
     <string name="ipa_pick_detail">%1$s में इंस्टॉल करने के लिए एक स्थानीय .ipa या .tipa फ़ाइल चुनें</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">साझा Android फ़ोल्डर</string>
-    <string name="folder_detail">iOS ऐप्स द्वारा केवल-पढ़ने के एक्सेस के लिए एक फ़ोल्डर चुनें, फिर iDroid Assistant में कनेक्ट करें। डाउनलोड की गई प्रतियां iOS में रहती हैं।</string>
+    <string name="folder_detail">iOS ऐप्स द्वारा केवल-पढ़ने के एक्सेस के लिए एक फ़ोल्डर चुनें, फिर xrDroid Assistant में कनेक्ट करें। डाउनलोड की गई प्रतियां iOS में रहती हैं।</string>
     <string name="folder_selected">%1$s साझा किया जा रहा है। साझाकरण बंद होने पर भी डाउनलोड की गई प्रतियां iOS में रहती हैं।</string>
     <string name="folder_choose">फ़ोल्डर चुनें</string>
     <string name="folder_stop">साझा करना बंद करें</string>
-    <string name="folder_ready">फ़ोल्डर स्वीकृत। iOS में iDroid Assistant में कनेक्ट करें।</string>
+    <string name="folder_ready">फ़ोल्डर स्वीकृत। iOS में xrDroid Assistant में कनेक्ट करें।</string>
     <string name="folder_failed">इस फ़ोल्डर के लिए पढ़ने का एक्सेस बनाए नहीं रखा जा सका</string>
     <string name="share_detail">साझा की गई IPA और TIPA फ़ाइलों तथा क्लिपबोर्ड ट्रांसफ़र के लिए iOS ऐप प्रबंधित करें</string>
     <string name="share_detail_pad">साझा की गई IPA और TIPA फ़ाइलों को इंस्टॉल करने के लिए iPad ऐप प्रबंधित करें</string>
-    <string name="helper_install_pad">iPad पर साझा की गई IPA और TIPA फ़ाइलों को खोलने के लिए iDroid Assistant इंस्टॉल करें?</string>
-    <string name="helper_remove_pad">iDroid Assistant और इसके iPad शेयर एक्सटेंशन को अनइंस्टॉल करें?</string>
-    <string name="helper_unavailable">इस बिल्ड में iDroid Assistant शामिल नहीं है।</string>
-    <string name="helper_install_confirm">iOS में iDroid Assistant इंस्टॉल करें? यह iDroid Clip की जगह लेता है।</string>
-    <string name="helper_remove_confirm">iDroid Assistant अनइंस्टॉल करें? यह क्लिपबोर्ड ट्रांसफ़र और iOS शेयर एक्सटेंशन को हटा देता है।</string>
+    <string name="helper_install_pad">iPad पर साझा की गई IPA और TIPA फ़ाइलों को खोलने के लिए xrDroid Assistant इंस्टॉल करें?</string>
+    <string name="helper_remove_pad">xrDroid Assistant और इसके iPad शेयर एक्सटेंशन को अनइंस्टॉल करें?</string>
+    <string name="helper_unavailable">इस बिल्ड में xrDroid Assistant शामिल नहीं है।</string>
+    <string name="helper_install_confirm">iOS में xrDroid Assistant इंस्टॉल करें? यह iDroid Clip की जगह लेता है।</string>
+    <string name="helper_remove_confirm">xrDroid Assistant अनइंस्टॉल करें? यह क्लिपबोर्ड ट्रांसफ़र और iOS शेयर एक्सटेंशन को हटा देता है।</string>
     <string name="helper_install">इंस्टॉल करें</string>
     <string name="helper_update">असिस्टेंट अपडेट करें</string>
     <string name="helper_remove">अनइंस्टॉल करें</string>
     <string name="helper_offline">असिस्टेंट अनइंस्टॉल करने से पहले iOS शुरू करें</string>
-    <string name="share_pending">iOS में इंस्टॉल हो रहा है। iDroid आइकन की प्रतीक्षा करें।</string>
-    <string name="share_failed">iDroid Assistant लोड नहीं किया जा सका</string>
+    <string name="share_pending">iOS में इंस्टॉल हो रहा है। xrDroid आइकन की प्रतीक्षा करें।</string>
+    <string name="share_failed">xrDroid Assistant लोड नहीं किया जा सका</string>
     <string name="ipa_no_picker">कोई फ़ाइल पिकर उपलब्ध नहीं है।</string>
     <string name="ipa_invalid_selection">चयन पढ़ा नहीं जा सका। एक स्थानीय IPA फ़ाइल चुनें।</string>
     <string name="ipa_target">iOS में इंस्टॉल करें</string>
     <string name="ipa_not_ipa">एक IPA या TIPA फ़ाइल चुनें: %1$s</string>
     <string name="ipa_not_zip">%1$s एक IPA फ़ाइल नहीं है (ZIP संग्रह नहीं है)।</string>
     <string name="ipa_no_payload">%1$s में कोई ऐप नहीं है (कोई Payload फ़ोल्डर नहीं)।</string>
-    <string name="ipa_no_ios">पहले iDroid में iOS सेट अप करें।</string>
+    <string name="ipa_no_ios">पहले xrDroid में iOS सेट अप करें।</string>
     <string name="ipa_storage_full">IPA अनपैक करते समय स्टोरेज भर गया। स्थान खाली करें और फिर से प्रयास करें।</string>
     <string name="ipa_no_space">पर्याप्त स्टोरेज नहीं है: %1$s आवश्यक, %2$s खाली।</string>
     <string name="ipa_phone_only">ऐप्स iPhone या iPad पर इंस्टॉल होते हैं: पहले सेटिंग्स में इनमें से किसी एक पर स्विच करें।</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">भाषा</string>
     <string name="settings_language_app">ऐप की भाषा</string>
     <string name="settings_language_system">सिस्टम डिफ़ॉल्ट</string>
-    <string name="settings_language_note">iDroid इंटरफ़ेस इस भाषा का उपयोग करता है।</string>
+    <string name="settings_language_note">xrDroid इंटरफ़ेस इस भाषा का उपयोग करता है।</string>
     <string name="settings_language_guest">गेस्ट सिस्टम की भाषा</string>
     <string name="settings_language_guest_system">Android का पालन करें</string>
     <string name="settings_language_guest_note">गेस्ट सिस्टम अगले बूट पर इस भाषा का उपयोग करता है।</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">शीर्ष और निचले किनारों पर Android सिस्टम जेस्चर सक्रिय रहते हैं</string>
     <string name="location_access">Android स्थान अनुमति</string>
     <string name="location_allowed">अनुमत। प्रत्येक ऐप को गेस्ट में भी अनुमति की आवश्यकता होती है।</string>
-    <string name="location_denied">बंद। Maps में अपने स्थान का उपयोग करने के लिए, अनुमतियाँ → स्थान खोलें और iDroid का उपयोग करते समय एक्सेस की अनुमति दें।</string>
+    <string name="location_denied">बंद। Maps में अपने स्थान का उपयोग करने के लिए, अनुमतियाँ → स्थान खोलें और xrDroid का उपयोग करते समय एक्सेस की अनुमति दें।</string>
     <string name="settings_audio_effects">सिस्टम ऑडियो प्रभाव</string>
     <string name="settings_audio_effects_on">गेस्ट ऑडियो को सामान्य मिक्सर के माध्यम से रूट करें ताकि डिवाइस सिस्टम प्रभाव लागू कर सके (जैसे Dolby Atmos / स्थानिक ऑडियो, यदि आपके डिवाइस और हेडफ़ोन द्वारा समर्थित हो), जो ध्वनि की गुणवत्ता में सुधार कर सकता है। यदि आपको हैप्टिक-सिंक समस्याएं दिखें तो बंद करें।</string>
     <string name="settings_audio_effects_off">कम-विलंबता पथ (डिफ़ॉल्ट), रिंगटोन और कंपन को सिंक में रखता है</string>
     <string name="settings_camera">iPhone कैमरा</string>
     <string name="settings_camera_detail">जब आपको कैमरे की आवश्यकता न हो तो मेमोरी और GPU का उपयोग कम करने के लिए बंद करें। अगली बार iOS शुरू होने पर लागू होता है।</string>
-    <string name="bluetooth_permission_off">iOS में Bluetooth डिवाइस खोजने के लिए, iDroid की Android ऐप अनुमतियों में आस-पास के डिवाइस की अनुमति दें, फिर iOS में Bluetooth फिर से चालू करें।</string>
-    <string name="camera_permission_off">iDroid की Android ऐप सेटिंग्स में कैमरा एक्सेस की अनुमति दें।</string>
+    <string name="bluetooth_permission_off">iOS में Bluetooth डिवाइस खोजने के लिए, xrDroid की Android ऐप अनुमतियों में आस-पास के डिवाइस की अनुमति दें, फिर iOS में Bluetooth फिर से चालू करें।</string>
+    <string name="camera_permission_off">xrDroid की Android ऐप सेटिंग्स में कैमरा एक्सेस की अनुमति दें।</string>
     <string name="camera_wide">अल्ट्रा वाइड को प्राथमिकता दें</string>
     <string name="camera_wide_detail">अगली बार iPhone रियर कैमरा खुलने पर सबसे चौड़े दृश्य का उपयोग करें। iOS में ज़ूम लेबल समान रहते हैं।</string>
     <string name="settings_pip">पिक्चर-इन-पिक्चर</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">संपूर्ण सिस्टम हटाया नहीं जा सका।</string>
     <string name="settings_delete_system_installing">एक ऐप इंस्टॉल हो रहा है। इसके पूरा होने पर फिर से प्रयास करें।</string>
     <string name="settings_shutdown_all">सभी इंस्टेंस बंद करें</string>
-    <string name="settings_shutdown_all_detail">मेमोरी खाली करने के लिए हर चल रहे iDroid सिस्टम को रोकें और ऐप बंद करें</string>
+    <string name="settings_shutdown_all_detail">मेमोरी खाली करने के लिए हर चल रहे xrDroid सिस्टम को रोकें और ऐप बंद करें</string>
     <string name="settings_shutdown_all_confirm">सभी इंस्टेंस बंद करें?</string>
-    <string name="settings_shutdown_all_confirm_detail">हर चल रहा iDroid सिस्टम बंद हो जाता है और ऐप बंद हो जाता है। इंस्टॉल किए गए ऐप्स और डेटा सुरक्षित रहते हैं।</string>
+    <string name="settings_shutdown_all_confirm_detail">हर चल रहा xrDroid सिस्टम बंद हो जाता है और ऐप बंद हो जाता है। इंस्टॉल किए गए ऐप्स और डेटा सुरक्षित रहते हैं।</string>
     <string name="settings_shutdown_all_action">बंद करें</string>
     <string name="settings_mac_touch">macOS टच इनपुट</string>
     <string name="settings_mac_touchscreen">नेटिव टचस्क्रीन</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">लॉग एकत्र किए जा रहे हैं…</string>
     <string name="logs_failed">लॉग एकत्र नहीं किए जा सके: %1$s</string>
     <string name="settings_licenses">लाइसेंस</string>
-    <string name="about_body">iDroid एक Android ऐप के अंदर, सीधे इस डिवाइस के प्रोसेसर पर एक iPhone के सिस्टम, iOS को चलाता है।</string>
+    <string name="about_body">xrDroid एक Android ऐप के अंदर, सीधे इस डिवाइस के प्रोसेसर पर एक iPhone के सिस्टम, iOS को चलाता है।</string>
     <string name="about_site">वेबसाइट</string>
     <string name="about_source">स्रोत कोड</string>
     <string name="about_releases">सभी रिलीज़</string>
-    <string name="about_firmware">iOS फ़र्मवेयर Apple का सॉफ़्टवेयर है, जिसे Apple के सर्वर से डाउनलोड किया जाता है और Apple के लाइसेंस के तहत उपयोग किया जाता है; iDroid में इसका कुछ भी शामिल नहीं है। iDroid Apple या Google से संबद्ध नहीं है।</string>
+    <string name="about_firmware">iOS फ़र्मवेयर Apple का सॉफ़्टवेयर है, जिसे Apple के सर्वर से डाउनलोड किया जाता है और Apple के लाइसेंस के तहत उपयोग किया जाता है; xrDroid में इसका कुछ भी शामिल नहीं है। xrDroid Apple या Google से संबद्ध नहीं है।</string>
     <string name="about_trademark">iDroid नाम और इसकी तस्वीर इस प्रोजेक्ट की हैं: कोड का लाइसेंस उन पर कोई अधिकार नहीं देता (स्रोत में TRADEMARKS.md)।</string>
-    <string name="licenses_body">iDroid मुफ़्त सॉफ़्टवेयर है: आप इसे GNU General Public License, संस्करण 3 या (आपके विकल्प पर) किसी भी बाद के संस्करण के तहत साझा और बदल सकते हैं। यह बिना किसी वारंटी के आता है।</string>
+    <string name="licenses_body">xrDroid मुफ़्त सॉफ़्टवेयर है: आप इसे GNU General Public License, संस्करण 3 या (आपके विकल्प पर) किसी भी बाद के संस्करण के तहत साझा और बदल सकते हैं। यह बिना किसी वारंटी के आता है।</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">भागों की सूचनाएं</string>
     <string name="licenses_components">अन्य स्रोतों के भाग</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">/var/jb के तहत Procursus CLI टूल, dpkg/apt और Sileo डाउनलोड और इंस्टॉल करें</string>
     <string name="settings_sileo_confirm">Sileo सक्षम करें?</string>
     <string name="settings_sileo_enable">सक्षम करें</string>
-    <string name="settings_sileo_warning">केवल शैक्षिक उपयोग के लिए। Sileo डिफ़ॉल्ट रूप से बंद है। Sileo और Procursus बूटस्ट्रैप iDroid का हिस्सा नहीं हैं: सक्षम करने से वे अपने प्रोजेक्ट (github.com/Sileo और apt.procurs.us) से अपने लाइसेंस के तहत डाउनलोड होते हैं (लगभग 23 MB), और अगला बूट उन्हें इंस्टॉल करता है। फिर से सक्षम करने पर हटाए गए पैकेज को बहाल किए बिना मौजूदा वातावरण का उपयोग किया जाता है। केवल विश्वसनीय पैकेज इंस्टॉल करें। वे स्क्रिप्ट चला सकते हैं और गेस्ट फ़ाइलों को संशोधित कर सकते हैं।\n\nट्वीक इंजेक्शन के लिए इसके अलग ऑप्ट-इन स्विच और इंस्टॉल किए गए इंजेक्टर की आवश्यकता होती है। Sileo को बंद करने पर इंस्टॉल किए गए पैकेज और आइकन सुरक्षित रहते हैं।</string>
+    <string name="settings_sileo_warning">केवल शैक्षिक उपयोग के लिए। Sileo डिफ़ॉल्ट रूप से बंद है। Sileo और Procursus बूटस्ट्रैप xrDroid का हिस्सा नहीं हैं: सक्षम करने से वे अपने प्रोजेक्ट (github.com/Sileo और apt.procurs.us) से अपने लाइसेंस के तहत डाउनलोड होते हैं (लगभग 23 MB), और अगला बूट उन्हें इंस्टॉल करता है। फिर से सक्षम करने पर हटाए गए पैकेज को बहाल किए बिना मौजूदा वातावरण का उपयोग किया जाता है। केवल विश्वसनीय पैकेज इंस्टॉल करें। वे स्क्रिप्ट चला सकते हैं और गेस्ट फ़ाइलों को संशोधित कर सकते हैं।\n\nट्वीक इंजेक्शन के लिए इसके अलग ऑप्ट-इन स्विच और इंस्टॉल किए गए इंजेक्टर की आवश्यकता होती है। Sileo को बंद करने पर इंस्टॉल किए गए पैकेज और आइकन सुरक्षित रहते हैं।</string>
     <string name="settings_sileo_downloading">Sileo और Procursus बूटस्ट्रैप डाउनलोड हो रहा है… %1$d%%</string>
     <string name="settings_sileo_download_failed">Sileo और Procursus बूटस्ट्रैप डाउनलोड नहीं किया जा सका। Sileo बंद रहता है।\n\n%1$s</string>
     <string name="settings_tweaks">ट्वीक इंजेक्शन सक्षम करें</string>
     <string name="settings_tweaks_detail">अगले बूट पर SpringBoard, गेस्ट ऐप्स और उनके द्वारा नामित सिस्टम डेमन में इंस्टॉल किए गए ट्वीक लोड करें</string>
     <string name="settings_tweaks_confirm">ट्वीक इंजेक्शन सक्षम करें?</string>
     <string name="settings_tweaks_enable">इंजेक्शन सक्षम करें</string>
-    <string name="settings_tweaks_warning">डिफ़ॉल्ट रूप से बंद। यह सेटिंग अगले बूट पर लागू होती है और केवल तभी ट्वीक लोड करती है जब कोई संगत इंजेक्टर और ट्वीक इंस्टॉल हों। ट्वीक SpringBoard, गेस्ट ऐप्स और उनके द्वारा नामित सिस्टम डेमन के अंदर चलते हैं। वे गेस्ट डेटा को पढ़ या बदल सकते हैं, क्रैश का कारण बन सकते हैं, या गेस्ट सिस्टम को शुरू होने से रोक सकते हैं। केवल उन्हीं ट्वीक को इंस्टॉल करें जिन पर आप भरोसा करते हैं और जो इस iOS संस्करण का समर्थन करते हैं।\n\nबार-बार SpringBoard क्रैश के बाद, iDroid इसे बिना ट्वीक के शुरू करने की कोशिश करता है और एक सेफ़ मोड सूचना दिखाता है; यह हर विफलता को ठीक नहीं कर सकता। ठीक करने के लिए, इस स्विच को बंद करें और गेस्ट सिस्टम को पुनरारंभ करें, फिर Sileo में समस्या वाले ट्वीक को हटा दें। स्विच को बंद करने से पैकेज अनइंस्टॉल नहीं होते या उनके बदलाव पूर्ववत नहीं होते।</string>
+    <string name="settings_tweaks_warning">डिफ़ॉल्ट रूप से बंद। यह सेटिंग अगले बूट पर लागू होती है और केवल तभी ट्वीक लोड करती है जब कोई संगत इंजेक्टर और ट्वीक इंस्टॉल हों। ट्वीक SpringBoard, गेस्ट ऐप्स और उनके द्वारा नामित सिस्टम डेमन के अंदर चलते हैं। वे गेस्ट डेटा को पढ़ या बदल सकते हैं, क्रैश का कारण बन सकते हैं, या गेस्ट सिस्टम को शुरू होने से रोक सकते हैं। केवल उन्हीं ट्वीक को इंस्टॉल करें जिन पर आप भरोसा करते हैं और जो इस iOS संस्करण का समर्थन करते हैं।\n\nबार-बार SpringBoard क्रैश के बाद, xrDroid इसे बिना ट्वीक के शुरू करने की कोशिश करता है और एक सेफ़ मोड सूचना दिखाता है; यह हर विफलता को ठीक नहीं कर सकता। ठीक करने के लिए, इस स्विच को बंद करें और गेस्ट सिस्टम को पुनरारंभ करें, फिर Sileo में समस्या वाले ट्वीक को हटा दें। स्विच को बंद करने से पैकेज अनइंस्टॉल नहीं होते या उनके बदलाव पूर्ववत नहीं होते।</string>
     <string name="safemode_channel">सेफ़ मोड अलर्ट</string>
     <string name="safemode_title">सेफ़ मोड में बूट हुआ</string>
     <string name="safemode_body_culprit">ट्वीक सक्षम होने पर SpringBoard बार-बार क्रैश हुआ, इसलिए ट्वीक अस्थायी रूप से अक्षम कर दिए गए।\n\nसंदिग्ध ट्वीक: %1$s\n\nइस ट्वीक को हटाने के लिए Sileo खोलें।</string>

@@ -14,8 +14,8 @@
     <string name="back">Kembali</string>
     <string name="retry">Semak semula</string>
 
-    <string name="welcome_title">Selamat datang ke iDroid</string>
-    <string name="welcome_body">iDroid menjalankan iOS, sistem pengendalian untuk iPhone, di dalam aplikasi ini.</string>
+    <string name="welcome_title">Selamat datang ke xrDroid</string>
+    <string name="welcome_body">xrDroid menjalankan iOS, sistem pengendalian untuk iPhone, di dalam aplikasi ini.</string>
     <string name="welcome_note">Perisian tegar dimuat turun dari pelayan Apple dan disediakan sekali; anda boleh meninggalkan aplikasi buat sementara waktu. Ia adalah perisian Apple: dengan memuat turunnya anda bersetuju untuk menggunakannya di bawah lesen Apple.</string>
     <string name="welcome_start">Mula</string>
     <string name="welcome_choose">Pilih apa yang hendak dijalankan. Yang lain boleh ditambah kemudian, dalam Tetapan.</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">Pada telefon Xiaomi, Redmi dan POCO, hidupkan dahulu <b>Penyahpepijatan USB (Tetapan keselamatan)</b> dalam Pilihan pembangun: tanpanya arahan terakhir akan ditolak.</string>
     <string name="phantom_adb_note">Aplikasi tidak dapat membaca had yang ditetapkan oleh ADB. Mulakan semula peranti mungkin membatalkannya; jika iOS berhenti selepas dimulakan semula, jalankan arahan sekali lagi.</string>
     <string name="battery_item">Pengoptimuman bateri</string>
-    <string name="battery_off">Mati untuk iDroid</string>
+    <string name="battery_off">Mati untuk xrDroid</string>
     <string name="battery_on">Hidup: Android mungkin menghentikan muat turun atau iOS di latar belakang</string>
     <string name="battery_allow">Benarkan berjalan di latar belakang</string>
-    <string name="vendor_hint">Pada sesetengah telefon (Xiaomi, Huawei, OPPO, vivo…) benarkan juga iDroid untuk mula secara automatik dan berjalan di latar belakang dalam tetapan aplikasi sistem.</string>
+    <string name="vendor_hint">Pada sesetengah telefon (Xiaomi, Huawei, OPPO, vivo…) benarkan juga xrDroid untuk mula secara automatik dan berjalan di latar belakang dalam tetapan aplikasi sistem.</string>
 
     <string name="firmware_title">Perisian tegar iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) untuk %3$s, dari pelayan Apple: %4$s untuk dimuat turun, hanya bahagian yang digunakan oleh iDroid.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) untuk %3$s, dari pelayan Apple: %4$s untuk dimuat turun, hanya bahagian yang digunakan oleh xrDroid.</string>
     <string name="firmware_installed">Perisian tegar telah dipasang.</string>
     <string name="firmware_metered">Ini ialah sambungan bermeter (data mudah alih?). Saiz muat turun ialah %1$s.</string>
     <string name="firmware_download">Muat turun</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">Permulaan pertama</string>
-    <string name="first_boot_body">Permulaan pertama iOS membina pendaftaran aplikasi dan Skrin Utamanya. Ia mengambil masa <b>kira-kira seminit</b>. Permulaan seterusnya lebih pantas.\n\n• Biarkan iDroid terbuka dan skrin menyala. Jangan leretkannya keluar dari aplikasi terkini: ia boleh mengganggu persediaan.\n• Lebih baik sambil dicas: ia menggunakan pemproses dengan intensif.\n• Gerak isyarat kembali Android dari tepi kiri ialah kembali iOS. Kekunci kelantangan ialah milik iPhone.</string>
-    <string name="first_boot_body_mac">Permulaan pertama macOS but ke LoginWindow dan membina sesi desktop. Ia mengambil masa <b>kira-kira seminit</b>. Permulaan seterusnya lebih pantas.\n\n• Log masuk di LoginWindow dengan akaun <b>darwin</b> dan kata laluan awal <b>darwin</b>.\n• Sentuhan berfungsi terus pada skrin secara lalai. Tarik ke bawah (atau ketik) tab takuk kecil di tengah atas untuk membuka bar Mac dan bertukar secara langsung antara sentuhan asli dan mod <b>Pad jejak</b> (satu jari menggerakkan penuding, ketik untuk klik, tahan setengah saat kemudian luncur untuk seret, dua jari untuk klik kanan atau tatal).\n• Buka papan kekunci Android dan kekunci pengubah Mac dari bar atas atau butang terapung <b>⌨</b> di penjuru kanan bawah (yang boleh disembunyikan dalam Tetapan).\n• Biarkan iDroid terbuka dan skrin menyala. Lebih baik sambil dicas: ia menggunakan pemproses dengan intensif.</string>
+    <string name="first_boot_body">Permulaan pertama iOS membina pendaftaran aplikasi dan Skrin Utamanya. Ia mengambil masa <b>kira-kira seminit</b>. Permulaan seterusnya lebih pantas.\n\n• Biarkan xrDroid terbuka dan skrin menyala. Jangan leretkannya keluar dari aplikasi terkini: ia boleh mengganggu persediaan.\n• Lebih baik sambil dicas: ia menggunakan pemproses dengan intensif.\n• Gerak isyarat kembali Android dari tepi kiri ialah kembali iOS. Kekunci kelantangan ialah milik iPhone.</string>
+    <string name="first_boot_body_mac">Permulaan pertama macOS but ke LoginWindow dan membina sesi desktop. Ia mengambil masa <b>kira-kira seminit</b>. Permulaan seterusnya lebih pantas.\n\n• Log masuk di LoginWindow dengan akaun <b>darwin</b> dan kata laluan awal <b>darwin</b>.\n• Sentuhan berfungsi terus pada skrin secara lalai. Tarik ke bawah (atau ketik) tab takuk kecil di tengah atas untuk membuka bar Mac dan bertukar secara langsung antara sentuhan asli dan mod <b>Pad jejak</b> (satu jari menggerakkan penuding, ketik untuk klik, tahan setengah saat kemudian luncur untuk seret, dua jari untuk klik kanan atau tatal).\n• Buka papan kekunci Android dan kekunci pengubah Mac dari bar atas atau butang terapung <b>⌨</b> di penjuru kanan bawah (yang boleh disembunyikan dalam Tetapan).\n• Biarkan xrDroid terbuka dan skrin menyala. Lebih baik sambil dicas: ia menggunakan pemproses dengan intensif.</string>
     <string name="first_boot_start">Mulakan iOS</string>
     <string name="first_boot_no_firmware">Perisian tegar belum dipasang lagi.</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">Muat turun perisian tegar</string>
     <string name="notification_title">Memuat turun perisian tegar iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Pasang IPA</string>
     <string name="ipa_pick_detail">Pilih fail .ipa atau .tipa tempatan untuk dipasang dalam %1$s</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">Folder Android yang dikongsi</string>
-    <string name="folder_detail">Pilih folder untuk akses baca sahaja oleh aplikasi iOS, kemudian sambung dalam iDroid Assistant. Salinan yang dimuat turun kekal dalam iOS.</string>
+    <string name="folder_detail">Pilih folder untuk akses baca sahaja oleh aplikasi iOS, kemudian sambung dalam xrDroid Assistant. Salinan yang dimuat turun kekal dalam iOS.</string>
     <string name="folder_selected">Berkongsi %1$s. Salinan yang dimuat turun kekal dalam iOS apabila perkongsian dihentikan.</string>
     <string name="folder_choose">Pilih folder</string>
     <string name="folder_stop">Hentikan perkongsian</string>
-    <string name="folder_ready">Folder diluluskan. Sambung dalam iDroid Assistant dalam iOS.</string>
+    <string name="folder_ready">Folder diluluskan. Sambung dalam xrDroid Assistant dalam iOS.</string>
     <string name="folder_failed">Tidak dapat mengekalkan akses baca ke folder ini</string>
     <string name="share_detail">Urus aplikasi iOS untuk fail IPA dan TIPA yang dikongsi serta pemindahan papan keratan</string>
     <string name="share_detail_pad">Urus aplikasi iPad untuk memasang fail IPA dan TIPA yang dikongsi</string>
-    <string name="helper_install_pad">Pasang iDroid Assistant untuk membuka fail IPA dan TIPA yang dikongsi pada iPad?</string>
-    <string name="helper_remove_pad">Nyahpasang iDroid Assistant dan sambungan kongsi iPad-nya?</string>
-    <string name="helper_unavailable">Binaan ini tidak menyertakan iDroid Assistant.</string>
-    <string name="helper_install_confirm">Pasang iDroid Assistant dalam iOS? Ia menggantikan iDroid Clip.</string>
-    <string name="helper_remove_confirm">Nyahpasang iDroid Assistant? Ini mengalih keluar pemindahan papan keratan dan sambungan kongsi iOS.</string>
+    <string name="helper_install_pad">Pasang xrDroid Assistant untuk membuka fail IPA dan TIPA yang dikongsi pada iPad?</string>
+    <string name="helper_remove_pad">Nyahpasang xrDroid Assistant dan sambungan kongsi iPad-nya?</string>
+    <string name="helper_unavailable">Binaan ini tidak menyertakan xrDroid Assistant.</string>
+    <string name="helper_install_confirm">Pasang xrDroid Assistant dalam iOS? Ia menggantikan iDroid Clip.</string>
+    <string name="helper_remove_confirm">Nyahpasang xrDroid Assistant? Ini mengalih keluar pemindahan papan keratan dan sambungan kongsi iOS.</string>
     <string name="helper_install">Pasang</string>
     <string name="helper_update">Kemas kini pembantu</string>
     <string name="helper_remove">Nyahpasang</string>
     <string name="helper_offline">Mulakan iOS sebelum menyahpasang pembantu</string>
-    <string name="share_pending">Memasang dalam iOS. Tunggu ikon iDroid.</string>
-    <string name="share_failed">Tidak dapat memuatkan iDroid Assistant</string>
+    <string name="share_pending">Memasang dalam iOS. Tunggu ikon xrDroid.</string>
+    <string name="share_failed">Tidak dapat memuatkan xrDroid Assistant</string>
     <string name="ipa_no_picker">Tiada pemilih fail tersedia.</string>
     <string name="ipa_invalid_selection">Tidak dapat membaca pilihan. Pilih fail IPA tempatan.</string>
     <string name="ipa_target">Pasang dalam iOS</string>
     <string name="ipa_not_ipa">Pilih fail IPA atau TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s bukan fail IPA (bukan arkib ZIP).</string>
     <string name="ipa_no_payload">%1$s tiada aplikasi di dalamnya (tiada folder Payload).</string>
-    <string name="ipa_no_ios">Sediakan iOS dalam iDroid terlebih dahulu.</string>
+    <string name="ipa_no_ios">Sediakan iOS dalam xrDroid terlebih dahulu.</string>
     <string name="ipa_storage_full">Storan penuh semasa menyahpadatkan IPA. Kosongkan ruang dan cuba lagi.</string>
     <string name="ipa_no_space">Storan tidak mencukupi: %1$s diperlukan, %2$s kosong.</string>
     <string name="ipa_phone_only">Aplikasi dipasang pada iPhone atau iPad: tukar kepada salah satu dalam Tetapan terlebih dahulu.</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">Bahasa</string>
     <string name="settings_language_app">Bahasa aplikasi</string>
     <string name="settings_language_system">Lalai sistem</string>
-    <string name="settings_language_note">Antara muka iDroid menggunakan bahasa ini.</string>
+    <string name="settings_language_note">Antara muka xrDroid menggunakan bahasa ini.</string>
     <string name="settings_language_guest">Bahasa sistem tetamu</string>
     <string name="settings_language_guest_system">Ikut Android</string>
     <string name="settings_language_guest_note">Sistem tetamu menggunakan bahasa ini pada but seterusnya.</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">Gerak isyarat sistem Android kekal aktif di tepi atas dan bawah</string>
     <string name="location_access">Kebenaran lokasi Android</string>
     <string name="location_allowed">Dibenarkan. Setiap aplikasi juga memerlukan kebenaran dalam tetamu.</string>
-    <string name="location_denied">Mati. Untuk menggunakan lokasi anda dalam Peta, buka Kebenaran → Lokasi dan benarkan akses semasa menggunakan iDroid.</string>
+    <string name="location_denied">Mati. Untuk menggunakan lokasi anda dalam Peta, buka Kebenaran → Lokasi dan benarkan akses semasa menggunakan xrDroid.</string>
     <string name="settings_audio_effects">Kesan audio sistem</string>
     <string name="settings_audio_effects_on">Halakan audio tetamu melalui pengadun biasa supaya peranti boleh menggunakan kesan sistem (cth. Dolby Atmos / audio ruang, jika disokong oleh peranti dan fon kepala anda), yang mungkin meningkatkan kualiti bunyi. Matikan jika anda perasan masalah penyegerakan haptik.</string>
     <string name="settings_audio_effects_off">Laluan kependaman rendah (lalai), mengekalkan nada dering dan getaran dalam segerak</string>
     <string name="settings_camera">Kamera iPhone</string>
     <string name="settings_camera_detail">Matikan untuk mengurangkan penggunaan memori dan GPU apabila anda tidak memerlukan kamera. Berkuat kuasa apabila iOS dimulakan semula nanti.</string>
-    <string name="bluetooth_permission_off">Untuk menemui peranti Bluetooth dalam iOS, benarkan Peranti berdekatan dalam kebenaran aplikasi Android untuk iDroid, kemudian hidupkan semula Bluetooth dalam iOS.</string>
-    <string name="camera_permission_off">Benarkan akses kamera dalam tetapan aplikasi Android iDroid.</string>
+    <string name="bluetooth_permission_off">Untuk menemui peranti Bluetooth dalam iOS, benarkan Peranti berdekatan dalam kebenaran aplikasi Android untuk xrDroid, kemudian hidupkan semula Bluetooth dalam iOS.</string>
+    <string name="camera_permission_off">Benarkan akses kamera dalam tetapan aplikasi Android xrDroid.</string>
     <string name="camera_wide">Utamakan ultra lebar</string>
     <string name="camera_wide_detail">Gunakan paparan terluas apabila kamera belakang iPhone dibuka nanti. Label zum dalam iOS kekal sama.</string>
     <string name="settings_pip">Gambar dalam gambar</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">Tidak semua bahagian sistem dapat dipadamkan.</string>
     <string name="settings_delete_system_installing">Aplikasi sedang dipasang. Cuba lagi apabila selesai.</string>
     <string name="settings_shutdown_all">Matikan semua contoh</string>
-    <string name="settings_shutdown_all_detail">Hentikan setiap sistem iDroid yang sedang berjalan dan tutup aplikasi untuk mengosongkan memorinya</string>
+    <string name="settings_shutdown_all_detail">Hentikan setiap sistem xrDroid yang sedang berjalan dan tutup aplikasi untuk mengosongkan memorinya</string>
     <string name="settings_shutdown_all_confirm">Matikan semua contoh?</string>
-    <string name="settings_shutdown_all_confirm_detail">Setiap sistem iDroid yang sedang berjalan berhenti dan aplikasi ditutup. Aplikasi dan data yang dipasang tetap disimpan.</string>
+    <string name="settings_shutdown_all_confirm_detail">Setiap sistem xrDroid yang sedang berjalan berhenti dan aplikasi ditutup. Aplikasi dan data yang dipasang tetap disimpan.</string>
     <string name="settings_shutdown_all_action">Matikan</string>
     <string name="settings_mac_touch">Input sentuhan macOS</string>
     <string name="settings_mac_touchscreen">Skrin sentuh asli</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">Mengumpul log…</string>
     <string name="logs_failed">Tidak dapat mengumpul log: %1$s</string>
     <string name="settings_licenses">Lesen</string>
-    <string name="about_body">iDroid menjalankan sistem sebuah iPhone, iOS, di dalam aplikasi Android, terus pada pemproses peranti ini.</string>
+    <string name="about_body">xrDroid menjalankan sistem sebuah iPhone, iOS, di dalam aplikasi Android, terus pada pemproses peranti ini.</string>
     <string name="about_site">Laman web</string>
     <string name="about_source">Kod sumber</string>
     <string name="about_releases">Semua keluaran</string>
-    <string name="about_firmware">Perisian tegar iOS ialah perisian Apple, dimuat turun dari pelayan Apple dan digunakan di bawah lesen Apple; iDroid tidak mengandungi apa-apa daripadanya. iDroid tidak bersekutu dengan Apple atau Google.</string>
+    <string name="about_firmware">Perisian tegar iOS ialah perisian Apple, dimuat turun dari pelayan Apple dan digunakan di bawah lesen Apple; xrDroid tidak mengandungi apa-apa daripadanya. xrDroid tidak bersekutu dengan Apple atau Google.</string>
     <string name="about_trademark">Nama iDroid dan gambarnya adalah milik projek: lesen kod tidak memberikan sebarang hak ke atasnya (TRADEMARKS.md dalam sumber).</string>
-    <string name="licenses_body">iDroid ialah perisian bebas: anda boleh mengedarkannya semula dan mengubahnya di bawah Lesen Awam Am GNU, versi 3 atau (mengikut pilihan anda) mana-mana versi yang lebih baharu. Ia datang tanpa sebarang waranti.</string>
+    <string name="licenses_body">xrDroid ialah perisian bebas: anda boleh mengedarkannya semula dan mengubahnya di bawah Lesen Awam Am GNU, versi 3 atau (mengikut pilihan anda) mana-mana versi yang lebih baharu. Ia datang tanpa sebarang waranti.</string>
     <string name="licenses_gpl">Lesen Awam Am GNU</string>
     <string name="licenses_notices">Notis bahagian</string>
     <string name="licenses_components">Bahagian daripada pihak lain</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">Muat turun dan pasang alat CLI Procursus, dpkg/apt, dan Sileo di bawah /var/jb</string>
     <string name="settings_sileo_confirm">Aktifkan Sileo?</string>
     <string name="settings_sileo_enable">Aktifkan</string>
-    <string name="settings_sileo_warning">Untuk kegunaan pendidikan sahaja. Sileo dimatikan secara lalai. Sileo dan bootstrap Procursus bukan sebahagian daripada iDroid: mengaktifkannya akan memuat turunnya (kira-kira 23 MB) daripada projek masing-masing (github.com/Sileo dan apt.procurs.us), di bawah lesen mereka sendiri, dan but seterusnya akan memasangnya. Mengaktifkan semula menggunakan persekitaran sedia ada tanpa memulihkan pakej yang dialih keluar. Hanya pasang pakej yang dipercayai. Ia boleh menjalankan skrip dan mengubah fail tetamu.\n\nSuntikan tweak memerlukan suis pilih masuk berasingan dan penyuntik yang dipasang. Mematikan Sileo mengekalkan pakej dan ikon yang dipasang.</string>
+    <string name="settings_sileo_warning">Untuk kegunaan pendidikan sahaja. Sileo dimatikan secara lalai. Sileo dan bootstrap Procursus bukan sebahagian daripada xrDroid: mengaktifkannya akan memuat turunnya (kira-kira 23 MB) daripada projek masing-masing (github.com/Sileo dan apt.procurs.us), di bawah lesen mereka sendiri, dan but seterusnya akan memasangnya. Mengaktifkan semula menggunakan persekitaran sedia ada tanpa memulihkan pakej yang dialih keluar. Hanya pasang pakej yang dipercayai. Ia boleh menjalankan skrip dan mengubah fail tetamu.\n\nSuntikan tweak memerlukan suis pilih masuk berasingan dan penyuntik yang dipasang. Mematikan Sileo mengekalkan pakej dan ikon yang dipasang.</string>
     <string name="settings_sileo_downloading">Memuat turun Sileo dan bootstrap Procursus… %1$d%%</string>
     <string name="settings_sileo_download_failed">Tidak dapat memuat turun Sileo dan bootstrap Procursus. Sileo kekal dimatikan.\n\n%1$s</string>
     <string name="settings_tweaks">Aktifkan suntikan tweak</string>
     <string name="settings_tweaks_detail">Muatkan tweak yang dipasang ke dalam SpringBoard, aplikasi tetamu dan daemon sistem yang dinamakan pada but seterusnya</string>
     <string name="settings_tweaks_confirm">Aktifkan suntikan tweak?</string>
     <string name="settings_tweaks_enable">Aktifkan suntikan</string>
-    <string name="settings_tweaks_warning">Dimatikan secara lalai. Tetapan ini berkuat kuasa pada but seterusnya dan hanya memuatkan tweak jika penyuntik yang serasi dan tweak telah dipasang. Tweak berjalan di dalam SpringBoard, aplikasi tetamu dan daemon sistem yang dinamakan. Ia boleh membaca atau menukar data tetamu, menyebabkan ranap, atau menghalang sistem tetamu daripada bermula. Hanya pasang tweak yang anda percayai dan menyokong versi iOS ini.\n\nSelepas ranap SpringBoard berulang kali, iDroid cuba memulakannya tanpa tweak dan memaparkan notis mod selamat; ini mungkin tidak memulihkan setiap kegagalan. Untuk memulihkan, matikan suis ini dan mulakan semula sistem tetamu, kemudian alih keluar tweak yang bermasalah dalam Sileo. Mematikan suis tidak menyahpasang pakej atau membuat asal perubahannya.</string>
+    <string name="settings_tweaks_warning">Dimatikan secara lalai. Tetapan ini berkuat kuasa pada but seterusnya dan hanya memuatkan tweak jika penyuntik yang serasi dan tweak telah dipasang. Tweak berjalan di dalam SpringBoard, aplikasi tetamu dan daemon sistem yang dinamakan. Ia boleh membaca atau menukar data tetamu, menyebabkan ranap, atau menghalang sistem tetamu daripada bermula. Hanya pasang tweak yang anda percayai dan menyokong versi iOS ini.\n\nSelepas ranap SpringBoard berulang kali, xrDroid cuba memulakannya tanpa tweak dan memaparkan notis mod selamat; ini mungkin tidak memulihkan setiap kegagalan. Untuk memulihkan, matikan suis ini dan mulakan semula sistem tetamu, kemudian alih keluar tweak yang bermasalah dalam Sileo. Mematikan suis tidak menyahpasang pakej atau membuat asal perubahannya.</string>
     <string name="safemode_channel">Amaran mod selamat</string>
     <string name="safemode_title">Dibut dalam Mod Selamat</string>
     <string name="safemode_body_culprit">SpringBoard ranap berulang kali dengan tweak diaktifkan, jadi tweak telah dilumpuhkan buat sementara waktu.\n\nTweak yang disyaki: %1$s\n\nBuka Sileo untuk mengalih keluar tweak ini.</string>

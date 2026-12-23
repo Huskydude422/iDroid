@@ -2,7 +2,7 @@
 # issue without them is closed at once, until its author replies with them
 # (workflows/issues.yml).
 name: Bug report
-description: iDroid fails, hangs or crashes. With its logs.
+description: xrDroid fails, hangs or crashes. With its logs.
 labels: [bug]
 body:
   - type: markdown
@@ -71,7 +71,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Long-press iDroid's icon → **Settings** → **Feedback and diagnostics** → **Share logs**, and drop the ZIP file here. Share them after the problem and before opening the app again: each boot overwrites the log. A report without them is closed until they are added.
+        Long-press xrDroid's icon → **Settings** → **Feedback and diagnostics** → **Share logs**, and drop the ZIP file here. Share them after the problem and before opening the app again: each boot overwrites the log. A report without them is closed until they are added.
       placeholder: Drop idroid-logs-*.zip here
     validations:
       required: true

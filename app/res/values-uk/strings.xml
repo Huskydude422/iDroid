@@ -14,8 +14,8 @@
     <string name="back">Назад</string>
     <string name="retry">Перевірити ще раз</string>
 
-    <string name="welcome_title">Ласкаво просимо до iDroid</string>
-    <string name="welcome_body">iDroid запускає iOS, операційну систему для iPhone, усередині цього застосунку.</string>
+    <string name="welcome_title">Ласкаво просимо до xrDroid</string>
+    <string name="welcome_body">xrDroid запускає iOS, операційну систему для iPhone, усередині цього застосунку.</string>
     <string name="welcome_note">Прошивка завантажується із серверів Apple і готується один раз; тим часом ви можете залишити застосунок. Це програмне забезпечення Apple: завантажуючи його, ви погоджуєтеся використовувати його згідно з ліцензією Apple.</string>
     <string name="welcome_start">Почати</string>
     <string name="welcome_choose">Виберіть, що запускати. Інші системи можна додати пізніше в Налаштуваннях.</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">На телефонах Xiaomi, Redmi та POCO спочатку ввімкніть <b>Налагодження по USB (Параметри безпеки)</b> у Параметрах розробника: без цього останню команду буде відхилено.</string>
     <string name="phantom_adb_note">Застосунок не може прочитати обмеження, встановлене через ADB. Перезавантаження пристрою може скасувати його; якщо iOS зупиниться після перезавантаження, виконайте команди ще раз.</string>
     <string name="battery_item">Оптимізація батареї</string>
-    <string name="battery_off">Вимкнено для iDroid</string>
+    <string name="battery_off">Вимкнено для xrDroid</string>
     <string name="battery_on">Увімкнено: Android може зупинити завантаження або iOS у фоні</string>
     <string name="battery_allow">Дозволити роботу у фоні</string>
-    <string name="vendor_hint">На деяких телефонах (Xiaomi, Huawei, OPPO, vivo…) також дозвольте iDroid автозапуск і роботу у фоні в системних налаштуваннях застосунку.</string>
+    <string name="vendor_hint">На деяких телефонах (Xiaomi, Huawei, OPPO, vivo…) також дозвольте xrDroid автозапуск і роботу у фоні в системних налаштуваннях застосунку.</string>
 
     <string name="firmware_title">Прошивка iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) для %3$s, із серверів Apple: %4$s для завантаження, лише ті частини, які використовує iDroid.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) для %3$s, із серверів Apple: %4$s для завантаження, лише ті частини, які використовує xrDroid.</string>
     <string name="firmware_installed">Прошивку встановлено.</string>
     <string name="firmware_metered">Це лімітне підключення (мобільні дані?). Розмір завантаження — %1$s.</string>
     <string name="firmware_download">Завантажити</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">Перший запуск</string>
-    <string name="first_boot_body">Під час першого запуску iOS створює реєстр застосунків і головний екран. Це займає <b>близько хвилини</b>. Наступні запуски будуть швидшими.\n\n• Тримайте iDroid відкритим, а екран увімкненим. Не змахуйте його зі списку нещодавніх застосунків: це може перервати налаштування.\n• Краще підключити зарядку: це сильно навантажує процесор.\n• Жест «Назад» в Android із лівого краю діє як «Назад» в iOS. Кнопки гучності відповідають кнопкам iPhone.</string>
-    <string name="first_boot_body_mac">Під час першого запуску macOS завантажує LoginWindow і створює сеанс робочого столу. Це займає <b>близько хвилини</b>. Наступні запуски будуть швидшими.\n\n• Увійдіть у LoginWindow з обліковим записом <b>darwin</b> і початковим паролем <b>darwin</b>.\n• Типово дотики працюють безпосередньо по екрану. Потягніть униз (або торкніться) невелику вкладку вирізу вгорі по центру, щоб відкрити панель Mac і наживо перемикатися між звичайним сенсорним режимом і режимом <b>Трекпад</b> (один палець переміщує вказівник, торкання — клацання, утримання пів секунди й ковзання — перетягування, два пальці — права кнопка миші або прокручування).\n• Відкривайте клавіатуру Android і клавіші-модифікатори Mac із верхньої панелі або плаваючою кнопкою <b>⌨</b> у правому нижньому куті (її можна приховати в Налаштуваннях).\n• Тримайте iDroid відкритим, а екран увімкненим. Краще підключити зарядку: це сильно навантажує процесор.</string>
+    <string name="first_boot_body">Під час першого запуску iOS створює реєстр застосунків і головний екран. Це займає <b>близько хвилини</b>. Наступні запуски будуть швидшими.\n\n• Тримайте xrDroid відкритим, а екран увімкненим. Не змахуйте його зі списку нещодавніх застосунків: це може перервати налаштування.\n• Краще підключити зарядку: це сильно навантажує процесор.\n• Жест «Назад» в Android із лівого краю діє як «Назад» в iOS. Кнопки гучності відповідають кнопкам iPhone.</string>
+    <string name="first_boot_body_mac">Під час першого запуску macOS завантажує LoginWindow і створює сеанс робочого столу. Це займає <b>близько хвилини</b>. Наступні запуски будуть швидшими.\n\n• Увійдіть у LoginWindow з обліковим записом <b>darwin</b> і початковим паролем <b>darwin</b>.\n• Типово дотики працюють безпосередньо по екрану. Потягніть униз (або торкніться) невелику вкладку вирізу вгорі по центру, щоб відкрити панель Mac і наживо перемикатися між звичайним сенсорним режимом і режимом <b>Трекпад</b> (один палець переміщує вказівник, торкання — клацання, утримання пів секунди й ковзання — перетягування, два пальці — права кнопка миші або прокручування).\n• Відкривайте клавіатуру Android і клавіші-модифікатори Mac із верхньої панелі або плаваючою кнопкою <b>⌨</b> у правому нижньому куті (її можна приховати в Налаштуваннях).\n• Тримайте xrDroid відкритим, а екран увімкненим. Краще підключити зарядку: це сильно навантажує процесор.</string>
     <string name="first_boot_start">Запустити iOS</string>
     <string name="first_boot_no_firmware">Прошивку ще не встановлено.</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">Завантаження прошивки</string>
     <string name="notification_title">Завантаження прошивки iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Установити IPA</string>
     <string name="ipa_pick_detail">Виберіть локальний файл .ipa або .tipa для встановлення в %1$s</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">Спільна папка Android</string>
-    <string name="folder_detail">Виберіть папку для доступу лише для читання застосунками iOS, а потім підключіться в iDroid Assistant. Завантажені копії залишаються в iOS.</string>
+    <string name="folder_detail">Виберіть папку для доступу лише для читання застосунками iOS, а потім підключіться в xrDroid Assistant. Завантажені копії залишаються в iOS.</string>
     <string name="folder_selected">Надано доступ до %1$s. Завантажені копії залишаться в iOS після припинення спільного доступу.</string>
     <string name="folder_choose">Вибрати папку</string>
     <string name="folder_stop">Припинити спільний доступ</string>
-    <string name="folder_ready">Папку схвалено. Підключіться в iDroid Assistant в iOS.</string>
+    <string name="folder_ready">Папку схвалено. Підключіться в xrDroid Assistant в iOS.</string>
     <string name="folder_failed">Не вдалося зберегти доступ для читання до цієї папки</string>
     <string name="share_detail">Керування застосунком iOS для спільних файлів IPA та TIPA і буфера обміну</string>
     <string name="share_detail_pad">Керування застосунком iPad для встановлення спільних файлів IPA та TIPA</string>
-    <string name="helper_install_pad">Установити iDroid Assistant для відкриття спільних файлів IPA та TIPA на iPad?</string>
-    <string name="helper_remove_pad">Видалити iDroid Assistant і його розширення спільного доступу на iPad?</string>
-    <string name="helper_unavailable">Ця збірка не містить iDroid Assistant.</string>
-    <string name="helper_install_confirm">Установити iDroid Assistant в iOS? Він замінить iDroid Clip.</string>
-    <string name="helper_remove_confirm">Видалити iDroid Assistant? Це вилучить передавання буфера обміну та розширення спільного доступу iOS.</string>
+    <string name="helper_install_pad">Установити xrDroid Assistant для відкриття спільних файлів IPA та TIPA на iPad?</string>
+    <string name="helper_remove_pad">Видалити xrDroid Assistant і його розширення спільного доступу на iPad?</string>
+    <string name="helper_unavailable">Ця збірка не містить xrDroid Assistant.</string>
+    <string name="helper_install_confirm">Установити xrDroid Assistant в iOS? Він замінить iDroid Clip.</string>
+    <string name="helper_remove_confirm">Видалити xrDroid Assistant? Це вилучить передавання буфера обміну та розширення спільного доступу iOS.</string>
     <string name="helper_install">Установити</string>
     <string name="helper_update">Оновити помічник</string>
     <string name="helper_remove">Видалити</string>
     <string name="helper_offline">Запустіть iOS перед видаленням помічника</string>
-    <string name="share_pending">Установлення в iOS. Зачекайте появи значка iDroid.</string>
-    <string name="share_failed">Не вдалося завантажити iDroid Assistant</string>
+    <string name="share_pending">Установлення в iOS. Зачекайте появи значка xrDroid.</string>
+    <string name="share_failed">Не вдалося завантажити xrDroid Assistant</string>
     <string name="ipa_no_picker">Немає доступного засобу вибору файлів.</string>
     <string name="ipa_invalid_selection">Не вдалося прочитати вибраний файл. Виберіть локальний файл IPA.</string>
     <string name="ipa_target">Установити в iOS</string>
     <string name="ipa_not_ipa">Виберіть файл IPA або TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s не є файлом IPA (не архів ZIP).</string>
     <string name="ipa_no_payload">%1$s не містить застосунку (немає папки Payload).</string>
-    <string name="ipa_no_ios">Спочатку налаштуйте iOS в iDroid.</string>
+    <string name="ipa_no_ios">Спочатку налаштуйте iOS в xrDroid.</string>
     <string name="ipa_storage_full">Сховище заповнилося під час розпакування IPA. Звільніть місце і спробуйте ще раз.</string>
     <string name="ipa_no_space">Недостатньо місця: потрібно %1$s, вільно %2$s.</string>
     <string name="ipa_phone_only">Застосунки встановлюються на iPhone або iPad: спочатку перемкніться на один із них у Налаштуваннях.</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">Мова</string>
     <string name="settings_language_app">Мова застосунку</string>
     <string name="settings_language_system">Системна</string>
-    <string name="settings_language_note">Інтерфейс iDroid використовує цю мову.</string>
+    <string name="settings_language_note">Інтерфейс xrDroid використовує цю мову.</string>
     <string name="settings_language_guest">Мова гостьової системи</string>
     <string name="settings_language_guest_system">Як в Android</string>
     <string name="settings_language_guest_note">Гостьова система використає цю мову під час наступного завантаження.</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">Системні жести Android залишаються активними біля верхнього та нижнього країв</string>
     <string name="location_access">Дозвіл Android на місцезнаходження</string>
     <string name="location_allowed">Дозволено. Кожен застосунок також потребує дозволу в гостьовій системі.</string>
-    <string name="location_denied">Вимкнено. Щоб використовувати місцезнаходження в Картах, відкрийте Дозволи → Місцезнаходження та дозвольте доступ під час використання iDroid.</string>
+    <string name="location_denied">Вимкнено. Щоб використовувати місцезнаходження в Картах, відкрийте Дозволи → Місцезнаходження та дозвольте доступ під час використання xrDroid.</string>
     <string name="settings_audio_effects">Системні звукові ефекти</string>
     <string name="settings_audio_effects_on">Спрямовувати звук гостьової системи через звичайний мікшер, щоб пристрій міг застосовувати системні ефекти (наприклад, Dolby Atmos / просторовий звук, якщо підтримується пристроєм і навушниками), що може покращити якість звуку. Вимкніть у разі проблем із синхронізацією вібрації.</string>
     <string name="settings_audio_effects_off">Канал із низькою затримкою (типово), синхронізує рингтон і вібрацію</string>
     <string name="settings_camera">Камера iPhone</string>
     <string name="settings_camera_detail">Вимкніть, щоб зменшити використання пам’яті та GPU, коли камера не потрібна. Набуде чинності під час наступного запуску iOS.</string>
-    <string name="bluetooth_permission_off">Щоб знаходити пристрої Bluetooth в iOS, надайте iDroid дозвіл «Пристрої поблизу» в налаштуваннях Android, а потім знову ввімкніть Bluetooth в iOS.</string>
-    <string name="camera_permission_off">Дозвольте доступ до камери в налаштуваннях застосунку iDroid в Android.</string>
+    <string name="bluetooth_permission_off">Щоб знаходити пристрої Bluetooth в iOS, надайте xrDroid дозвіл «Пристрої поблизу» в налаштуваннях Android, а потім знову ввімкніть Bluetooth в iOS.</string>
+    <string name="camera_permission_off">Дозвольте доступ до камери в налаштуваннях застосунку xrDroid в Android.</string>
     <string name="camera_wide">Надавати перевагу надширококутній камері</string>
     <string name="camera_wide_detail">Використовувати найширший кут огляду під час наступного відкриття основної камери iPhone. Позначки масштабу в iOS не змінюються.</string>
     <string name="settings_pip">Картинка в картинці</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">Не вдалося повністю видалити систему.</string>
     <string name="settings_delete_system_installing">Зараз встановлюється застосунок. Спробуйте ще раз після завершення.</string>
     <string name="settings_shutdown_all">Вимкнути всі екземпляри</string>
-    <string name="settings_shutdown_all_detail">Зупинити кожну запущену систему iDroid і закрити застосунок, щоб звільнити пам’ять</string>
+    <string name="settings_shutdown_all_detail">Зупинити кожну запущену систему xrDroid і закрити застосунок, щоб звільнити пам’ять</string>
     <string name="settings_shutdown_all_confirm">Вимкнути всі екземпляри?</string>
-    <string name="settings_shutdown_all_confirm_detail">Кожна запущена система iDroid зупиниться, а застосунок закриється. Установлені застосунки та дані збережуться.</string>
+    <string name="settings_shutdown_all_confirm_detail">Кожна запущена система xrDroid зупиниться, а застосунок закриється. Установлені застосунки та дані збережуться.</string>
     <string name="settings_shutdown_all_action">Вимкнути</string>
     <string name="settings_mac_touch">Сенсорне введення macOS</string>
     <string name="settings_mac_touchscreen">Звичайний сенсорний екран</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">Збір журналів…</string>
     <string name="logs_failed">Не вдалося зібрати журнали: %1$s</string>
     <string name="settings_licenses">Ліцензії</string>
-    <string name="about_body">iDroid запускає систему iPhone — iOS — усередині застосунку Android, безпосередньо на процесорі цього пристрою.</string>
+    <string name="about_body">xrDroid запускає систему iPhone — iOS — усередині застосунку Android, безпосередньо на процесорі цього пристрою.</string>
     <string name="about_site">Вебсайт</string>
     <string name="about_source">Вихідний код</string>
     <string name="about_releases">Усі випуски</string>
-    <string name="about_firmware">Прошивка iOS є програмним забезпеченням Apple, завантажується із серверів Apple і використовується за ліцензією Apple; iDroid не містить її. iDroid не пов’язаний з Apple чи Google.</string>
+    <string name="about_firmware">Прошивка iOS є програмним забезпеченням Apple, завантажується із серверів Apple і використовується за ліцензією Apple; xrDroid не містить її. xrDroid не пов’язаний з Apple чи Google.</string>
     <string name="about_trademark">Назва iDroid і її зображення належать проєкту: ліцензія на код не надає на них жодних прав (TRADEMARKS.md у вихідному коді).</string>
-    <string name="licenses_body">iDroid — вільне програмне забезпечення: ви можете поширювати та змінювати його згідно з GNU General Public License версії 3 або (на ваш вибір) будь-якої пізнішої версії. Воно надається без жодних гарантій.</string>
+    <string name="licenses_body">xrDroid — вільне програмне забезпечення: ви можете поширювати та змінювати його згідно з GNU General Public License версії 3 або (на ваш вибір) будь-якої пізнішої версії. Воно надається без жодних гарантій.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Повідомлення про компоненти</string>
     <string name="licenses_components">Сторонні компоненти</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">Завантажити й установити інструменти командного рядка Procursus, dpkg/apt і Sileo до /var/jb</string>
     <string name="settings_sileo_confirm">Увімкнути Sileo?</string>
     <string name="settings_sileo_enable">Увімкнути</string>
-    <string name="settings_sileo_warning">Лише для освітніх цілей. Типово Sileo вимкнено. Sileo та Procursus bootstrap не є частиною iDroid: увімкнення завантажує їх (близько 23 MB) з їхніх проєктів (github.com/Sileo та apt.procurs.us) за їхніми власними ліцензіями та встановлює під час наступного завантаження. Повторне ввімкнення використовує наявне середовище без відновлення видалених пакетів. Установлюйте лише перевірені пакети. Вони можуть виконувати скрипти та змінювати файли гостьової системи.\n\nІн’єкція твіків потребує окремого перемикача та встановленого ін’єктора. Вимкнення Sileo зберігає встановлені пакети та значки.</string>
+    <string name="settings_sileo_warning">Лише для освітніх цілей. Типово Sileo вимкнено. Sileo та Procursus bootstrap не є частиною xrDroid: увімкнення завантажує їх (близько 23 MB) з їхніх проєктів (github.com/Sileo та apt.procurs.us) за їхніми власними ліцензіями та встановлює під час наступного завантаження. Повторне ввімкнення використовує наявне середовище без відновлення видалених пакетів. Установлюйте лише перевірені пакети. Вони можуть виконувати скрипти та змінювати файли гостьової системи.\n\nІн’єкція твіків потребує окремого перемикача та встановленого ін’єктора. Вимкнення Sileo зберігає встановлені пакети та значки.</string>
     <string name="settings_sileo_downloading">Завантаження Sileo та Procursus bootstrap… %1$d%%</string>
     <string name="settings_sileo_download_failed">Не вдалося завантажити Sileo та Procursus bootstrap. Sileo залишається вимкненим.\n\n%1$s</string>
     <string name="settings_tweaks">Увімкнути ін’єкцію твіків</string>
     <string name="settings_tweaks_detail">Завантажувати встановлені твіки в SpringBoard, гостьові застосунки та зазначені ними системні демони під час наступного завантаження</string>
     <string name="settings_tweaks_confirm">Увімкнути ін’єкцію твіків?</string>
     <string name="settings_tweaks_enable">Увімкнути ін’єкцію</string>
-    <string name="settings_tweaks_warning">Типово вимкнено. Це налаштування набуває чинності під час наступного завантаження і завантажує твіки лише за наявності сумісного ін’єктора й самих твіків. Твіки працюють усередині SpringBoard, гостьових застосунків і зазначених ними системних демонів. Вони можуть читати або змінювати дані гостьової системи, спричиняти збої чи заважати запуску системи. Установлюйте лише твіки, яким довіряєте і які підтримують цю версію iOS.\n\nПісля повторних збоїв SpringBoard iDroid спробує запустити його без твіків і покаже сповіщення про безпечний режим; це може не виправити кожну помилку. Для відновлення вимкніть цей перемикач, перезапустіть гостьову систему та видаліть проблемний твік у Sileo. Вимкнення перемикача не видаляє пакети й не скасовує їхні зміни.</string>
+    <string name="settings_tweaks_warning">Типово вимкнено. Це налаштування набуває чинності під час наступного завантаження і завантажує твіки лише за наявності сумісного ін’єктора й самих твіків. Твіки працюють усередині SpringBoard, гостьових застосунків і зазначених ними системних демонів. Вони можуть читати або змінювати дані гостьової системи, спричиняти збої чи заважати запуску системи. Установлюйте лише твіки, яким довіряєте і які підтримують цю версію iOS.\n\nПісля повторних збоїв SpringBoard xrDroid спробує запустити його без твіків і покаже сповіщення про безпечний режим; це може не виправити кожну помилку. Для відновлення вимкніть цей перемикач, перезапустіть гостьову систему та видаліть проблемний твік у Sileo. Вимкнення перемикача не видаляє пакети й не скасовує їхні зміни.</string>
     <string name="safemode_channel">Сповіщення безпечного режиму</string>
     <string name="safemode_title">Завантажено в безпечному режимі</string>
     <string name="safemode_body_culprit">SpringBoard кілька разів зазнав збою з увімкненими твіками, тому твіки тимчасово вимкнено.\n\nПідозрюваний твік: %1$s\n\nВідкрийте Sileo, щоб видалити цей твік.</string>

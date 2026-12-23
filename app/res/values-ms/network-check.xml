@@ -13,7 +13,7 @@
     <string name="net_consent">Rangkaian tetamu belum diuji lagi. Jalankan semakan di dalam %1$s? Ia akan menyemak antara muka, menyelesaikan example.com dan menghantar permintaan HTTPS HEAD ke https://example.com/ tanpa kuki, kelayakan atau fail. Laman tersebut dapat melihat alamat IP awam anda.</string>
     <string name="net_run">Jalankan semakan</string>
     <string name="net_not_running">Tetamu tidak diuji. Mulakan sistem yang dipilih dan cuba lagi.</string>
-    <string name="net_unavailable">Tiada keputusan tetamu. Pastikan tetamu menjalankan versi semasa pembantu iDroid.</string>
+    <string name="net_unavailable">Tiada keputusan tetamu. Pastikan tetamu menjalankan versi semasa pembantu xrDroid.</string>
     <string name="net_in_progress">Menyemak %s…</string>
     <string name="net_busy">Semakan sebelumnya masih berjalan dalam %s. Cuba lagi nanti.</string>
     <string name="net_previous">Semakan sebelumnya\n\n%s</string>

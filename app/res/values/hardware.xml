@@ -8,13 +8,13 @@
     <string name="notify_title">Android notifications in iOS</string>
     <string name="notify_off">Off. Turn on to show this phone’s notifications in iOS, each under its own app’s name and icon.</string>
     <string name="notify_on">On. Notifications are shown in iOS under the name and icon of the app that sent them. Their buttons and replies work there too.</string>
-    <string name="notify_access">On, but waiting for access. Tap below to allow iDroid to read notifications.</string>
+    <string name="notify_access">On, but waiting for access. Tap below to allow xrDroid to read notifications.</string>
     <string name="notify_allow">Allow notification access</string>
     <string name="notify_allow_detail">Opens Android’s settings. Notifications only go to iOS on this phone.</string>
-    <string name="notify_consent">iDroid will read every notification on this phone, including messages and sign-in codes Android does not hide, and show it in iOS. Nothing leaves this phone.\n\nAndroid asks you to allow this on the next screen.\n\nIf the switch there is gray, open Android’s App info for iDroid, tap the ⋮ menu, choose “Allow restricted settings”, then come back.</string>
+    <string name="notify_consent">xrDroid will read every notification on this phone, including messages and sign-in codes Android does not hide, and show it in iOS. Nothing leaves this phone.\n\nAndroid asks you to allow this on the next screen.\n\nIf the switch there is gray, open Android’s App info for xrDroid, tap the ⋮ menu, choose “Allow restricted settings”, then come back.</string>
     <string name="mirror_title">iOS notifications in Android</string>
     <string name="mirror_off">Off. Turn on to show iOS’s notifications on this phone, with their app’s name, icon and buttons.</string>
     <string name="mirror_on">On while iOS runs. Their buttons and replies work here too, and a tap opens the app in iOS.</string>
-    <string name="mirror_denied">On, but Android does not let iDroid show notifications. Allow them in Android’s App info for iDroid.</string>
+    <string name="mirror_denied">On, but Android does not let xrDroid show notifications. Allow them in Android’s App info for xrDroid.</string>
     <string name="mirror_quiet">Silent</string>
 </resources>

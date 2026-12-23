@@ -14,7 +14,7 @@
     <string name="net_consent">Гостевая сеть ещё не проверена. Запустить проверку в %1$s? Она проверит интерфейс, выполнит DNS-разрешение example.com и отправит HTTPS HEAD-запрос к https://example.com/ без cookie, учётных данных или файлов. Сайт увидит ваш публичный IP-адрес.</string>
     <string name="net_run">Запустить проверку</string>
     <string name="net_not_running">Гостевая система не проверена. Запустите выбранную систему и попробуйте снова.</string>
-    <string name="net_unavailable">Нет результата гостевой системы. Проверьте, что гостевая система запущена с текущей версией Помощника iDroid.</string>
+    <string name="net_unavailable">Нет результата гостевой системы. Проверьте, что гостевая система запущена с текущей версией Помощника xrDroid.</string>
     <string name="net_in_progress">Проверка %s…</string>
     <string name="net_busy">Предыдущая проверка ещё выполняется в %s. Попробуйте позже.</string>
     <string name="net_previous">Предыдущая проверка\n\n%s</string>

@@ -41,7 +41,7 @@ which is not installed).
   refuses backboardd's `fixed_frag_lph_cph` pipeline, which restarts iOS when an app is closed
   from the app switcher (#472). Expect the same here until the translator lowers dual-source
   blending; a boot log's `gpu-host:` lines say which pipelines were refused.
-- **Memory.** 8 GB is the amount iDroid recommends.
+- **Memory.** 8 GB is the amount xrDroid recommends.
 
 ## GitHub Actions on a fork
 

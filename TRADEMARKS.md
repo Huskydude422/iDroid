@@ -1,5 +1,8 @@
 # The iDroid name and picture
 
+This repository is xrDroid, a fork of [iDroid](https://github.com/tiann/iDroid) under a name of its
+own. The rules below are the iDroid project's, for its name and picture.
+
 iDroid's code is free software under the GNU GPL, version 3 or later ([LICENSE](LICENSE)).
 The GPL is a copyright license: it lets anyone use, change and pass on the code. It gives
 no right to the project's name and picture. As section 7(e) of the GPL allows, this is an

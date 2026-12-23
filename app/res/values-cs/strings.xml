@@ -14,8 +14,8 @@
     <string name="back">Zpět</string>
     <string name="retry">Zkontrolovat znovu</string>
 
-    <string name="welcome_title">Vítejte v iDroidu</string>
-    <string name="welcome_body">iDroid spouští iOS, operační systém pro iPhone, uvnitř této aplikace.</string>
+    <string name="welcome_title">Vítejte v xrDroidu</string>
+    <string name="welcome_body">xrDroid spouští iOS, operační systém pro iPhone, uvnitř této aplikace.</string>
     <string name="welcome_note">Firmware se stáhne ze serverů Apple a jednou připraví; mezitím můžete aplikaci opustit. Jde o software společnosti Apple: jeho stažením souhlasíte s jeho používáním podle licence Apple.</string>
     <string name="welcome_start">Začít</string>
     <string name="welcome_choose">Vyberte, co chcete spustit. Ostatní systémy lze přidat později v Nastavení.</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">Na telefonech Xiaomi, Redmi a POCO nejprve zapněte <b>Ladění USB (Nastavení zabezpečení)</b> v Možnostech pro vývojáře: bez toho bude poslední příkaz odmítnut.</string>
     <string name="phantom_adb_note">Aplikace nemůže přečíst limit nastavený přes ADB. Restart zařízení jej může vrátit; pokud se iOS po restartu zastaví, spusťte příkazy znovu.</string>
     <string name="battery_item">Optimalizace baterie</string>
-    <string name="battery_off">Vypnuto pro iDroid</string>
+    <string name="battery_off">Vypnuto pro xrDroid</string>
     <string name="battery_on">Zapnuto: Android může zastavit stahování nebo iOS na pozadí</string>
     <string name="battery_allow">Povolit běh na pozadí</string>
-    <string name="vendor_hint">Na některých telefonech (Xiaomi, Huawei, OPPO, vivo…) povolte iDroidu v systémovém nastavení aplikací také automatické spouštění a běh na pozadí.</string>
+    <string name="vendor_hint">Na některých telefonech (Xiaomi, Huawei, OPPO, vivo…) povolte xrDroidu v systémovém nastavení aplikací také automatické spouštění a běh na pozadí.</string>
 
     <string name="firmware_title">Firmware iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) pro %3$s, ze serverů Apple: %4$s ke stažení, pouze části, které iDroid používá.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) pro %3$s, ze serverů Apple: %4$s ke stažení, pouze části, které xrDroid používá.</string>
     <string name="firmware_installed">Firmware je nainstalován.</string>
     <string name="firmware_metered">Toto je účtované připojení (mobilní data?). Stažení má velikost %1$s.</string>
     <string name="firmware_download">Stáhnout</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">První spuštění</string>
-    <string name="first_boot_body">První spuštění iOS sestaví registr aplikací a plochu. Trvá to <b>asi minutu</b>. Další spuštění jsou rychlejší.\n\n• Nechte iDroid otevřený a obrazovku zapnutou. Neodstraňujte jej z nedávných aplikací: mohlo by to přerušit nastavení.\n• Lepší na nabíječce: procesor je silně vytížen.\n• Gesto zpět z levého okraje Androidu funguje jako zpět v iOS. Tlačítka hlasitosti fungují jako na iPhonu.</string>
-    <string name="first_boot_body_mac">První spuštění macOS naběhne do LoginWindow a sestaví desktopovou relaci. Trvá to <b>asi minutu</b>. Další spuštění jsou rychlejší.\n\n• V LoginWindow se přihlaste účtem <b>darwin</b> a počátečním heslem <b>darwin</b>.\n• Dotyk ve výchozím nastavení funguje přímo na obrazovce. Stažením (nebo klepnutím) malého výřezu uprostřed nahoře otevřete lištu Macu a můžete za chodu přepínat mezi nativním dotykem a režimem <b>Trackpad</b> (jedním prstem pohybujete ukazatelem, klepnutím kliknete, podržením půl sekundy a tažením táhnete, dvěma prsty kliknete pravým tlačítkem nebo posouváte).\n• Klávesnici Androidu a modifikační klávesy Macu otevřete z horní lišty nebo plovoucího tlačítka <b>⌨</b> v pravém dolním rohu (lze skrýt v Nastavení).\n• Nechte iDroid otevřený a obrazovku zapnutou. Lepší na nabíječce: procesor je silně vytížen.</string>
+    <string name="first_boot_body">První spuštění iOS sestaví registr aplikací a plochu. Trvá to <b>asi minutu</b>. Další spuštění jsou rychlejší.\n\n• Nechte xrDroid otevřený a obrazovku zapnutou. Neodstraňujte jej z nedávných aplikací: mohlo by to přerušit nastavení.\n• Lepší na nabíječce: procesor je silně vytížen.\n• Gesto zpět z levého okraje Androidu funguje jako zpět v iOS. Tlačítka hlasitosti fungují jako na iPhonu.</string>
+    <string name="first_boot_body_mac">První spuštění macOS naběhne do LoginWindow a sestaví desktopovou relaci. Trvá to <b>asi minutu</b>. Další spuštění jsou rychlejší.\n\n• V LoginWindow se přihlaste účtem <b>darwin</b> a počátečním heslem <b>darwin</b>.\n• Dotyk ve výchozím nastavení funguje přímo na obrazovce. Stažením (nebo klepnutím) malého výřezu uprostřed nahoře otevřete lištu Macu a můžete za chodu přepínat mezi nativním dotykem a režimem <b>Trackpad</b> (jedním prstem pohybujete ukazatelem, klepnutím kliknete, podržením půl sekundy a tažením táhnete, dvěma prsty kliknete pravým tlačítkem nebo posouváte).\n• Klávesnici Androidu a modifikační klávesy Macu otevřete z horní lišty nebo plovoucího tlačítka <b>⌨</b> v pravém dolním rohu (lze skrýt v Nastavení).\n• Nechte xrDroid otevřený a obrazovku zapnutou. Lepší na nabíječce: procesor je silně vytížen.</string>
     <string name="first_boot_start">Spustit iOS</string>
     <string name="first_boot_no_firmware">Firmware ještě není nainstalován.</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">Stahování firmwaru</string>
     <string name="notification_title">Stahování firmwaru iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Instalovat IPA</string>
     <string name="ipa_pick_detail">Vyberte místní soubor .ipa nebo .tipa k instalaci do %1$s</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">Sdílená složka Androidu</string>
-    <string name="folder_detail">Vyberte složku pro přístup jen pro čtení z aplikací iOS a poté se připojte v iDroid Assistant. Stažené kopie zůstanou v iOS.</string>
+    <string name="folder_detail">Vyberte složku pro přístup jen pro čtení z aplikací iOS a poté se připojte v xrDroid Assistant. Stažené kopie zůstanou v iOS.</string>
     <string name="folder_selected">Sdílí se %1$s. Po ukončení sdílení zůstanou stažené kopie v iOS.</string>
     <string name="folder_choose">Vybrat složku</string>
     <string name="folder_stop">Ukončit sdílení</string>
-    <string name="folder_ready">Složka schválena. Připojte se v iDroid Assistant v iOS.</string>
+    <string name="folder_ready">Složka schválena. Připojte se v xrDroid Assistant v iOS.</string>
     <string name="folder_failed">Nelze zachovat přístup ke čtení pro tuto složku</string>
     <string name="share_detail">Spravovat aplikaci iOS pro sdílené soubory IPA a TIPA a přenosy schránky</string>
     <string name="share_detail_pad">Spravovat aplikaci pro iPad k instalaci sdílených souborů IPA a TIPA</string>
-    <string name="helper_install_pad">Nainstalovat iDroid Assistant pro otevírání sdílených souborů IPA a TIPA na iPadu?</string>
-    <string name="helper_remove_pad">Odinstalovat iDroid Assistant a jeho rozšíření pro sdílení na iPadu?</string>
-    <string name="helper_unavailable">Toto sestavení neobsahuje iDroid Assistant.</string>
-    <string name="helper_install_confirm">Nainstalovat iDroid Assistant do iOS? Nahradí iDroid Clip.</string>
-    <string name="helper_remove_confirm">Odinstalovat iDroid Assistant? Tím odstraníte přenosy schránky a rozšíření sdílení v iOS.</string>
+    <string name="helper_install_pad">Nainstalovat xrDroid Assistant pro otevírání sdílených souborů IPA a TIPA na iPadu?</string>
+    <string name="helper_remove_pad">Odinstalovat xrDroid Assistant a jeho rozšíření pro sdílení na iPadu?</string>
+    <string name="helper_unavailable">Toto sestavení neobsahuje xrDroid Assistant.</string>
+    <string name="helper_install_confirm">Nainstalovat xrDroid Assistant do iOS? Nahradí iDroid Clip.</string>
+    <string name="helper_remove_confirm">Odinstalovat xrDroid Assistant? Tím odstraníte přenosy schránky a rozšíření sdílení v iOS.</string>
     <string name="helper_install">Nainstalovat</string>
     <string name="helper_update">Aktualizovat asistenta</string>
     <string name="helper_remove">Odinstalovat</string>
     <string name="helper_offline">Před odinstalováním asistenta spusťte iOS</string>
-    <string name="share_pending">Instalace v iOS. Počkejte na ikonu iDroid.</string>
-    <string name="share_failed">Nelze načíst iDroid Assistant</string>
+    <string name="share_pending">Instalace v iOS. Počkejte na ikonu xrDroid.</string>
+    <string name="share_failed">Nelze načíst xrDroid Assistant</string>
     <string name="ipa_no_picker">Není k dispozici žádný výběr souborů.</string>
     <string name="ipa_invalid_selection">Výběr nelze přečíst. Vyberte místní soubor IPA.</string>
     <string name="ipa_target">Instalovat v iOS</string>
     <string name="ipa_not_ipa">Vyberte soubor IPA nebo TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s není soubor IPA (není to archiv ZIP).</string>
     <string name="ipa_no_payload">%1$s neobsahuje žádnou aplikaci (chybí složka Payload).</string>
-    <string name="ipa_no_ios">Nejprve v iDroidu nastavte iOS.</string>
+    <string name="ipa_no_ios">Nejprve v xrDroidu nastavte iOS.</string>
     <string name="ipa_storage_full">Při rozbalování IPA došlo úložiště. Uvolněte místo a zkuste to znovu.</string>
     <string name="ipa_no_space">Nedostatek úložiště: potřeba %1$s, volné %2$s.</string>
     <string name="ipa_phone_only">Aplikace se instalují na iPhone nebo iPad: nejprve na některý z nich přepněte v Nastavení.</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">Jazyk</string>
     <string name="settings_language_app">Jazyk aplikace</string>
     <string name="settings_language_system">Výchozí systémový</string>
-    <string name="settings_language_note">Rozhraní iDroidu používá tento jazyk.</string>
+    <string name="settings_language_note">Rozhraní xrDroidu používá tento jazyk.</string>
     <string name="settings_language_guest">Jazyk systému hosta</string>
     <string name="settings_language_guest_system">Podle Androidu</string>
     <string name="settings_language_guest_note">Systém hosta použije tento jazyk při příštím spuštění.</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">Systémová gesta Androidu zůstávají aktivní na horním a spodním okraji</string>
     <string name="location_access">Oprávnění k poloze Androidu</string>
     <string name="location_allowed">Povoleno. Každá aplikace také vyžaduje oprávnění v hostovi.</string>
-    <string name="location_denied">Vypnuto. Chcete-li používat polohu v Mapách, otevřete Oprávnění → Poloha a povolte přístup při používání iDroidu.</string>
+    <string name="location_denied">Vypnuto. Chcete-li používat polohu v Mapách, otevřete Oprávnění → Poloha a povolte přístup při používání xrDroidu.</string>
     <string name="settings_audio_effects">Systémové zvukové efekty</string>
     <string name="settings_audio_effects_on">Směrovat zvuk hosta přes běžný mixážní pult, aby mohlo zařízení použít systémové efekty (např. Dolby Atmos / prostorový zvuk, pokud je vaše zařízení a sluchátka podporují), což může zlepšit kvalitu zvuku. Vypněte, pokud zaznamenáte problémy se synchronizací haptiky.</string>
     <string name="settings_audio_effects_off">Cesta s nízkou latencí (výchozí), udržuje vyzvánění a vibrace synchronizované</string>
     <string name="settings_camera">Fotoaparát iPhonu</string>
     <string name="settings_camera_detail">Vypněte pro snížení využití paměti a GPU, když fotoaparát nepotřebujete. Projeví se při příštím spuštění iOS.</string>
-    <string name="bluetooth_permission_off">Chcete-li v iOS objevovat zařízení Bluetooth, povolte Zařízení v okolí v oprávněních aplikace Android pro iDroid a poté v iOS znovu zapněte Bluetooth.</string>
-    <string name="camera_permission_off">Povolte přístup k fotoaparátu v nastavení aplikací Androidu pro iDroid.</string>
+    <string name="bluetooth_permission_off">Chcete-li v iOS objevovat zařízení Bluetooth, povolte Zařízení v okolí v oprávněních aplikace Android pro xrDroid a poté v iOS znovu zapněte Bluetooth.</string>
+    <string name="camera_permission_off">Povolte přístup k fotoaparátu v nastavení aplikací Androidu pro xrDroid.</string>
     <string name="camera_wide">Preferovat ultraširokoúhlý</string>
     <string name="camera_wide_detail">Použít nejširší záběr při příštím otevření zadního fotoaparátu iPhonu. Popisky přiblížení v iOS zůstanou stejné.</string>
     <string name="settings_pip">Obraz v obraze</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">Nepodařilo se smazat celý systém.</string>
     <string name="settings_delete_system_installing">Aplikace se právě instaluje. Zkuste to znovu po dokončení.</string>
     <string name="settings_shutdown_all">Vypnout všechny instance</string>
-    <string name="settings_shutdown_all_detail">Zastavit všechny běžící systémy iDroid a zavřít aplikaci pro uvolnění paměti</string>
+    <string name="settings_shutdown_all_detail">Zastavit všechny běžící systémy xrDroid a zavřít aplikaci pro uvolnění paměti</string>
     <string name="settings_shutdown_all_confirm">Vypnout všechny instance?</string>
-    <string name="settings_shutdown_all_confirm_detail">Všechny běžící systémy iDroid se zastaví a aplikace se zavře. Nainstalované aplikace a data zůstanou.</string>
+    <string name="settings_shutdown_all_confirm_detail">Všechny běžící systémy xrDroid se zastaví a aplikace se zavře. Nainstalované aplikace a data zůstanou.</string>
     <string name="settings_shutdown_all_action">Vypnout</string>
     <string name="settings_mac_touch">Dotykový vstup macOS</string>
     <string name="settings_mac_touchscreen">Nativní dotyková obrazovka</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">Shromažďování protokolů…</string>
     <string name="logs_failed">Protokoly se nepodařilo shromáždit: %1$s</string>
     <string name="settings_licenses">Licence</string>
-    <string name="about_body">iDroid spouští systém iPhonu, iOS, uvnitř aplikace pro Android přímo na procesoru tohoto zařízení.</string>
+    <string name="about_body">xrDroid spouští systém iPhonu, iOS, uvnitř aplikace pro Android přímo na procesoru tohoto zařízení.</string>
     <string name="about_site">Webové stránky</string>
     <string name="about_source">Zdrojový kód</string>
     <string name="about_releases">Všechna vydání</string>
-    <string name="about_firmware">Firmware iOS je software společnosti Apple stažený ze serverů Apple a používaný pod licencí Apple; iDroid žádný neobsahuje. iDroid není spojen se společností Apple ani Google.</string>
+    <string name="about_firmware">Firmware iOS je software společnosti Apple stažený ze serverů Apple a používaný pod licencí Apple; xrDroid žádný neobsahuje. xrDroid není spojen se společností Apple ani Google.</string>
     <string name="about_trademark">Název iDroid a jeho obrázek patří projektu: licence kódu k nim neuděluje žádná práva (TRADEMARKS.md ve zdrojovém kódu).</string>
-    <string name="licenses_body">iDroid je svobodný software: můžete jej šířit a upravovat pod licencí GNU General Public License verze 3 nebo (podle vašeho uvážení) jakékoli novější verze. Poskytuje se bez jakékoli záruky.</string>
+    <string name="licenses_body">xrDroid je svobodný software: můžete jej šířit a upravovat pod licencí GNU General Public License verze 3 nebo (podle vašeho uvážení) jakékoli novější verze. Poskytuje se bez jakékoli záruky.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Upozornění k součástem</string>
     <string name="licenses_components">Součásti třetích stran</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">Stáhnout a nainstalovat nástroje Procursus CLI, dpkg/apt a Sileo do /var/jb</string>
     <string name="settings_sileo_confirm">Povolit Sileo?</string>
     <string name="settings_sileo_enable">Povolit</string>
-    <string name="settings_sileo_warning">Pouze pro vzdělávací účely. Sileo je ve výchozím nastavení vypnuto. Sileo a bootstrap Procursus nejsou součástí iDroidu: povolením se stáhnou (asi 23 MB) ze svých projektů (github.com/Sileo a apt.procurs.us) pod vlastními licencemi a při příštím spuštění se nainstalují. Opětovné povolení použije stávající prostředí bez obnovení odebraných balíčků. Instalujte pouze důvěryhodné balíčky. Mohou spouštět skripty a upravovat soubory hosta.\n\nVkládání tweaků vyžaduje vlastní přepínač a nainstalovaný injektor. Vypnutí Silea zachová nainstalované balíčky a ikony.</string>
+    <string name="settings_sileo_warning">Pouze pro vzdělávací účely. Sileo je ve výchozím nastavení vypnuto. Sileo a bootstrap Procursus nejsou součástí xrDroidu: povolením se stáhnou (asi 23 MB) ze svých projektů (github.com/Sileo a apt.procurs.us) pod vlastními licencemi a při příštím spuštění se nainstalují. Opětovné povolení použije stávající prostředí bez obnovení odebraných balíčků. Instalujte pouze důvěryhodné balíčky. Mohou spouštět skripty a upravovat soubory hosta.\n\nVkládání tweaků vyžaduje vlastní přepínač a nainstalovaný injektor. Vypnutí Silea zachová nainstalované balíčky a ikony.</string>
     <string name="settings_sileo_downloading">Stahování Silea a bootstrapu Procursus… %1$d%%</string>
     <string name="settings_sileo_download_failed">Sileo a bootstrap Procursus se nepodařilo stáhnout. Sileo zůstává vypnuté.\n\n%1$s</string>
     <string name="settings_tweaks">Povolit vkládání tweaků</string>
     <string name="settings_tweaks_detail">Načíst nainstalované tweaky do SpringBoardu, aplikací hosta a systémových démonů, které uvádějí, při příštím spuštění</string>
     <string name="settings_tweaks_confirm">Povolit vkládání tweaků?</string>
     <string name="settings_tweaks_enable">Povolit vkládání</string>
-    <string name="settings_tweaks_warning">Ve výchozím nastavení vypnuto. Toto nastavení se projeví při příštím spuštění a načte tweaky pouze tehdy, jsou-li nainstalovány kompatibilní injektor a tweaky. Tweaky běží uvnitř SpringBoardu, aplikací hosta a systémových démonů, které uvádějí. Mohou číst nebo měnit data hosta, způsobovat pády nebo bránit spuštění systému hosta. Instalujte pouze tweaky, kterým důvěřujete a které podporují tuto verzi iOS.\n\nPo opakovaných pádech SpringBoardu se jej iDroid pokusí spustit bez tweaků a zobrazí upozornění na nouzový režim; to však nemusí opravit každé selhání. Pro obnovení tento přepínač vypněte a restartujte systém hosta, poté problematický tweak odeberte v Sileu. Vypnutí přepínače neodinstaluje balíčky ani nevrátí jejich změny.</string>
+    <string name="settings_tweaks_warning">Ve výchozím nastavení vypnuto. Toto nastavení se projeví při příštím spuštění a načte tweaky pouze tehdy, jsou-li nainstalovány kompatibilní injektor a tweaky. Tweaky běží uvnitř SpringBoardu, aplikací hosta a systémových démonů, které uvádějí. Mohou číst nebo měnit data hosta, způsobovat pády nebo bránit spuštění systému hosta. Instalujte pouze tweaky, kterým důvěřujete a které podporují tuto verzi iOS.\n\nPo opakovaných pádech SpringBoardu se jej xrDroid pokusí spustit bez tweaků a zobrazí upozornění na nouzový režim; to však nemusí opravit každé selhání. Pro obnovení tento přepínač vypněte a restartujte systém hosta, poté problematický tweak odeberte v Sileu. Vypnutí přepínače neodinstaluje balíčky ani nevrátí jejich změny.</string>
     <string name="safemode_channel">Upozornění nouzového režimu</string>
     <string name="safemode_title">Spuštěno v nouzovém režimu</string>
     <string name="safemode_body_culprit">SpringBoard opakovaně spadl se zapnutými tweaky, takže byly tweaky dočasně zakázány.\n\nPodezřelý tweak: %1$s\n\nOtevřete Sileo a tento tweak odeberte.</string>

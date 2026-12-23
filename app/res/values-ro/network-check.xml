@@ -13,7 +13,7 @@
     <string name="net_consent">Rețeaua sistemului oaspete nu a fost testată încă. Rulezi o verificare în %1$s? Aceasta va verifica interfața, va rezolva example.com și va trimite o cerere HTTPS HEAD către https://example.com/ fără cookie-uri, date de autentificare sau fișiere. Site-ul îți poate vedea adresa IP publică.</string>
     <string name="net_run">Rulează verificarea</string>
     <string name="net_not_running">Sistemul oaspete nu a fost testat. Pornește sistemul selectat și încearcă din nou.</string>
-    <string name="net_unavailable">Niciun rezultat de la sistemul oaspete. Verifică dacă acesta rulează versiunea curentă a aplicației auxiliare iDroid.</string>
+    <string name="net_unavailable">Niciun rezultat de la sistemul oaspete. Verifică dacă acesta rulează versiunea curentă a aplicației auxiliare xrDroid.</string>
     <string name="net_in_progress">Se verifică %s…</string>
     <string name="net_busy">O verificare anterioară încă rulează în %s. Încearcă din nou mai târziu.</string>
     <string name="net_previous">Verificarea anterioară\n\n%s</string>

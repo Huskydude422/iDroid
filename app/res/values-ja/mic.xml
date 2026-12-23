@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">マイク</string>
     <string name="mic_disabled">オフ · iOS には無音が届きます。</string>
-    <string name="mic_enabled">オン · iDroid にフォーカスがある間だけ、iOS に音声が届きます。</string>
-    <string name="mic_denied">Android の設定で iDroid にマイクの使用を許可してから、ここに戻ってマイクをオンにしてください。</string>
+    <string name="mic_enabled">オン · xrDroid にフォーカスがある間だけ、iOS に音声が届きます。</string>
+    <string name="mic_denied">Android の設定で xrDroid にマイクの使用を許可してから、ここに戻ってマイクをオンにしてください。</string>
     <string name="mic_revoked">オンですが、録音の権限がありません。タップしてオフにします。</string>
 </resources>

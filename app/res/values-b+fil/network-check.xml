@@ -13,7 +13,7 @@
     <string name="net_consent">Hindi pa nasusubukan ang guest network. Magsagawa ng pagsusuri sa loob ng %1$s? Susuriin nito ang interface, ire-resolve ang example.com at magpapadala ng HTTPS HEAD request sa https://example.com/ nang walang cookies, kredensyal o file. Maaaring makita ng site ang iyong pampublikong IP address.</string>
     <string name="net_run">Magsagawa ng pagsusuri</string>
     <string name="net_not_running">Hindi nasubukan ang guest. Simulan ang napiling system at subukan muli.</string>
-    <string name="net_unavailable">Walang resulta mula sa guest. Tiyaking pinapatakbo ng guest ang kasalukuyang bersyon ng iDroid helper.</string>
+    <string name="net_unavailable">Walang resulta mula sa guest. Tiyaking pinapatakbo ng guest ang kasalukuyang bersyon ng xrDroid helper.</string>
     <string name="net_in_progress">Sinusuri ang %s…</string>
     <string name="net_busy">May naunang pagsusuri pang tumatakbo sa %s. Subukan muli mamaya.</string>
     <string name="net_previous">Nakaraang pagsusuri\n\n%s</string>

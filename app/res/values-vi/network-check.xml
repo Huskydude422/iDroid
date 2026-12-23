@@ -13,7 +13,7 @@
     <string name="net_consent">Chưa kiểm tra mạng hệ thống khách. Chạy kiểm tra bên trong %1$s? Quá trình sẽ kiểm tra giao diện mạng, phân giải example.com và gửi yêu cầu HTTPS HEAD tới https://example.com/ không kèm cookie, thông tin đăng nhập hay tệp tin. Trang web sẽ thấy địa chỉ IP công khai của bạn.</string>
     <string name="net_run">Chạy kiểm tra</string>
     <string name="net_not_running">Chưa kiểm tra hệ thống khách. Hãy khởi động hệ thống đã chọn rồi thử lại.</string>
-    <string name="net_unavailable">Không có kết quả từ hệ thống khách. Hãy kiểm tra hệ thống khách đang chạy phiên bản mới nhất của trình trợ giúp iDroid.</string>
+    <string name="net_unavailable">Không có kết quả từ hệ thống khách. Hãy kiểm tra hệ thống khách đang chạy phiên bản mới nhất của trình trợ giúp xrDroid.</string>
     <string name="net_in_progress">Đang kiểm tra %s…</string>
     <string name="net_busy">Đang có lượt kiểm tra khác chạy trong %s. Vui lòng thử lại sau.</string>
     <string name="net_previous">Lần kiểm tra trước\n\n%s</string>

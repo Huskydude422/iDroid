@@ -13,7 +13,7 @@
     <string name="net_consent">Гостьову мережу ще не перевірено. Виконати перевірку всередині %1$s? Вона перевірить інтерфейс, розв’яже example.com і надішле HTTPS HEAD-запит на https://example.com/ без файлів cookie, облікових даних чи файлів. Сайт побачить вашу публічну IP-адресу.</string>
     <string name="net_run">Запустити перевірку</string>
     <string name="net_not_running">Гостьову систему не перевірено. Запустіть вибрану систему та повторіть спробу.</string>
-    <string name="net_unavailable">Немає результату від гостьової системи. Переконайтеся, що в ній працює актуальна версія помічника iDroid.</string>
+    <string name="net_unavailable">Немає результату від гостьової системи. Переконайтеся, що в ній працює актуальна версія помічника xrDroid.</string>
     <string name="net_in_progress">Перевірка %s…</string>
     <string name="net_busy">Попередня перевірка ще триває в %s. Спробуйте пізніше.</string>
     <string name="net_previous">Попередня перевірка\n\n%s</string>

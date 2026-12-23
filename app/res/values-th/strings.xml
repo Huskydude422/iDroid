@@ -14,8 +14,8 @@
     <string name="back">ย้อนกลับ</string>
     <string name="retry">ตรวจสอบอีกครั้ง</string>
 
-    <string name="welcome_title">ยินดีต้อนรับสู่ iDroid</string>
-    <string name="welcome_body">iDroid รัน iOS ซึ่งเป็นระบบปฏิบัติการสำหรับ iPhone ภายในแอปนี้</string>
+    <string name="welcome_title">ยินดีต้อนรับสู่ xrDroid</string>
+    <string name="welcome_body">xrDroid รัน iOS ซึ่งเป็นระบบปฏิบัติการสำหรับ iPhone ภายในแอปนี้</string>
     <string name="welcome_note">เฟิร์มแวร์จะถูกดาวน์โหลดจากเซิร์ฟเวอร์ของ Apple และเตรียมไว้เพียงครั้งเดียว คุณสามารถออกจากแอปได้ระหว่างนี้ โดยเป็นซอฟต์แวร์ของ Apple: การดาวน์โหลดถือว่าคุณตกลงที่จะใช้งานภายใต้ใบอนุญาตของ Apple</string>
     <string name="welcome_start">เริ่ม</string>
     <string name="welcome_choose">เลือกสิ่งที่ต้องการรัน ระบบอื่นสามารถเพิ่มได้ภายหลังในการตั้งค่า</string>
@@ -88,13 +88,13 @@
     <string name="phantom_adb_xiaomi">บนโทรศัพท์ Xiaomi, Redmi และ POCO ให้เปิด <b>การแก้ไขข้อบกพร่อง USB (การตั้งค่าความปลอดภัย)</b> ในตัวเลือกสำหรับนักพัฒนาก่อน มิฉะนั้นคำสั่งสุดท้ายจะถูกปฏิเสธ</string>
     <string name="phantom_adb_note">แอปไม่สามารถอ่านขีดจำกัดที่ ADB ตั้งไว้ได้ การรีสตาร์ทอุปกรณ์อาจยกเลิกการตั้งค่านี้ หาก iOS หยุดหลังรีสตาร์ท ให้รันคำสั่งอีกครั้ง</string>
     <string name="battery_item">การเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_off">ปิดสำหรับ iDroid</string>
+    <string name="battery_off">ปิดสำหรับ xrDroid</string>
     <string name="battery_on">เปิด: Android อาจหยุดการดาวน์โหลดหรือ iOS ในเบื้องหลัง</string>
     <string name="battery_allow">อนุญาตให้ทำงานเบื้องหลัง</string>
-    <string name="vendor_hint">บนโทรศัพท์บางรุ่น (Xiaomi, Huawei, OPPO, vivo…) โปรดอนุญาตให้ iDroid เริ่มทำงานอัตโนมัติและทำงานเบื้องหลังในการตั้งค่าแอปของระบบด้วย</string>
+    <string name="vendor_hint">บนโทรศัพท์บางรุ่น (Xiaomi, Huawei, OPPO, vivo…) โปรดอนุญาตให้ xrDroid เริ่มทำงานอัตโนมัติและทำงานเบื้องหลังในการตั้งค่าแอปของระบบด้วย</string>
 
     <string name="firmware_title">เฟิร์มแวร์ iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) สำหรับ %3$s จากเซิร์ฟเวอร์ของ Apple: ดาวน์โหลด %4$s เฉพาะส่วนที่ iDroid ใช้งาน</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) สำหรับ %3$s จากเซิร์ฟเวอร์ของ Apple: ดาวน์โหลด %4$s เฉพาะส่วนที่ xrDroid ใช้งาน</string>
     <string name="firmware_installed">ติดตั้งเฟิร์มแวร์แล้ว</string>
     <string name="firmware_metered">นี่คือการเชื่อมต่อแบบคิดค่าบริการตามปริมาณข้อมูล (ข้อมูลมือถือ?) ขนาดดาวน์โหลดคือ %1$s</string>
     <string name="firmware_download">ดาวน์โหลด</string>
@@ -137,8 +137,8 @@
 
 
     <string name="first_boot_title">การเริ่มครั้งแรก</string>
-    <string name="first_boot_body">การเริ่ม iOS ครั้งแรกจะสร้างรีจิสทรีแอปและหน้าจอโฮม ใช้เวลา<b>ประมาณหนึ่งนาที</b> การเริ่มครั้งถัดไปจะเร็วขึ้น\n\n• เปิด iDroid และหน้าจอค้างไว้ อย่าปัดออกจากแอปล่าสุด เพราะอาจขัดจังหวะการตั้งค่า\n• แนะนำให้เสียบชาร์จไว้ เนื่องจากใช้งานโปรเซสเซอร์หนัก\n• ท่าทางย้อนกลับของ Android จากขอบซ้ายคือปุ่มย้อนกลับของ iOS ปุ่มปรับระดับเสียงคือปุ่มของ iPhone</string>
-    <string name="first_boot_body_mac">การเริ่ม macOS ครั้งแรกจะบูตเข้าสู่ LoginWindow และสร้างเซสชันเดสก์ท็อป ใช้เวลา<b>ประมาณหนึ่งนาที</b> การเริ่มครั้งถัดไปจะเร็วขึ้น\n\n• ลงชื่อเข้าใช้ที่ LoginWindow ด้วยบัญชี <b>darwin</b> และรหัสผ่านเริ่มต้น <b>darwin</b>\n• การสัมผัสใช้งานบนหน้าจอได้โดยตรงตามค่าเริ่มต้น ดึงลง (หรือแตะ) แถบรอยบากเล็กๆ ด้านบนตรงกลางเพื่อเปิดแถบ Mac และสลับระหว่างโหมดสัมผัสเนทีฟกับโหมด<b>แทร็กแพด</b>ได้ทันที (นิ้วเดียวเลื่อนตัวชี้ แตะเพื่อคลิก กดค้างครึ่งวินาทีแล้วเลื่อนเพื่อลาก สองนิ้วเพื่อคลิกขวาหรือสกรอลล์)\n• เปิดแป้นพิมพ์ Android และปุ่มตัวปรับแต่งของ Mac จากแถบด้านบนหรือปุ่มลอย <b>⌨</b> ที่มุมขวาล่าง (สามารถซ่อนได้ในการตั้งค่า)\n• เปิด iDroid และหน้าจอค้างไว้ แนะนำให้เสียบชาร์จไว้ เนื่องจากใช้งานโปรเซสเซอร์หนัก</string>
+    <string name="first_boot_body">การเริ่ม iOS ครั้งแรกจะสร้างรีจิสทรีแอปและหน้าจอโฮม ใช้เวลา<b>ประมาณหนึ่งนาที</b> การเริ่มครั้งถัดไปจะเร็วขึ้น\n\n• เปิด xrDroid และหน้าจอค้างไว้ อย่าปัดออกจากแอปล่าสุด เพราะอาจขัดจังหวะการตั้งค่า\n• แนะนำให้เสียบชาร์จไว้ เนื่องจากใช้งานโปรเซสเซอร์หนัก\n• ท่าทางย้อนกลับของ Android จากขอบซ้ายคือปุ่มย้อนกลับของ iOS ปุ่มปรับระดับเสียงคือปุ่มของ iPhone</string>
+    <string name="first_boot_body_mac">การเริ่ม macOS ครั้งแรกจะบูตเข้าสู่ LoginWindow และสร้างเซสชันเดสก์ท็อป ใช้เวลา<b>ประมาณหนึ่งนาที</b> การเริ่มครั้งถัดไปจะเร็วขึ้น\n\n• ลงชื่อเข้าใช้ที่ LoginWindow ด้วยบัญชี <b>darwin</b> และรหัสผ่านเริ่มต้น <b>darwin</b>\n• การสัมผัสใช้งานบนหน้าจอได้โดยตรงตามค่าเริ่มต้น ดึงลง (หรือแตะ) แถบรอยบากเล็กๆ ด้านบนตรงกลางเพื่อเปิดแถบ Mac และสลับระหว่างโหมดสัมผัสเนทีฟกับโหมด<b>แทร็กแพด</b>ได้ทันที (นิ้วเดียวเลื่อนตัวชี้ แตะเพื่อคลิก กดค้างครึ่งวินาทีแล้วเลื่อนเพื่อลาก สองนิ้วเพื่อคลิกขวาหรือสกรอลล์)\n• เปิดแป้นพิมพ์ Android และปุ่มตัวปรับแต่งของ Mac จากแถบด้านบนหรือปุ่มลอย <b>⌨</b> ที่มุมขวาล่าง (สามารถซ่อนได้ในการตั้งค่า)\n• เปิด xrDroid และหน้าจอค้างไว้ แนะนำให้เสียบชาร์จไว้ เนื่องจากใช้งานโปรเซสเซอร์หนัก</string>
     <string name="first_boot_start">เริ่ม iOS</string>
     <string name="first_boot_no_firmware">ยังไม่ได้ติดตั้งเฟิร์มแวร์</string>
 
@@ -148,37 +148,37 @@
 
     <string name="notification_channel">ดาวน์โหลดเฟิร์มแวร์</string>
     <string name="notification_title">กำลังดาวน์โหลดเฟิร์มแวร์ iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to xrDroid or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">ติดตั้ง IPA</string>
     <string name="ipa_pick_detail">เลือกไฟล์ .ipa หรือ .tipa ในเครื่องเพื่อติดตั้งใน %1$s</string>
-    <string name="share_install">iDroid Assistant</string>
+    <string name="share_install">xrDroid Assistant</string>
     <string name="folder_title">โฟลเดอร์ Android ที่แชร์</string>
-    <string name="folder_detail">เลือกโฟลเดอร์เพื่อให้แอป iOS อ่านได้อย่างเดียว จากนั้นเชื่อมต่อใน iDroid Assistant สำเนาที่ดาวน์โหลดจะยังคงอยู่ใน iOS</string>
+    <string name="folder_detail">เลือกโฟลเดอร์เพื่อให้แอป iOS อ่านได้อย่างเดียว จากนั้นเชื่อมต่อใน xrDroid Assistant สำเนาที่ดาวน์โหลดจะยังคงอยู่ใน iOS</string>
     <string name="folder_selected">กำลังแชร์ %1$s สำเนาที่ดาวน์โหลดจะยังคงอยู่ใน iOS เมื่อหยุดแชร์</string>
     <string name="folder_choose">เลือกโฟลเดอร์</string>
     <string name="folder_stop">หยุดแชร์</string>
-    <string name="folder_ready">อนุมัติโฟลเดอร์แล้ว เชื่อมต่อใน iDroid Assistant ใน iOS</string>
+    <string name="folder_ready">อนุมัติโฟลเดอร์แล้ว เชื่อมต่อใน xrDroid Assistant ใน iOS</string>
     <string name="folder_failed">ไม่สามารถคงสิทธิ์การอ่านโฟลเดอร์นี้ได้</string>
     <string name="share_detail">จัดการแอป iOS สำหรับไฟล์ IPA และ TIPA ที่แชร์และการถ่ายโอนคลิปบอร์ด</string>
     <string name="share_detail_pad">จัดการแอป iPad สำหรับติดตั้งไฟล์ IPA และ TIPA ที่แชร์</string>
-    <string name="helper_install_pad">ติดตั้ง iDroid Assistant เพื่อเปิดไฟล์ IPA และ TIPA ที่แชร์บน iPad หรือไม่</string>
-    <string name="helper_remove_pad">ถอนการติดตั้ง iDroid Assistant และส่วนขยายการแชร์ของ iPad หรือไม่</string>
-    <string name="helper_unavailable">บิลด์นี้ไม่มี iDroid Assistant</string>
-    <string name="helper_install_confirm">ติดตั้ง iDroid Assistant ใน iOS หรือไม่ โดยจะแทนที่ iDroid Clip</string>
-    <string name="helper_remove_confirm">ถอนการติดตั้ง iDroid Assistant หรือไม่ การดำเนินการนี้จะลบการถ่ายโอนคลิปบอร์ดและส่วนขยายการแชร์ของ iOS</string>
+    <string name="helper_install_pad">ติดตั้ง xrDroid Assistant เพื่อเปิดไฟล์ IPA และ TIPA ที่แชร์บน iPad หรือไม่</string>
+    <string name="helper_remove_pad">ถอนการติดตั้ง xrDroid Assistant และส่วนขยายการแชร์ของ iPad หรือไม่</string>
+    <string name="helper_unavailable">บิลด์นี้ไม่มี xrDroid Assistant</string>
+    <string name="helper_install_confirm">ติดตั้ง xrDroid Assistant ใน iOS หรือไม่ โดยจะแทนที่ iDroid Clip</string>
+    <string name="helper_remove_confirm">ถอนการติดตั้ง xrDroid Assistant หรือไม่ การดำเนินการนี้จะลบการถ่ายโอนคลิปบอร์ดและส่วนขยายการแชร์ของ iOS</string>
     <string name="helper_install">ติดตั้ง</string>
     <string name="helper_update">อัปเดตตัวช่วย</string>
     <string name="helper_remove">ถอนการติดตั้ง</string>
     <string name="helper_offline">เริ่ม iOS ก่อนถอนการติดตั้งตัวช่วย</string>
-    <string name="share_pending">กำลังติดตั้งใน iOS โปรดรอไอคอน iDroid</string>
-    <string name="share_failed">ไม่สามารถโหลด iDroid Assistant ได้</string>
+    <string name="share_pending">กำลังติดตั้งใน iOS โปรดรอไอคอน xrDroid</string>
+    <string name="share_failed">ไม่สามารถโหลด xrDroid Assistant ได้</string>
     <string name="ipa_no_picker">ไม่มีตัวเลือกไฟล์</string>
     <string name="ipa_invalid_selection">ไม่สามารถอ่านรายการที่เลือกได้ โปรดเลือกไฟล์ IPA ในเครื่อง</string>
     <string name="ipa_target">ติดตั้งใน iOS</string>
     <string name="ipa_not_ipa">เลือกไฟล์ IPA หรือ TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s ไม่ใช่ไฟล์ IPA (ไม่ใช่ไฟล์บีบอัด ZIP)</string>
     <string name="ipa_no_payload">%1$s ไม่มีแอปอยู่ภายใน (ไม่มีโฟลเดอร์ Payload)</string>
-    <string name="ipa_no_ios">ตั้งค่า iOS ใน iDroid ก่อน</string>
+    <string name="ipa_no_ios">ตั้งค่า iOS ใน xrDroid ก่อน</string>
     <string name="ipa_storage_full">พื้นที่เก็บข้อมูลเต็มขณะแตกไฟล์ IPA โปรดเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง</string>
     <string name="ipa_no_space">พื้นที่เก็บข้อมูลไม่เพียงพอ: ต้องการ %1$s, ว่าง %2$s</string>
     <string name="ipa_phone_only">แอปจะถูกติดตั้งบน iPhone หรือ iPad: โปรดสลับไปใช้อุปกรณ์ใดอุปกรณ์หนึ่งในการตั้งค่าก่อน</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">ภาษา</string>
     <string name="settings_language_app">ภาษาของแอป</string>
     <string name="settings_language_system">ค่าเริ่มต้นของระบบ</string>
-    <string name="settings_language_note">อินเทอร์เฟซของ iDroid ใช้ภาษานี้</string>
+    <string name="settings_language_note">อินเทอร์เฟซของ xrDroid ใช้ภาษานี้</string>
     <string name="settings_language_guest">ภาษาของระบบเกสต์</string>
     <string name="settings_language_guest_system">ตาม Android</string>
     <string name="settings_language_guest_note">ระบบเกสต์จะใช้ภาษานี้ในการบูตครั้งถัดไป</string>
@@ -253,14 +253,14 @@
     <string name="settings_pin_screen_off">ท่าทางระบบของ Android ยังคงใช้งานได้ที่ขอบบนและขอบล่าง</string>
     <string name="location_access">สิทธิ์ตำแหน่งที่ตั้งของ Android</string>
     <string name="location_allowed">อนุญาตแล้ว แต่ละแอปต้องได้รับสิทธิ์ภายในระบบเกสต์ด้วย</string>
-    <string name="location_denied">ปิดอยู่ หากต้องการใช้ตำแหน่งที่ตั้งในแอปแผนที่ ให้เปิด สิทธิ์ → ตำแหน่งที่ตั้ง และอนุญาตการเข้าถึงขณะใช้งาน iDroid</string>
+    <string name="location_denied">ปิดอยู่ หากต้องการใช้ตำแหน่งที่ตั้งในแอปแผนที่ ให้เปิด สิทธิ์ → ตำแหน่งที่ตั้ง และอนุญาตการเข้าถึงขณะใช้งาน xrDroid</string>
     <string name="settings_audio_effects">เอฟเฟกต์เสียงของระบบ</string>
     <string name="settings_audio_effects_on">ส่งเสียงระบบเกสต์ผ่านมิกเซอร์ปกติเพื่อให้อุปกรณ์สามารถใช้เอฟเฟกต์ของระบบได้ (เช่น Dolby Atmos / เสียงรอบทิศทาง หากอุปกรณ์และหูฟังของคุณรองรับ) ซึ่งอาจช่วยปรับปรุงคุณภาพเสียง ปิดใช้งานหากพบปัญหาการซิงค์การสั่น</string>
     <string name="settings_audio_effects_off">เส้นทางความหน่วงต่ำ (ค่าเริ่มต้น) รักษาให้เสียงเรียกเข้าและการสั่นตรงกัน</string>
     <string name="settings_camera">กล้อง iPhone</string>
     <string name="settings_camera_detail">ปิดใช้งานเพื่อลดการใช้หน่วยความจำและ GPU เมื่อไม่ต้องการใช้กล้อง มีผลเมื่อเริ่ม iOS ครั้งถัดไป</string>
-    <string name="bluetooth_permission_off">หากต้องการค้นหาอุปกรณ์ Bluetooth ใน iOS โปรดอนุญาตอุปกรณ์ใกล้เคียงในการตั้งค่าสิทธิ์แอป Android สำหรับ iDroid จากนั้นเปิด Bluetooth อีกครั้งใน iOS</string>
-    <string name="camera_permission_off">อนุญาตการเข้าถึงกล้องในการตั้งค่าแอป Android ของ iDroid</string>
+    <string name="bluetooth_permission_off">หากต้องการค้นหาอุปกรณ์ Bluetooth ใน iOS โปรดอนุญาตอุปกรณ์ใกล้เคียงในการตั้งค่าสิทธิ์แอป Android สำหรับ xrDroid จากนั้นเปิด Bluetooth อีกครั้งใน iOS</string>
+    <string name="camera_permission_off">อนุญาตการเข้าถึงกล้องในการตั้งค่าแอป Android ของ xrDroid</string>
     <string name="camera_wide">เลือกใช้เลนส์อัลตราไวด์</string>
     <string name="camera_wide_detail">ใช้มุมมองที่กว้างที่สุดเมื่อเปิดกล้องหลัง iPhone ครั้งถัดไป ป้ายกำกับซูมใน iOS จะยังคงเดิม</string>
     <string name="settings_pip">ภาพซ้อนภาพ</string>
@@ -293,9 +293,9 @@
     <string name="settings_delete_system_failed">ไม่สามารถลบระบบทั้งหมดได้</string>
     <string name="settings_delete_system_installing">กำลังติดตั้งแอปอยู่ โปรดลองอีกครั้งเมื่อเสร็จสิ้น</string>
     <string name="settings_shutdown_all">ปิดเครื่องทุกอินสแตนซ์</string>
-    <string name="settings_shutdown_all_detail">หยุดทุกระบบ iDroid ที่กำลังทำงานและปิดแอปเพื่อคืนหน่วยความจำ</string>
+    <string name="settings_shutdown_all_detail">หยุดทุกระบบ xrDroid ที่กำลังทำงานและปิดแอปเพื่อคืนหน่วยความจำ</string>
     <string name="settings_shutdown_all_confirm">ปิดเครื่องทุกอินสแตนซ์หรือไม่</string>
-    <string name="settings_shutdown_all_confirm_detail">ทุกระบบ iDroid ที่กำลังทำงานจะหยุดและแอปจะปิดตัวลง แอปและข้อมูลที่ติดตั้งไว้จะยังคงอยู่</string>
+    <string name="settings_shutdown_all_confirm_detail">ทุกระบบ xrDroid ที่กำลังทำงานจะหยุดและแอปจะปิดตัวลง แอปและข้อมูลที่ติดตั้งไว้จะยังคงอยู่</string>
     <string name="settings_shutdown_all_action">ปิดเครื่อง</string>
     <string name="settings_mac_touch">อินพุตสัมผัสของ macOS</string>
     <string name="settings_mac_touchscreen">หน้าจอสัมผัสเนทีฟ</string>
@@ -340,13 +340,13 @@
     <string name="logs_collecting">กำลังรวบรวมบันทึก…</string>
     <string name="logs_failed">ไม่สามารถรวบรวมบันทึกได้: %1$s</string>
     <string name="settings_licenses">ใบอนุญาต</string>
-    <string name="about_body">iDroid รันระบบของ iPhone ซึ่งก็คือ iOS ภายในแอป Android โดยตรงบนโปรเซสเซอร์ของอุปกรณ์นี้</string>
+    <string name="about_body">xrDroid รันระบบของ iPhone ซึ่งก็คือ iOS ภายในแอป Android โดยตรงบนโปรเซสเซอร์ของอุปกรณ์นี้</string>
     <string name="about_site">เว็บไซต์</string>
     <string name="about_source">ซอร์สโค้ด</string>
     <string name="about_releases">รีลีสทั้งหมด</string>
-    <string name="about_firmware">เฟิร์มแวร์ iOS เป็นซอฟต์แวร์ของ Apple ที่ดาวน์โหลดจากเซิร์ฟเวอร์ของ Apple และใช้งานภายใต้ใบอนุญาตของ Apple; iDroid ไม่มีส่วนใดของเฟิร์มแวร์อยู่ภายใน iDroid ไม่มีส่วนเกี่ยวข้องกับ Apple หรือ Google</string>
+    <string name="about_firmware">เฟิร์มแวร์ iOS เป็นซอฟต์แวร์ของ Apple ที่ดาวน์โหลดจากเซิร์ฟเวอร์ของ Apple และใช้งานภายใต้ใบอนุญาตของ Apple; xrDroid ไม่มีส่วนใดของเฟิร์มแวร์อยู่ภายใน xrDroid ไม่มีส่วนเกี่ยวข้องกับ Apple หรือ Google</string>
     <string name="about_trademark">ชื่อ iDroid และรูปภาพเป็นของโครงการ: ใบอนุญาตของโค้ดไม่ได้ให้สิทธิ์ใดๆ ในสิ่งเหล่านี้ (ดู TRADEMARKS.md ในซอร์สโค้ด)</string>
-    <string name="licenses_body">iDroid เป็นซอฟต์แวร์เสรี: คุณสามารถเผยแพร่ต่อและแก้ไขได้ภายใต้ใบอนุญาตสาธารณะทั่วไปของ GNU เวอร์ชัน 3 หรือ (ตามที่คุณเลือก) เวอร์ชันใดๆ ที่ใหม่กว่า โดยไม่มีการรับประกันใดๆ</string>
+    <string name="licenses_body">xrDroid เป็นซอฟต์แวร์เสรี: คุณสามารถเผยแพร่ต่อและแก้ไขได้ภายใต้ใบอนุญาตสาธารณะทั่วไปของ GNU เวอร์ชัน 3 หรือ (ตามที่คุณเลือก) เวอร์ชันใดๆ ที่ใหม่กว่า โดยไม่มีการรับประกันใดๆ</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">ประกาศของส่วนประกอบต่างๆ</string>
     <string name="licenses_components">ส่วนประกอบจากผู้อื่น</string>
@@ -406,14 +406,14 @@
     <string name="settings_sileo_detail">ดาวน์โหลดและติดตั้งเครื่องมือ CLI ของ Procursus, dpkg/apt และ Sileo ภายใต้ /var/jb</string>
     <string name="settings_sileo_confirm">เปิดใช้ Sileo หรือไม่</string>
     <string name="settings_sileo_enable">เปิดใช้</string>
-    <string name="settings_sileo_warning">เพื่อการศึกษาเท่านั้น Sileo ถูกปิดไว้ตามค่าเริ่มต้น Sileo และ Procursus bootstrap ไม่ใช่ส่วนหนึ่งของ iDroid: การเปิดใช้งานจะดาวน์โหลดสิ่งเหล่านี้ (ประมาณ 23 MB) จากโครงการต้นทาง (github.com/Sileo และ apt.procurs.us) ภายใต้ใบอนุญาตของตนเอง และติดตั้งในการบูตครั้งถัดไป การเปิดใช้ใหม่อีกครั้งจะใช้สภาพแวดล้อมที่มีอยู่โดยไม่กู้คืนแพ็กเกจที่ถูกลบ ติดตั้งเฉพาะแพ็กเกจที่คุณไว้วางใจเท่านั้น แพ็กเกจสามารถรันสคริปต์และแก้ไขไฟล์ระบบเกสต์ได้\n\nการฉีดทวีคต้องเปิดสวิตช์แยกต่างหากและมีตัวฉีดที่ติดตั้งไว้ การปิด Sileo จะยังคงแพ็กเกจและไอคอนที่ติดตั้งไว้</string>
+    <string name="settings_sileo_warning">เพื่อการศึกษาเท่านั้น Sileo ถูกปิดไว้ตามค่าเริ่มต้น Sileo และ Procursus bootstrap ไม่ใช่ส่วนหนึ่งของ xrDroid: การเปิดใช้งานจะดาวน์โหลดสิ่งเหล่านี้ (ประมาณ 23 MB) จากโครงการต้นทาง (github.com/Sileo และ apt.procurs.us) ภายใต้ใบอนุญาตของตนเอง และติดตั้งในการบูตครั้งถัดไป การเปิดใช้ใหม่อีกครั้งจะใช้สภาพแวดล้อมที่มีอยู่โดยไม่กู้คืนแพ็กเกจที่ถูกลบ ติดตั้งเฉพาะแพ็กเกจที่คุณไว้วางใจเท่านั้น แพ็กเกจสามารถรันสคริปต์และแก้ไขไฟล์ระบบเกสต์ได้\n\nการฉีดทวีคต้องเปิดสวิตช์แยกต่างหากและมีตัวฉีดที่ติดตั้งไว้ การปิด Sileo จะยังคงแพ็กเกจและไอคอนที่ติดตั้งไว้</string>
     <string name="settings_sileo_downloading">กำลังดาวน์โหลด Sileo และ Procursus bootstrap… %1$d%%</string>
     <string name="settings_sileo_download_failed">ไม่สามารถดาวน์โหลด Sileo และ Procursus bootstrap ได้ Sileo จะยังคงปิดอยู่\n\n%1$s</string>
     <string name="settings_tweaks">เปิดใช้การฉีดทวีค</string>
     <string name="settings_tweaks_detail">โหลดทวีคที่ติดตั้งไว้เข้าสู่ SpringBoard แอประบบเกสต์ และเดมอนระบบที่ระบุในการบูตครั้งถัดไป</string>
     <string name="settings_tweaks_confirm">เปิดใช้การฉีดทวีคหรือไม่</string>
     <string name="settings_tweaks_enable">เปิดใช้การฉีด</string>
-    <string name="settings_tweaks_warning">ปิดไว้ตามค่าเริ่มต้น การตั้งค่านี้จะมีผลในการบูตครั้งถัดไปและจะโหลดทวีคเฉพาะเมื่อมีการติดตั้งตัวฉีดที่เข้ากันได้และทวีคไว้เท่านั้น ทวีคจะทำงานภายใน SpringBoard แอประบบเกสต์ และเดมอนระบบที่ระบุ ทวีคสามารถอ่านหรือเปลี่ยนแปลงข้อมูลระบบเกสต์ ทำให้เกิดข้อขัดข้อง หรือขัดขวางไม่ให้ระบบเกสต์เริ่มทำงานได้ ติดตั้งเฉพาะทวีคที่คุณไว้วางใจและรองรับ iOS เวอร์ชันนี้เท่านั้น\n\nหลังจาก SpringBoard ขัดข้องซ้ำๆ iDroid จะพยายามเริ่มทำงานโดยไม่ใช้ทวีคและแสดงการแจ้งเตือนเซฟโหมด ซึ่งอาจไม่สามารถกู้คืนได้ทุกกรณี หากต้องการกู้คืน ให้ปิดสวิตช์นี้และรีสตาร์ทระบบเกสต์ จากนั้นลบทวีคที่มีปัญหาใน Sileo การปิดสวิตช์จะไม่ถอนการติดตั้งแพ็กเกจหรือยกเลิกการเปลี่ยนแปลงของแพ็กเกจ</string>
+    <string name="settings_tweaks_warning">ปิดไว้ตามค่าเริ่มต้น การตั้งค่านี้จะมีผลในการบูตครั้งถัดไปและจะโหลดทวีคเฉพาะเมื่อมีการติดตั้งตัวฉีดที่เข้ากันได้และทวีคไว้เท่านั้น ทวีคจะทำงานภายใน SpringBoard แอประบบเกสต์ และเดมอนระบบที่ระบุ ทวีคสามารถอ่านหรือเปลี่ยนแปลงข้อมูลระบบเกสต์ ทำให้เกิดข้อขัดข้อง หรือขัดขวางไม่ให้ระบบเกสต์เริ่มทำงานได้ ติดตั้งเฉพาะทวีคที่คุณไว้วางใจและรองรับ iOS เวอร์ชันนี้เท่านั้น\n\nหลังจาก SpringBoard ขัดข้องซ้ำๆ xrDroid จะพยายามเริ่มทำงานโดยไม่ใช้ทวีคและแสดงการแจ้งเตือนเซฟโหมด ซึ่งอาจไม่สามารถกู้คืนได้ทุกกรณี หากต้องการกู้คืน ให้ปิดสวิตช์นี้และรีสตาร์ทระบบเกสต์ จากนั้นลบทวีคที่มีปัญหาใน Sileo การปิดสวิตช์จะไม่ถอนการติดตั้งแพ็กเกจหรือยกเลิกการเปลี่ยนแปลงของแพ็กเกจ</string>
     <string name="safemode_channel">การแจ้งเตือนเซฟโหมด</string>
     <string name="safemode_title">บูตในเซฟโหมดแล้ว</string>
     <string name="safemode_body_culprit">SpringBoard ขัดข้องซ้ำๆ ขณะเปิดใช้งานทวีค จึงปิดใช้งานทวีคชั่วคราว\n\nทวีคที่ต้องสงสัย: %1$s\n\nเปิด Sileo เพื่อลบทวีคนี้</string>

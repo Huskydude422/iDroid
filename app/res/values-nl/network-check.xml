@@ -13,7 +13,7 @@
     <string name="net_consent">Het gastnetwerk is nog niet getest. Een controle uitvoeren in %1$s? Dit controleert de interface, zoekt example.com op en stuurt een HTTPS HEAD-verzoek naar https://example.com/ zonder cookies, inloggegevens of bestanden. De site kan je openbare IP-adres zien.</string>
     <string name="net_run">Controle uitvoeren</string>
     <string name="net_not_running">Gastsysteem niet getest. Start het geselecteerde systeem en probeer het opnieuw.</string>
-    <string name="net_unavailable">Geen gastresultaat. Controleer of het gastsysteem de huidige versie van de iDroid-helper uitvoert.</string>
+    <string name="net_unavailable">Geen gastresultaat. Controleer of het gastsysteem de huidige versie van de xrDroid-helper uitvoert.</string>
     <string name="net_in_progress">%s controleren…</string>
     <string name="net_busy">Er loopt nog een vorige controle in %s. Probeer het later opnieuw.</string>
     <string name="net_previous">Vorige controle\n\n%s</string>

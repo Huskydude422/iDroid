@@ -13,7 +13,7 @@
     <string name="net_consent">La red del sistema invitado aún no se ha probado. ¿Hacer una comprobación dentro de %1$s? Se comprobará la interfaz, se resolverá example.com y se enviará una solicitud HTTPS HEAD a https://example.com/ sin cookies, credenciales ni archivos. El sitio puede ver tu dirección IP pública.</string>
     <string name="net_run">Comprobar</string>
     <string name="net_not_running">No se probó el sistema invitado. Inicia el sistema seleccionado e inténtalo de nuevo.</string>
-    <string name="net_unavailable">No hay resultado del sistema invitado. Comprueba que ejecute la versión actual del componente auxiliar de iDroid.</string>
+    <string name="net_unavailable">No hay resultado del sistema invitado. Comprueba que ejecute la versión actual del componente auxiliar de xrDroid.</string>
     <string name="net_in_progress">Comprobando %s…</string>
     <string name="net_busy">Todavía hay una comprobación anterior en curso en %s. Inténtalo más tarde.</string>
     <string name="net_previous">Comprobación anterior\n\n%s</string>

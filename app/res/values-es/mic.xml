@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Micrófono</string>
     <string name="mic_disabled">Desactivado · iOS solo oye silencio.</string>
-    <string name="mic_enabled">Activado · iOS puede oírte solo mientras la ventana de iDroid tenga el foco.</string>
-    <string name="mic_denied">Permite el acceso al micrófono para iDroid en los ajustes de Android, vuelve aquí y activa el micrófono.</string>
+    <string name="mic_enabled">Activado · iOS puede oírte solo mientras la ventana de xrDroid tenga el foco.</string>
+    <string name="mic_denied">Permite el acceso al micrófono para xrDroid en los ajustes de Android, vuelve aquí y activa el micrófono.</string>
     <string name="mic_revoked">Activado, pero falta el permiso. Toca para desactivarlo.</string>
 </resources>

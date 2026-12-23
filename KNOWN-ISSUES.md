@@ -5,7 +5,7 @@ something new about one, add it with your logs to the issue named.
 
 ## Bluetooth stays off in macOS
 
-iDroid does not start its Bluetooth bridge for macOS. Granting Nearby devices access on
+xrDroid does not start its Bluetooth bridge for macOS. Granting Nearby devices access on
 Android won't turn on Bluetooth in macOS ([#1453](https://github.com/tiann/iDroid/issues/1453#issuecomment-7873171247)).
 
 The Bluetooth bridge is available to iPhone guests outside Safe Mode on Android 12
@@ -15,8 +15,8 @@ when Android asks.
 
 ## Wi-Fi shows “Android Wi-Fi” or nearby networks are missing
 
-iDroid shares Android's Wi-Fi state with iOS ([#235](https://github.com/tiann/iDroid/pull/235)).
-If you see “Android Wi-Fi” instead of the network name, check that iDroid has precise
+xrDroid shares Android's Wi-Fi state with iOS ([#235](https://github.com/tiann/iDroid/pull/235)).
+If you see “Android Wi-Fi” instead of the network name, check that xrDroid has precise
 location access in Android Settings. With only approximate location access, Android
 can hide the network name and scan results.
 If macOS shows only the connected network even with permission granted, see
@@ -29,7 +29,7 @@ If `ikernel.previous.log` shows `cameracaptured` stopping on
 ([#3579](https://github.com/tiann/iDroid/issues/3579)), update to
 [v0.11.0](https://github.com/tiann/iDroid/releases/tag/v0.11.0) or later.
 The Metal driver now handles that call ([#2962](https://github.com/tiann/iDroid/pull/2962)).
-If the whole screen freezes, share logs before restarting iDroid and say whether it
+If the whole screen freezes, share logs before restarting xrDroid and say whether it
 happened when opening Camera, switching lenses or changing modes.
 
 ## First boot stuck (v0.1)
@@ -91,7 +91,7 @@ with the logs.
 
 ## What a device needs
 
-The first-run guide checks these; a device with a red item cannot run iDroid for now, and needs
+The first-run guide checks these; a device with a red item cannot run xrDroid for now, and needs
 no issue.
 
 | Requirement | Notes |
@@ -142,6 +142,6 @@ official app. Sign your own builds with your own key and package name
 ## How to report
 
 Right after the problem, before reopening the app (each boot overwrites the log), long-press
-iDroid's icon → **Settings** → **Feedback and diagnostics** → **Share logs**. Attach the ZIP to a
+xrDroid's icon → **Settings** → **Feedback and diagnostics** → **Share logs**. Attach the ZIP to a
 [bug report](https://github.com/tiann/iDroid/issues/new/choose). A report without logs is closed
 at once; reply to it with them and it is reopened.

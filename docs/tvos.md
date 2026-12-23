@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Apple TV 4K on Android (experimental)
 
-iDroid can run **AppleTV14,1 (J255AP), tvOS 27.3 build 24K312**.
+xrDroid can run **AppleTV14,1 (J255AP), tvOS 27.3 build 24K312**.
 The app downloads and prepares it like the other systems, no computer needed: choose
 **tvOS** on the welcome screen or **Settings → Device → Apple TV 4K**. The Android screen
 becomes the remote. The separate `files/tv/` home keeps the phone, tablet, Mac and watch
@@ -66,7 +66,7 @@ keyboard, D-pad or controller works too. After 15 seconds without a touch this d
 screen goes dark. The remote keeps working in the dark, and any touch lights it again.
 
 The button in the corner brings the picture back, or sends it out again. Unplugging the
-display brings it back too. Keep iDroid in front: leaving the app or locking the device
+display brings it back too. Keep xrDroid in front: leaving the app or locking the device
 ends the output. Android chooses the display's mode and scales the TV's picture to it. The
 guest takes its refresh rate at boot, so connect the display before starting the TV to
 use the display's rate. There is no sound, here as on the device itself.

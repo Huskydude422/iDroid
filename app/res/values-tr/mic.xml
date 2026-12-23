@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Mikrofon</string>
     <string name="mic_disabled">Kapalı · iOS yalnızca sessizlik duyar.</string>
-    <string name="mic_enabled">Açık · iDroid odaktayken iOS sizi duyabilir.</string>
-    <string name="mic_denied">Android ayarlarında iDroid için mikrofon erişimine izin verin, sonra buraya dönüp mikrofonu açın.</string>
+    <string name="mic_enabled">Açık · xrDroid odaktayken iOS sizi duyabilir.</string>
+    <string name="mic_denied">Android ayarlarında xrDroid için mikrofon erişimine izin verin, sonra buraya dönüp mikrofonu açın.</string>
     <string name="mic_revoked">Açık, izin eksik. Kapatmak için dokunun.</string>
 </resources>

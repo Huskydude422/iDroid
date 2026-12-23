@@ -13,7 +13,7 @@
     <string name="net_consent">ยังไม่ได้ทดสอบเครือข่ายของระบบเกสต์ ต้องการรันการตรวจสอบภายใน %1$s หรือไม่ ระบบจะตรวจสอบอินเทอร์เฟซ แปลชื่อ example.com และส่งคำขอ HTTPS HEAD ไปที่ https://example.com/ โดยไม่มีคุกกี้ ข้อมูลรับรอง หรือไฟล์ เว็บไซต์สามารถเห็นที่อยู่ IP สาธารณะของคุณได้</string>
     <string name="net_run">รันการตรวจสอบ</string>
     <string name="net_not_running">ยังไม่ได้ทดสอบระบบเกสต์ โปรดเริ่มระบบที่เลือกแล้วลองอีกครั้ง</string>
-    <string name="net_unavailable">ไม่มีผลลัพธ์จากระบบเกสต์ โปรดตรวจสอบว่าระบบเกสต์ใช้ตัวช่วย iDroid เวอร์ชันปัจจุบันอยู่</string>
+    <string name="net_unavailable">ไม่มีผลลัพธ์จากระบบเกสต์ โปรดตรวจสอบว่าระบบเกสต์ใช้ตัวช่วย xrDroid เวอร์ชันปัจจุบันอยู่</string>
     <string name="net_in_progress">กำลังตรวจสอบ %s…</string>
     <string name="net_busy">การตรวจสอบก่อนหน้ายังทำงานอยู่ใน %s โปรดลองอีกครั้งภายหลัง</string>
     <string name="net_previous">การตรวจสอบก่อนหน้า\n\n%s</string>

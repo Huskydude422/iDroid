@@ -13,7 +13,7 @@
     <string name="net_consent">Sieć gościa nie była jeszcze testowana. Uruchomić test wewnątrz %1$s? Sprawdzi on interfejs, rozwiąże nazwę example.com i wyśle żądanie HTTPS HEAD do https://example.com/ bez plików cookie, poświadczeń ani plików. Strona może zobaczyć Twój publiczny adres IP.</string>
     <string name="net_run">Uruchom test</string>
     <string name="net_not_running">Nie przetestowano gościa. Uruchom wybrany system i spróbuj ponownie.</string>
-    <string name="net_unavailable">Brak wyniku z gościa. Sprawdź, czy w gościu działa aktualna wersja pomocnika iDroid.</string>
+    <string name="net_unavailable">Brak wyniku z gościa. Sprawdź, czy w gościu działa aktualna wersja pomocnika xrDroid.</string>
     <string name="net_in_progress">Sprawdzanie %s…</string>
     <string name="net_busy">Poprzedni test nadal działa w %s. Spróbuj ponownie później.</string>
     <string name="net_previous">Poprzedni test\n\n%s</string>

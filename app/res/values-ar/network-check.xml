@@ -13,7 +13,7 @@
     <string name="net_consent">لم تُختبر شبكة النظام الضيف بعد. تشغيل فحص داخل %1$s؟ سيفحص الواجهة، ويحلّ اسم example.com، ويرسل طلب HTTPS HEAD إلى https://example.com/ دون ملفات تعريف الارتباط أو بيانات اعتماد أو ملفات. يمكن للموقع رؤية عنوان IP العام الخاص بك.</string>
     <string name="net_run">تشغيل الفحص</string>
     <string name="net_not_running">لم يُختبر النظام الضيف. شغّل النظام المحدد وحاول مرة أخرى.</string>
-    <string name="net_unavailable">لا توجد نتيجة من النظام الضيف. تأكد من أن النظام الضيف يشغّل الإصدار الحالي من مساعد iDroid.</string>
+    <string name="net_unavailable">لا توجد نتيجة من النظام الضيف. تأكد من أن النظام الضيف يشغّل الإصدار الحالي من مساعد xrDroid.</string>
     <string name="net_in_progress">جارٍ فحص %s…</string>
     <string name="net_busy">لا يزال فحص سابق قيد التشغيل في %s. حاول مرة أخرى لاحقًا.</string>
     <string name="net_previous">الفحص السابق\n\n%s</string>

@@ -1,6 +1,6 @@
-# iDroid Documentation
+# xrDroid Documentation
 
-Developer and technical documentation for iDroid.
+Developer and technical documentation for xrDroid.
 
 ## Documents
 

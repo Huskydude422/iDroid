@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
+  <img src="assets/idroid-logo.svg" alt="xrDroid" width="96" height="96">
 </p>
 
-<h1 align="center">iDroid</h1>
+<h1 align="center">xrDroid</h1>
 
 <p align="center">
   Run unmodified iOS natively on Android, inside an ordinary app.<br>
@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://idroid.run/">Website</a> ·
-  <a href="https://github.com/tiann/iDroid/releases/latest">Download APK</a> ·
+  <a href="#getting-started">Download APK</a> ·
   <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
   <a href="KNOWN-ISSUES.md">Known Issues</a> ·
   <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>
@@ -20,13 +20,16 @@
 
 ---
 
-iDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
+xrDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
 on your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU
 emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.
-Apple's other systems are built on the same kernel, so iDroid runs them too: see
+Apple's other systems are built on the same kernel, so xrDroid runs them too: see
 [Supported systems](#supported-systems).
 
-> **Work in progress.** Expect rough edges and missing features. iDroid contains no Apple
+xrDroid is a fork of [iDroid](https://github.com/tiann/iDroid): it follows that project and adds an
+iPhone XR ([docs/iphone-xr.md](docs/iphone-xr.md)) and an iPhone SE with iOS versions of their own.
+
+> **Work in progress.** Expect rough edges and missing features. xrDroid contains no Apple
 > software: the app downloads the firmware directly from Apple's servers onto your device.
 
 ## Demo
@@ -75,22 +78,22 @@ This list is about iOS; the other systems share the kernel, the graphics and the
   plays iOS audio through your speaker.
 - **Internet access.** iOS apps share your Android device's outbound network connection,
   while internal listening services stay confined to loopback.
-- **Install `.ipa` apps.** Share an `.ipa` file to iDroid or open it with *"Install in
+- **Install `.ipa` apps.** Share an `.ipa` file to xrDroid or open it with *"Install in
   iOS"* to install unencrypted builds onto the Home Screen. (App Store downloads are
   encrypted and will not run.) The same installer accepts IPA-format `.tipa` files.
-  For downloads inside iOS, install **iDroid Assistant** in Android settings
-  within iDroid, then share a file from Files to iDroid and confirm in iOS.
+  For downloads inside iOS, install **xrDroid Assistant** in Android settings
+  within xrDroid, then share a file from Files to xrDroid and confirm in iOS.
   This does not provide TrollStore privileges.
 - **Browse an Android folder in Files (experimental).** Choose *Shared Android folder*
-  in iDroid settings and grant read access to one folder. In the iOS assistant, tap
-  *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
-  Update the assistant in iDroid settings after upgrading the bundled provider.
+  in xrDroid settings and grant read access to one folder. In the iOS assistant, tap
+  *Connect or refresh Android folder*, then enable *xrDroid* in *Files → Browse → … → Edit*.
+  Update the assistant in xrDroid settings after upgrading the bundled provider.
   Refresh from the assistant after changes. Stopping sharing blocks new reads but
   does not erase copies already downloaded to iOS.
 
 ## How it works
 
-Android phones and Apple's devices share the arm64 architecture, so iDroid replaces only the
+Android phones and Apple's devices share the arm64 architecture, so xrDroid replaces only the
 kernel. iOS is the example here; the other systems run the same way:
 
 - **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and
@@ -124,11 +127,9 @@ The in-app setup guide checks your device automatically. See
 
 ## Getting started
 
-1. Download the latest `iDroid-*.apk` from
-   [Releases](https://github.com/tiann/iDroid/releases/latest), install it, and open it.
-   Untested builds of the latest code, made at every change, are the
-   [beta](https://github.com/tiann/iDroid/releases/tag/beta) pre-release; turn on
-   **Settings → About and updates → Beta builds** to be offered them in the app.
+1. Download the `xrDroid-*` artifact of the latest green
+   [APK workflow run](../../actions/workflows/apk.yml), unpack it, and install the APK in it.
+   (The original project's own releases are [iDroid's](https://github.com/tiann/iDroid/releases/latest).)
 2. Choose a system (iOS unless you pick another) and follow the first-run setup guide:
    - **Check device:** checks processor, kernel, memory, storage, and GPU.
    - **Allow processes:** lifts Android's child-process ("phantom process") limit
@@ -159,7 +160,7 @@ can follow iOS only when Android exposes them as individually controllable light
 Connect a mouse to Android before or while iOS is running. iOS receives up to eight
 independent mice with relative movement, horizontal and vertical scrolling and up to
 eight buttons when Android delivers the extra buttons as distinct keys. Apps can
-use `GCMouse` directly. iDroid does not draw a cursor or turn clicks into touches.
+use `GCMouse` directly. xrDroid does not draw a cursor or turn clicks into touches.
 If a typing keyboard also advertises a mouse, its pointer appears only after actual
 movement, a mouse button press or scrolling. Typing alone does not capture the pointer.
 
@@ -175,7 +176,7 @@ Disconnecting one releases its controls without resetting the others. Games use 
 system Game Controller framework. Controller-specific features depend on what Android
 exposes. Player lights and independent motors require support from the controller and
 Android. Nintendo player assignment stays in iOS because Android's Switch LED driver can
-block input across the entire phone. iDroid never opens a light session on these
+block input across the entire phone. xrDroid never opens a light session on these
 controllers or drives raw brightness LEDs as player indicators. Rumble needs Android
 to expose a controller vibrator. For instance, a Switch-compatible controller can
 provide motion but not vibration on a kernel built without Nintendo force feedback.
@@ -197,7 +198,7 @@ the feedback plug-in. No USB takeover or root is needed.
 
 ### Running in Docker
 
-You can also run iOS with iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
+You can also run iOS with xrDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
 (via OrbStack, Docker Desktop, or Colima) with at least 8 GB of RAM available to Docker
 (on macOS, allocate at least 8 GB to the Docker VM) and ~40 GB free disk:
 
@@ -220,13 +221,13 @@ components.
 ### Troubleshooting & bug reports
 
 Read [KNOWN-ISSUES.md](KNOWN-ISSUES.md) before opening an issue. Right after the problem,
-before reopening the app (each boot overwrites the log), long-press iDroid's icon →
+before reopening the app (each boot overwrites the log), long-press xrDroid's icon →
 **Settings** → **Feedback and diagnostics** → **Share logs**. Attach the ZIP to a
 [bug report](https://github.com/tiann/iDroid/issues/new/choose).
 
 ## Documentation
 
-Want to build iDroid from source, inspect how it works, or contribute?
+Want to build xrDroid from source, inspect how it works, or contribute?
 
 | Document | Contents |
 | --- | --- |
@@ -241,7 +242,8 @@ Want to build iDroid from source, inspect how it works, or contribute?
 
 ## Legal
 
-iDroid is an independent project, not affiliated with or endorsed by Apple or Google.
+xrDroid is a fork of [iDroid](https://github.com/tiann/iDroid), not made or endorsed by that project,
+and not affiliated with or endorsed by Apple or Google.
 iOS, iPhone, iPad, iPadOS, Mac, macOS, Apple Watch, watchOS, Apple TV and tvOS are trademarks
 of Apple Inc.; Android is a trademark of Google LLC.
 
@@ -257,9 +259,9 @@ The apple is the project's own drawing.
 
 ## License
 
-Copyright (C) 2026 the iDroid authors (each commit's author, in the git history).
+Copyright (C) 2026 the iDroid and xrDroid authors (each commit's author, in the git history).
 
-iDroid is free software: you can redistribute it and/or modify it under the terms of the
+xrDroid is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3
 of the License, or (at your option) any later version ([LICENSE](LICENSE)). It is
 distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
