@@ -26,9 +26,10 @@ emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's X
 Apple's other systems are built on the same kernel, so xrDroid runs them too: see
 [Supported systems](#supported-systems).
 
-xrDroid is a fork of [iDroid](https://github.com/tiann/iDroid): it follows that project and adds an
-iPhone XR ([docs/iphone-xr.md](docs/iphone-xr.md)) an iPhone SE and an iPad of
-the 6th generation ([docs/ipad-6.md](docs/ipad-6.md)) with iOS versions of their own.
+xrDroid is a fork of [iDroid](https://github.com/tiann/iDroid): it follows that project and adds three
+older devices, each with an iOS version of its own: the iPhone XR (iOS 18), the iPhone SE
+(iOS 15) and the iPad of the 6th generation (iPadOS 17). See
+[Devices this fork adds](#devices-this-fork-adds).
 
 > **Work in progress.** Expect rough edges and missing features. xrDroid contains no Apple
 > software: the app downloads the firmware directly from Apple's servers onto your device.
@@ -51,6 +52,9 @@ the 6th generation ([docs/ipad-6.md](docs/ipad-6.md)) with iOS versions of their
 | System | Device | Status | Download | Free storage |
 | --- | --- | --- | --- | --- |
 | **iOS 27.2.1** | iPhone 14 | Default, the most complete | 11 GB | 50 GB |
+| **iOS 18.7.12** ([notes](docs/iphone-xr.md)) | iPhone XR | Experimental, only in xrDroid | 8.3 GB | 40 GB |
+| **iOS 15.8.8** | iPhone SE (1st generation) | Experimental, only in xrDroid | 5 GB | 24 GB |
+| **iPadOS 17.7.12** ([notes](docs/ipad-6.md)) | iPad (6th generation), Wi-Fi | Experimental, only in xrDroid | 6.5 GB | 30 GB |
 | **iPadOS 27.2.1** | iPad mini (6th generation) | Supported | 10.5 GB | 50 GB |
 | **macOS 27.2.1** | MacBook Air (M1) | Experimental | 14 GB | 65 GB |
 | **watchOS 27.2** | Apple Watch Series 9 | Experimental | 5 GB | 24 GB |
@@ -61,6 +65,21 @@ Choose one on the welcome screen, and add others later in **Settings → Device*
 downloads and prepares each of them on the phone. They are installed side by side, each with
 its own apps and data, and one runs at a time. In the experimental ones, some system services
 and apps do not work yet.
+
+### Devices this fork adds
+
+All three fill the phone's screen, go home and switch apps by swipes, install `.ipa` files,
+and can install Sileo with the rootless bootstrap (**Settings → Device**). Each has a switch of
+its own in **Settings → Display and graphics**, which applies at the next start:
+
+| Device | Switch | What it does |
+| --- | --- | --- |
+| iPhone XR | **iPhone 15 Pro device subtype** (off by default) | iOS and apps use the iPhone 15 Pro's layout, with the Dynamic Island |
+| iPhone SE | **iPhone X device subtype** (on by default) | The home indicator and its swipes in place of a home button, and apps fill the taller screen |
+| iPad (6th generation) | **iPhone interface** (off by default) | iPadOS and its apps take the iPad for an iPhone: Home Screen, Control Center, keyboard and app layouts, with the Dynamic Island. Only the model in About stays the iPad's. Off, the iPad's own layout takes the shape of the phone's screen |
+
+The iPad's firmware has no Phone, Calculator, Compass, Wallet or Watch app, so its iPhone
+interface has none either.
 
 ## What it can do
 
@@ -234,6 +253,7 @@ Want to build xrDroid from source, inspect how it works, or contribute?
 | --- | --- |
 | [docs/building.md](docs/building.md) | Building from source, deploying from a computer, and host-side firmware setup |
 | [docs/development.md](docs/development.md) | Running tests, `ikernel` options, remote panel/audio tools, and debugging |
+| [docs/iphone-xr.md](docs/iphone-xr.md), [docs/ipad-6.md](docs/ipad-6.md) | The iPhone XR and the 6th generation iPad: what they needed, and how their firmware is prepared |
 | [docs/tvos.md](docs/tvos.md), [docs/homeview.md](docs/homeview.md) | Using the Apple TV and HomeView systems, and how their firmware is prepared |
 | [docs/architecture.md](docs/architecture.md) | System internals, Android app details, host links, and repository layout |
 | [gpu/README.md](gpu/README.md) | Hardware rendering, GPU build, tests, and frame-rate benchmarks |
