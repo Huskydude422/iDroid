@@ -1919,12 +1919,13 @@ bool is_early_shed_appex(const char* path) {
   // not request them again after a kill, leaving a gray desktop; Wallpaper.appex
   // is the interactive System Settings Wallpaper pane. On iOS,
   // PhotosPosterProvider.appex serves interactive photo-wallpaper selection and
-  // editing as well as active custom photo wallpapers. Give them the interactive
+  // editing as well as active custom photo wallpapers (iOS 17 has it in
+  // PhotosUIPrivate.framework/PlugIns, so any place counts). Give them the interactive
   // extension threshold even during a burst of widget launches.
   if (gp.starts_with("/System/Library/ExtensionKit/Extensions/Wallpaper.appex/") ||
       gp.starts_with("/System/Library/ExtensionKit/Extensions/WallpaperImageExtension.appex/") ||
       gp.starts_with("/System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/") ||
-      gp.starts_with("/System/Library/ExtensionKit/Extensions/PhotosPosterProvider.appex/"))
+      gp.find("/PhotosPosterProvider.appex/") != std::string_view::npos)
     return false;
   const size_t slash = gp.rfind('/', appex);
   const std::string_view bundle =
