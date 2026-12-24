@@ -144,6 +144,7 @@ int main() {
     identity::g_phone_interface = phone;
     if (identity::keeps_pad("/usr/libexec/locationd") != phone ||
         identity::keeps_pad(identity::darwin_major() < 22 ? "/usr/sbin/mediaserverd" : "/usr/libexec/audiomxd") != phone ||
+        identity::keeps_pad("/System/Library/PrivateFrameworks/CoreSpeech.framework/corespeechd") != phone ||
         identity::keeps_pad("/usr/libexec/backboardd")) {
       fprintf(stderr, "FAIL the programs that keep the iPad's, iPhone interface %d\n", phone);
       ++failures;

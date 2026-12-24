@@ -106,7 +106,9 @@ void shorten_display() {
 }
 
 bool keeps_pad(const char* path) {
-  return g_phone_interface && (!strcmp(path, "/usr/libexec/locationd") || audio_server(path));
+  return g_phone_interface &&
+         (!strcmp(path, "/usr/libexec/locationd") || audio_server(path) ||
+          !strcmp(path, "/System/Library/PrivateFrameworks/CoreSpeech.framework/corespeechd"));
 }
 
 bool phone() { return g_phone_interface || strncmp(get().machine, "iPhone", 6) == 0; }

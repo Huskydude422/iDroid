@@ -42,7 +42,8 @@ extern bool g_phone_interface;
 // takes an iPhone to have the motion sensors of one (a barometer) and uses them unasked, and the
 // audio server, whose routes are the hardware's: on an iPhone it does not know, each change of
 // route ends at a category it has none for ('cbkg'), and sound can stay with the device it
-// starts on, before the speaker is there (Null_Device).
+// starts on, before the speaker is there (Null_Device). corespeechd (Siri's microphone) measures
+// what it records for an iPhone's Health, whose names an iPad's libraries lack, and crashes.
 bool keeps_pad(const char* path);
 // The points' scale: the identity's display_scale (an iPhone XR's 2), else 3, or this boot's display's.
 unsigned display_scale();

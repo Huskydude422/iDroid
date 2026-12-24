@@ -30,9 +30,10 @@ which About shows:
 | The device tree's `product` node: artwork, Slide Over, Split View, Picture in Picture, Reachability | `kernel/iokit.cpp` |
 | The screen and the Dynamic Island | The iPhone XR's 414 x 896 pt at 2x (the firmware's pictures are for 2x), with the iPhone 15 Pro's artwork subtype |
 
-`locationd` and the audio server (`audiomxd`) stay an iPad's (`identity::keeps_pad`): the first uses
-the motion sensors it takes an iPhone to have without asking whether they are there, the second
-has no routes for an iPhone it does not know and left sound with no output. Each interface has a
+`locationd`, the audio server (`audiomxd`) and `corespeechd` stay an iPad's (`identity::keeps_pad`):
+the first uses the motion sensors it takes an iPhone to have without asking whether they are there,
+the second has no routes for an iPhone it does not know and left sound with no output, and the third,
+Siri's microphone, crashed measuring its sound for an iPhone's Health. Each interface has a
 Home Screen layout of its own, which changes with the switch. Apps an iPad does not come with
 (Phone, Calculator, Compass, Wallet, Watch) are not in its firmware, and so not on its Home Screen.
 
