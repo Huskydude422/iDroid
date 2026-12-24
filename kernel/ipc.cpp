@@ -60,22 +60,16 @@ struct Desc {
 
 struct Msg {
   Msg* next;
-  uint32_t bits;
+  uint32_t voucher_port;  // carried voucher kobject port whose srights ref this message owns (0 if none)
   uint32_t id;
   uint32_t reply_port;
   uint32_t dest_send_port;  // destination port whose srights ref this message owns (0 if none)
-  // A kernel-sent IOKit callback carries its notifier, a task-sent message its voucher: of a
-  // voucher this kernel keeps only the bank attribute's persona (host_create_mach_voucher in
-  // mach.cpp), so that value travels and the receiver gets a voucher port for it.
-  union {
-    uint64_t io_notifier;      // the weak notifier reference carried by an IOKit callback
-    uint32_t voucher_persona;  // when has_voucher
-  };
+  uint64_t io_notifier;     // the weak notifier reference carried by an IOKit callback
   uint32_t ndesc;
   uint8_t dest_right, reply_right;
-  bool starts_io_interest;  // the first descriptor owns the registration right
-  bool has_voucher : 1;      // the sender attached a voucher (msgh_voucher_port)
-  bool from_kernel : 1;      // the kernel sent it: XNU's kernel security and audit tokens
+  bool complex : 1;             // MACH_MSGH_BITS_COMPLEX
+  bool starts_io_interest : 1;  // the first descriptor owns the registration right
+  bool from_kernel : 1;         // the kernel sent it: XNU's kernel security and audit tokens
   Desc* descs;
   uint8_t* body;
   uint32_t body_len;
@@ -98,7 +92,6 @@ struct Msg {
     if (body && body != small_body) shm::free(body);
   }
 
-  uint64_t notifier() const { return has_voucher ? 0 : io_notifier; }
 };
 static_assert(sizeof(Msg) <= 112);  // shm's 128-byte class includes a 16-byte header
 
@@ -895,7 +888,7 @@ void drop_io_callbacks(uint32_t wake, uint64_t key) {
   bool removed = false;
   for (Msg* m = p.head; m;) {
     Msg* next = m->next;
-    if (m->notifier() == key) {
+    if (m->io_notifier == key) {
       (prev ? prev->next : p.head) = next;
       if (p.tail == m) p.tail = prev;
       --p.count;
@@ -1030,12 +1023,13 @@ void release_right(uint32_t id, uint8_t right) {
 
 void destroy_msg(Msg* m) {
   if (!m) return;
-  if (const uint64_t key = m->notifier()) {
+  if (const uint64_t key = m->io_notifier) {
     // An unread callback gone: the next change sends another.
     if (const uint32_t id = port_for_key(key)) g->ports[id].interest_queued = false;
   }
   if (m->dest_send_port) drop_send(m->dest_send_port);
   release_right(m->reply_port, m->reply_right);
+  if (m->voucher_port) drop_send(m->voucher_port);
   for (uint32_t i = 0; i < m->ndesc; ++i) {
     Desc& d = m->descs[i];
     if (d.type == 0 || d.type == 4) release_right(d.port, d.right);
@@ -1156,7 +1150,7 @@ void kill_port(uint32_t id, bool wake_self) {
       Msg* m = shm::make<Msg>();
       m->id = 69;
       m->from_kernel = true;
-      m->bits = 0x80000000u;
+      m->complex = true;
       m->dest_right = R_SEND_ONCE;
       m->ndesc = 1;
       m->descs = shm::make<Desc>(1);
@@ -1437,7 +1431,7 @@ constexpr uint64_t kMaxMsgPorts = 16383;
 
 uint32_t msg_size(const Msg* m) {
   uint32_t s = 24 + m->body_len;
-  if (m->bits & 0x80000000u) {
+  if (m->complex) {
     s += 4;
     for (uint32_t i = 0; i < m->ndesc; ++i) s += desc_size(m->descs[i].type);
   }
@@ -1509,10 +1503,27 @@ uint64_t scan_msg_descriptors(const uint8_t* buf, uint32_t size, uint32_t bits,
   return MACH_MSG_SUCCESS;
 }
 
-uint64_t copyin_msg(const uint8_t* buf, uint32_t size, uint32_t bits, uint32_t local, uint32_t id,
-                    Sender sender, Msg** out, DeallocList* deallocs = nullptr, uint32_t voucher = 0) {
+// XNU's msgh_voucher_port validation (ipc_kmsg_copyin_header): only NONE, MOVE_SEND (17)
+// and COPY_SEND (19) are valid; any non-null name must hold a live send right to a voucher.
+uint64_t validate_voucher(uint32_t bits, uint32_t voucher) {
+  const uint32_t vdisp = (bits >> 16) & 0x1F;
+  if (vdisp == 0) return MACH_MSG_SUCCESS;
+  if (vdisp != 17 && vdisp != 19) return MACH_SEND_INVALID_VOUCHER;
+  if (!voucher) return MACH_MSG_SUCCESS;
+  if (voucher == kDead) return MACH_SEND_INVALID_VOUCHER;
+  Entry* ve = entry(voucher);
+  if (!ve || ve->dead_urefs || !ve->send_urefs || !port_alive(ve->port, ve->port_gen))
+    return MACH_SEND_INVALID_VOUCHER;
+  const Port& vp = g->ports[ve->port];
+  if (vp.kind != Kind::kKobj || vp.kobj != mig::Kobj::kVoucher) return MACH_SEND_INVALID_VOUCHER;
+  return MACH_MSG_SUCCESS;
+}
+
+uint64_t copyin_msg(const uint8_t* buf, uint32_t size, uint32_t bits, uint32_t local,
+                    uint32_t voucher, uint32_t id, Sender sender, Msg** out,
+                    DeallocList* deallocs = nullptr) {
   Msg* m = shm::make<Msg>();
-  m->bits = bits & 0x80000000u;
+  m->complex = (bits & 0x80000000u) != 0;
   m->id = id;
   // Kernel replies and notifications carry the kernel's fixed tokens (fill_trailer). Avoid
   // taking the audit session lock under the IPC lock for a sender we would discard.
@@ -1527,25 +1538,23 @@ uint64_t copyin_msg(const uint8_t* buf, uint32_t size, uint32_t bits, uint32_t l
     m->sender_asid = proc::asid();
     m->sender_auid = trap::audit_auid_of(m->sender_asid);
   }
-  // The voucher (MACH_MSGH_BITS_VOUCHER: COPY_SEND or MOVE_SEND). Its right is taken as the
-  // disposition says and let go of at once: what travels is its persona. A name that is not
-  // a voucher's goes without one (XNU refuses the send with MACH_SEND_INVALID_VOUCHER).
-  uint32_t voucher_disp = (bits >> 16) & 0x1F;
-  if (voucher && (voucher_disp == 17 || voucher_disp == 19)) {
-    uint32_t vid;
-    uint8_t vright;
-    if (copyin(voucher, voucher_disp, &vid, &vright) && vid && vid != kDead) {
-      const Port& vp = g->ports[vid];
-      if (vp.kind == Kind::kKobj && vp.kobj == mig::Kobj::kVoucher) {
-        m->has_voucher = true;
-        m->voucher_persona = static_cast<uint32_t>(vp.kobj_data);
+  const uint32_t vdisp = (bits >> 16) & 0x1F;
+  if (vdisp) {
+    if (uint64_t verr = validate_voucher(bits, voucher)) {
+      shm::free(m);
+      return verr;
+    }
+    if (voucher) {
+      uint8_t vr = R_NONE;
+      if (!copyin(voucher, vdisp, &m->voucher_port, &vr)) {
+        shm::free(m);
+        return MACH_SEND_INVALID_VOUCHER;
       }
-      release_right(vid, vright);
     }
   }
   uint32_t local_disp = (bits >> 8) & 0x1F;
   if (local && !copyin(local, local_disp, &m->reply_port, &m->reply_right)) {
-    shm::free(m);
+    destroy_msg(m);
     return MACH_SEND_INVALID_RIGHT;
   }
   if (local && m->reply_right == R_NONE) m->reply_right = result_type(local_disp);
@@ -1688,10 +1697,10 @@ struct CopyoutMeta {
   uint32_t size;
   uint32_t reply_name;
   uint32_t local_name;
+  uint32_t voucher_name;  // the voucher port given to the receiver, or 0
   uint32_t seqno;
   uint64_t context;
   uint64_t io_interest;  // the notifier this registration reply hands over (activate_io_interest)
-  uint32_t voucher_name;  // the voucher port given to the receiver, or 0
   std::vector<UndoRight> undo;
 };
 
@@ -1776,17 +1785,7 @@ void activate_io_interest(uint64_t key) {
 // and snapshot port metadata. Repurposes d.port / d.ports[k] to hold receiver names.
 CopyoutMeta prepare_copyout_msg(Msg* m, uint32_t dest_id, uint64_t options) {
   CopyoutMeta meta{};
-  // A receiver that asks for vouchers (MACH_RCV_VOUCHER) gets the message's as a send right
-  // it owns (MOVE_SEND in the voucher bits); one that does not, gets none.
-  if (m->has_voucher && (options & 0x800)) {
-    uint32_t vid = alloc_port(Kind::kKobj);
-    g->ports[vid].kobj = mig::Kobj::kVoucher;
-    g->ports[vid].kobj_data = m->voucher_persona;
-    g->ports[vid].srights = 1;
-    meta.voucher_name = insert(vid, R_SEND);
-    note_inserted_right(meta, vid, R_SEND, meta.voucher_name);
-  }
-  if (const uint64_t key = m->notifier()) {
+  if (const uint64_t key = m->io_notifier) {
     // Queued messages must not keep a released registration alive. IOKit checks
     // for an outstanding user reference before invoking the callback.
     const uint32_t id = port_for_key(key);
@@ -1802,12 +1801,22 @@ CopyoutMeta prepare_copyout_msg(Msg* m, uint32_t dest_id, uint64_t options) {
   meta.reply_name = insert(reply_port, reply_right);
   m->reply_port = 0;
   note_inserted_right(meta, reply_port, reply_right, meta.reply_name);
+  const uint32_t voucher_port = m->voucher_port;
+  m->voucher_port = 0;
+  if (voucher_port) {
+    if (options & 0x800u /*MACH_RCV_VOUCHER*/) {
+      meta.voucher_name = insert(voucher_port, R_SEND);
+      note_inserted_right(meta, voucher_port, R_SEND, meta.voucher_name);
+    } else {
+      drop_send(voucher_port);
+    }
+  }
   Port& dp = g->ports[dest_id];
   uint32_t idx = rev(g_task)[dest_id];
   meta.local_name = idx ? name_of(idx) : 0;
   meta.seqno = dp.seqno++;
   meta.context = dp.context;
-  if (m->bits & 0x80000000u) {
+  if (m->complex) {
     for (uint32_t i = 0; i < m->ndesc; ++i) {
       Desc& d = m->descs[i];
       if (d.type == 0 || d.type == 4) {
@@ -1855,11 +1864,34 @@ void fill_trailer(uint8_t tr[68], const Msg* m, uint32_t tsize, uint32_t seqno, 
   memcpy(tr + 20, audit, 32);
 }
 
+// Redeemed by a task that may not take on another persona, a received voucher stands for the
+// task's own (see trap::persona_adopts_others). The port in the message is its sender's too, so
+// the receiver gets another one rather than this one changed. Runs outside g->lock, before the
+// receiver is told the name.
+void redeem_voucher(CopyoutMeta& meta) {
+  uint64_t theirs = 0;
+  if (kobject_of(meta.voucher_name, &theirs) != mig::Kobj::kVoucher) return;
+  const uint32_t mine = proc::persona_of_pid(proc::self_pid());
+  if (theirs == mine || trap::persona_adopts_others(mine)) return;
+  const uint32_t own = kobject_port(mig::Kobj::kVoucher, mine);
+  if (!own || own == kDead) return;
+  const uint32_t old = meta.voucher_name;
+  for (auto it = meta.undo.begin(); it != meta.undo.end(); ++it) {
+    if (it->name != old) continue;
+    meta.undo.erase(it);
+    break;
+  }
+  port_deallocate(old);
+  meta.voucher_name = own;
+  IpcHold h;
+  if (Entry* e = entry(own)) note_inserted_right(meta, e->port, R_SEND, own);
+}
+
 // Phase 2 of copyout (outside g->lock): write header/descriptors/body/trailer into guest
 // buffer, map/copy OOL buffers, and free arena storage. A receive buffer the guest left
 // unmapped or read-only is MACH_RCV_INVALID_DATA, as XNU's copyout returns, not a fault in
 // ikernel.
-uint64_t finish_copyout_msg(Msg* m, const CopyoutMeta& meta, uint8_t* out, uint64_t options,
+uint64_t finish_copyout_msg(Msg* m, CopyoutMeta& meta, uint8_t* out, uint64_t options,
                             uint64_t aux) {
   struct MappedRange {
     uint64_t addr, len;
@@ -1871,24 +1903,15 @@ uint64_t finish_copyout_msg(Msg* m, const CopyoutMeta& meta, uint8_t* out, uint6
     free_msg_storage(m);
     return MACH_RCV_INVALID_DATA;
   };
-  uint32_t bits = m->bits | (static_cast<uint32_t>(m->dest_right) << 8) |
-                  (meta.reply_name ? m->reply_right : 0) | (meta.voucher_name ? 17u << 16 : 0);
+  if (meta.voucher_name) redeem_voucher(meta);
+  uint32_t bits = (m->complex ? 0x80000000u : 0u) |
+                  (meta.voucher_name ? (static_cast<uint32_t>(R_SEND) << 16) : 0u) |
+                  (static_cast<uint32_t>(m->dest_right) << 8) |
+                  (meta.reply_name ? m->reply_right : 0);
   uint32_t h[6] = {bits, meta.size, meta.reply_name, meta.local_name, meta.voucher_name, m->id};
   if (idroid_guest_write(out, h, sizeof h) != 0) return fail();
-  if (meta.voucher_name) {
-    // Redeemed by a task that may not take on another persona, the voucher stands for the
-    // task's own (see trap::persona_adopts_others).
-    const uint32_t mine = proc::persona_of_pid(proc::self_pid());
-    if (m->voucher_persona != mine && !trap::persona_adopts_others(mine)) {
-      IpcHold hold;
-      Entry* e = entry(meta.voucher_name);
-      if (e && !e->dead_urefs && e->port != kDead && g->ports[e->port].kind == Kind::kKobj &&
-          g->ports[e->port].kobj == mig::Kobj::kVoucher)
-        g->ports[e->port].kobj_data = mine;
-    }
-  }
   uint8_t* p = out + 24;
-  if (m->bits & 0x80000000u) {
+  if (m->complex) {
     if (idroid_guest_write(p, &m->ndesc, sizeof m->ndesc) != 0) return fail();
     p += 4;
     for (uint32_t i = 0; i < m->ndesc; ++i) {
@@ -4039,7 +4062,7 @@ int port_peek(int task, int32_t expected_pid, uint32_t name, uint32_t trailer_ty
   while (m && skip--) m = m->next;
   if (!m) return 5;  // KERN_FAILURE: nothing queued there
   uint32_t ksize = msg_size(m) + 8;
-  if (m->bits & 0x80000000u)
+  if (m->complex)
     for (uint32_t i = 0; i < m->ndesc; ++i) ksize += 16 - desc_size(m->descs[i].type);
   *seqno = want;
   *size = ksize;
@@ -4174,7 +4197,7 @@ bool io_interest_notify(uint64_t key, uint32_t msg_id, const void* body, uint32_
   m->io_notifier = key;
   if (const uint32_t service = notifier.interest_service) {
     g->ports[service].srights++;
-    m->bits = 0x80000000u;
+    m->complex = true;
     m->ndesc = 1;
     m->descs = shm::make<Desc>();
     m->descs[0].type = 0;
@@ -4207,7 +4230,7 @@ uint64_t kernel_send(uint32_t dest_name, uint32_t dest_disposition, const uint8_
   memcpy(&bits, msg, 4);
   memcpy(&id, msg + 20, 4);
   Msg* m;
-  uint64_t r = copyin_msg(msg, size, bits & ~0x1F1Fu, 0, id, Sender::kKernel, &m);
+  uint64_t r = copyin_msg(msg, size, bits & ~0x1F1F1Fu, 0, 0, id, Sender::kKernel, &m);
   if (r) {
     release_right(dest_id, right);
     drop_send(notifier);
@@ -4315,12 +4338,21 @@ uint64_t mach_msg(trap::Ctx& c, const MsgArgs& a) {
             return MACH_SEND_TIMED_OUT;
           }
         }
+        if (uint64_t verr = validate_voucher(a.bits, a.voucher)) {
+          return verr;
+        }
         if (re && !re->dead_urefs && re->port != kDead && g->ports[re->port].kind == Kind::kKobj) {
           kind = g->ports[re->port].kobj;
           kdata = g->ports[re->port].kobj_data;
           if (kind == mig::Kobj::kTask || kind == mig::Kobj::kTaskName) {
             int slot = static_cast<int>(kdata);
             if (slot >= 0 && slot < kMaxTasks && g->tasks[slot].used) kpid = g->tasks[slot].pid;
+          }
+          // XNU consumes a MOVE_SEND voucher right even when the destination is a kernel object.
+          if (((a.bits >> 16) & 0x1F) == 17 && a.voucher) {
+            uint32_t vp = 0;
+            uint8_t vr = R_NONE;
+            if (copyin(a.voucher, 17, &vp, &vr)) drop_send(vp);
           }
         } else {
           // Send-once rights always bypass qlimit on XNU; regular send dispositions wait or time out.
@@ -4356,8 +4388,7 @@ uint64_t mach_msg(trap::Ctx& c, const MsgArgs& a) {
               send_err = MACH_SEND_INVALID_DEST;
             } else {
               Msg* m;
-              send_err = copyin_msg(buf, a.send_size, a.bits, a.local, a.id, Sender::kTask, &m, &deallocs,
-                                    a.voucher);
+              send_err = copyin_msg(buf, a.send_size, a.bits, a.local, a.voucher, a.id, Sender::kTask, &m, &deallocs);
               if (!send_err) {
                 m->dest_right = right == R_RECEIVE ? static_cast<uint8_t>(R_SEND) : right;
                 if (right == R_SEND) m->dest_send_port = dest_id;
