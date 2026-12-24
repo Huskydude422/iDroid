@@ -198,6 +198,13 @@ int unlink_with_fork(const char* file, F fn) {
   return r;
 }
 
+// Whether setting the attribute `name` (the host's) fails with ENOTSUP, as on a file system without
+// decmpfs. On macOS decmpfs's own does: AppleFSCompression writes it first, before it truncates the
+// file and sets UF_COMPRESSED, so the refusal leaves the file whole (pkgbuild's BOM). iOS's
+// AppleArchive goes on without it, and every file of a MobileAsset it unpacks is left empty (Siri's
+// speech model, 408 MB), so there it is kept for expand().
+inline bool refuses(const char* name, bool macos) { return macos && !strcmp(name, kAttr); }
+
 // Before UF_COMPRESSED is set: decompresses a file that has the attribute and takes the flag
 // out of `flags`. Any other file keeps the flag, as before. 0 or a host errno (the caller is
 // told the file was not compressed, and not left with one that reads as empty).

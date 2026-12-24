@@ -176,6 +176,10 @@ int main(int argc, char** argv) {
   fresh();
   setxattr(file, decmpfs::kAttr, "bad", 3, 0);
   check(decmpfs::expand(file, &flags) == EIO && flags == 0x20, "a file that cannot be decompressed is an error");
+
+  check(decmpfs::refuses(decmpfs::kAttr, true) && !decmpfs::refuses(decmpfs::kAttr, false) &&
+            !decmpfs::refuses(decmpfs::kFork, true),
+        "only macOS is refused the compression's attribute");
   path::g_fwprep = "/nonexistent";
   check(decmpfs::expand(file, &flags) == ENOTSUP, "and so is having no fwprep");
 
