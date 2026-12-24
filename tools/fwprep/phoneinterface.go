@@ -23,7 +23,26 @@ import (
 // an iPad finds stays the same.
 
 const phoneResourcesStamp = "phone-resources.version"
-const phoneResourcesVersion = "3\n" // 2: phoneFiles; 3: the string tables
+const phoneResourcesVersion = "4\n" // 2: phoneFiles; 3: the string tables; 4: phoneOnlyText
+
+// What an iPhone's Settings ask of a table that an iPad's has no text for in any language, in
+// iDroid's own words: the keyboard's page has rows an iPad's leaves out. In English, but for
+// what a language has.
+var phoneOnlyText = map[string]map[string]string{
+	"KeyboardSettings.bundle/Keyboard.loctable": {
+		"KEYBOARD_ALLOW_PADDLE":  "Character Preview",
+		"REACHABLE_KEYBOARD":     "One-Handed Keyboard",
+		"REACHABLE_OPTION_NONE":  "Off",
+		"REACHABLE_OPTION_LEFT":  "Left",
+		"REACHABLE_OPTION_RIGHT": "Right",
+		"REACHABLE_EXPLANATION":  "Moves the keys to one side, within reach of the thumb that types.",
+	},
+}
+
+// An iPad's English that says what is not so on an iPhone, by the same tables.
+var phoneOwnEnglish = map[string]map[string]string{
+	"KeyboardSettings.bundle/Keyboard.loctable": {"Continuous_Path": "Slide to Type"},
+}
 
 // Files of an iPhone's under names of their own, and the iPad's that serves for each. The iPad's
 // keyboards have the iPhone's layouts among them, for its floating keyboard.
@@ -131,8 +150,9 @@ func phoneText(v any) any {
 
 // phoneTable adds to a string table (.loctable: a property list with a dictionary of strings for
 // each language) the languages it has for an iPad alone ("en~ipad"), under their plain names
-// ("en"), which CFBundle takes on a device with no variant of its own. nil where there are none.
-func phoneTable(b []byte) ([]byte, error) {
+// ("en"), which CFBundle takes on a device with no variant of its own, and phoneOnlyText's by the
+// table's name (its bundle and file). nil where there is nothing to add.
+func phoneTable(b []byte, name string) ([]byte, error) {
 	if !bytes.Contains(b, []byte("~ipad")) {
 		return nil, nil
 	}
@@ -148,6 +168,24 @@ func phoneTable(b []byte) ([]byte, error) {
 		}
 		table[lang] = phoneText(v)
 		added = true
+	}
+	for lang, v := range table {
+		words, ok := v.(map[string]any)
+		if !ok || lang == "LocProvenance" || strings.Contains(lang, "~") {
+			continue
+		}
+		for k, text := range phoneOnlyText[name] {
+			if words[k] == nil {
+				words[k], added = text, true
+			}
+		}
+		if lang == "en" || strings.HasPrefix(lang, "en_") {
+			for k, text := range phoneOwnEnglish[name] {
+				if words[k] != text {
+					words[k], added = text, true
+				}
+			}
+		}
 	}
 	if !added {
 		return nil, nil
@@ -166,7 +204,7 @@ func phoneTables(paths []string) error {
 			for path := range next {
 				b, err := os.ReadFile(path)
 				if err == nil {
-					if b, err = phoneTable(b); err == nil && b != nil {
+					if b, err = phoneTable(b, filepath.Base(filepath.Dir(path))+"/"+filepath.Base(path)); err == nil && b != nil {
 						err = writeFileAtomic(path, b)
 					}
 				}

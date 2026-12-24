@@ -31,7 +31,7 @@ func TestPhoneTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := phoneTable(b)
+	out, err := phoneTable(b, "A.bundle/T.loctable")
 	if err != nil || out == nil {
 		t.Fatalf("no table: %v", err)
 	}
@@ -52,8 +52,28 @@ func TestPhoneTable(t *testing.T) {
 	if fr, _ := got["fr"].(map[string]any); fr["A"] != "un" {
 		t.Errorf("a plain language was replaced: %v", fr["A"])
 	}
-	if again, err := phoneTable(out); err != nil || again != nil {
+	if again, err := phoneTable(out, "A.bundle/T.loctable"); err != nil || again != nil {
 		t.Errorf("a table done before is done again (%v)", err)
+	}
+	// What an iPhone's keyboard page has more, in every language without it.
+	name := "KeyboardSettings.bundle/Keyboard.loctable"
+	if out, err = phoneTable(out, name); err != nil || out == nil {
+		t.Fatalf("no keyboard table: %v", err)
+	}
+	got = nil
+	if _, err := plist.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, lang := range []string{"en", "fr"} {
+		if l, _ := got[lang].(map[string]any); l["REACHABLE_KEYBOARD"] != "One-Handed Keyboard" {
+			t.Errorf("%s: %v", lang, l["REACHABLE_KEYBOARD"])
+		}
+	}
+	if pad, _ := got["en~ipad"].(map[string]any); pad["REACHABLE_KEYBOARD"] != nil {
+		t.Error("the iPad's own table got an iPhone's row")
+	}
+	if again, err := phoneTable(out, name); err != nil || again != nil {
+		t.Errorf("the keyboard table is done again (%v)", err)
 	}
 }
 
