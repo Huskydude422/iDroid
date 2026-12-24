@@ -55,6 +55,9 @@ Home Screen layout of its own, which changes with the switch. Apps an iPad does 
   fetches the files itself (about 600 MB for US English). Those requests need the restore version
   the firmware leaves blank (`fillRestoreVersion`), and iOS 17 an account with an identifier
   (`seedSiriAccount`). Hold the lock button. Questions only the servers can answer fail.
+- A photo as wallpaper is saved as HEIC, which needs an HEVC encoder this system has none of, and
+  read back by the JPEG hardware once it is saved as JPEG. Four patches (`pad6CodePatches`) save
+  JPEG and PNG and read with CMPhoto's software decoder.
 - `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
   with is one iDroid leaves out. Nothing else uses it.
 - WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).

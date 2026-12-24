@@ -974,16 +974,29 @@ func TestPatchesByBuild(t *testing.T) {
 	}
 }
 
-// 22H390's proxy-image patch loads UTTypeJPEG's address in place of UTTypeHEIC's GOT entry.
-func TestXRProxyImagePatch(t *testing.T) {
-	p := xrCodePatches[0]
-	if len(p.words) != 2 || p.words[0]&0x9F00001F != 0x90000008 || p.words[1]&0xFFC003FF != 0x91000108 {
-		t.Fatalf("not adrp/add x8: %#x", p.words)
-	}
-	page := uint64(int64(int32(((p.words[0]>>5)&0x7FFFF)<<2|(p.words[0]>>29)&3)<<11) >> 11)
-	got := (p.addr&^4095 + page<<12) + uint64(p.words[1]>>10&4095)
-	if got != 0x1E778DED8 {
-		t.Fatalf("adrp/add reaches %#x", got)
+// The patches of images saved as HEIC load the address of another type in place of UTTypeHEIC's
+// GOT entry: 22H390's proxy image, 21H472's proxy image and picture for Settings.
+func TestImageTypePatches(t *testing.T) {
+	for _, c := range []struct {
+		list       []codePatch
+		addr, want uint64
+	}{
+		{xrCodePatches, 0x1A542B8F4, 0x1E778DED8},
+		{pad6CodePatches, 0x1A53F13CC, 0x1E7918798},
+		{pad6CodePatches, 0x1A82A71BC, 0x1E79187B0},
+	} {
+		i := slices.IndexFunc(c.list, func(p codePatch) bool { return p.addr == c.addr })
+		if i < 0 {
+			t.Fatalf("no patch at %#x", c.addr)
+		}
+		p := c.list[i]
+		if len(p.words) != 2 || p.words[0]&0x9F00001F != 0x90000008 || p.words[1]&0xFFC003FF != 0x91000108 {
+			t.Fatalf("%#x: not adrp/add x8: %#x", c.addr, p.words)
+		}
+		page := uint64(int64(int32(((p.words[0]>>5)&0x7FFFF)<<2|(p.words[0]>>29)&3)<<11) >> 11)
+		if got := (p.addr&^4095 + page<<12) + uint64(p.words[1]>>10&4095); got != c.want {
+			t.Fatalf("%#x: adrp/add reaches %#x", c.addr, got)
+		}
 	}
 }
 

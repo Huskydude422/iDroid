@@ -1075,6 +1075,23 @@ var pad6CodePatches = []codePatch{
 	// dictation (UnifiedAssetFramework's com.apple.dictation.ondevice). Without it every request goes
 	// to Apple's servers, as on the iPhone XR (xrCodePatches). The branch past "yes" goes.
 	{addr: 0x19FA47E60, sum: "34d5a02076e98653c6747fb1f9d4040033e858335e7d59db83b05571a9287620", words: []uint32{0xD503201F}},
+	// A photo wallpaper is saved as HEIC in three places, which needs the hardware HEVC encoder this
+	// system has none of (CMPhoto: -12782, "Unable to Save Wallpaper"), as on 22H390 (xrCodePatches).
+	// PhotosFormats +[PFParallaxAssetResource saveImage:toURL:error:], the proxy image: UTTypeJPEG.
+	{addr: 0x1A53F13CC, sum: "6085ca9fd89b4ef9cb4aac160cb41026c255731dafe24f4b49e190554502e408",
+		words: func() []uint32 { a, b := adrpAdd(0x1A53F13CC, 8, 0x1E7918798); return []uint32{a, b} }()},
+	// PhotosFormats' encoder of a layer (0x1A53F8380 to a file, 0x1A53F8538 to memory; no one else
+	// uses the constant): the codec 'hvc1' becomes 'jpeg', in the same HEIF container.
+	{addr: 0x1E82D81C8, sum: "f23656486cabb59c63cf232ad4c5abba903dbd8f586f8b1d76b8055ed545adbc", words: []uint32{0x6A706567}},
+	// CMPhoto _CMPhotoDecompressionPluginCreate reads such an item with the JPEG hardware's plugin
+	// unless its caller asked for software (AppleJPEGDriver, which this system has none of: -16071, and
+	// the saved wallpaper is black). Always take the software one: csel x8, x10, x9, eq becomes
+	// mov x8, x9.
+	{addr: 0x1AAE9DE50, sum: "e0478899521460e447e3e9d9f4ae544e3d27c7ec6c6a323f591b044d884ac9df", words: []uint32{0xAA0903E8}},
+	// PosterBoardServices +[PRSCodableImage dataRepresentationForImage:error:], the picture of the
+	// wallpaper that Settings shows: UTTypePNG, as in the iPhone's and iPad's caches of iOS 27.
+	{addr: 0x1A82A71BC, sum: "24ac7953ed8ddbff9980fada0799bf4d655d8361435c796935e937e8e61b5625",
+		words: func() []uint32 { a, b := adrpAdd(0x1A82A71BC, 8, 0x1E79187B0); return []uint32{a, b} }()},
 }
 
 // The patches of 19H422's cache (iPhone8,4), by unslid address in it: the window server draws
@@ -1804,7 +1821,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-17\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device
+	phoneCachePatchVersion = "phone-19\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device; 18, 19: its photo wallpapers
 )
 
 func refreshCachePatches(root string) error {
