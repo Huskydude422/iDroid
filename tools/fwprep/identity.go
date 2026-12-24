@@ -29,9 +29,9 @@ var panels = map[string][3]int{
 	"MacBookAir10,1": {2560, 1600, 227}, // MacBook Air 13" M1
 	// iPad mini (6th generation)
 	"iPad14,1": {1488, 2266, 326}, "iPad14,2": {1488, 2266, 326},
-	"iPad7,5": {1536, 2048, 264}, // iPad (6th generation), at @2x (768 x 1024 points)
-	"iPhone11,8": {828, 1792, 326}, // iPhone XR, at @2x (414 x 896 points)
-	"iPhone8,4":  {640, 1136, 326}, // iPhone SE (1st generation), at @2x (320 x 568 points)
+	"iPad7,5":    {1536, 2048, 264}, // iPad (6th generation), at @2x (768 x 1024 points)
+	"iPhone11,8": {828, 1792, 326},  // iPhone XR, at @2x (414 x 896 points)
+	"iPhone8,4":  {640, 1136, 326},  // iPhone SE (1st generation), at @2x (320 x 568 points)
 }
 
 // What else differs on an older iPhone or iPad than the iPhone 14 and its iPad mini: the points' scale, and its chip's

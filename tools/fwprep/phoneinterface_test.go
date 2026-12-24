@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/blacktop/go-plist"
 )
 
 func TestPlainName(t *testing.T) {
@@ -16,6 +18,42 @@ func TestPlainName(t *testing.T) {
 		if got := plainName(name); got != want {
 			t.Errorf("plainName(%q) = %q, not %q", name, got, want)
 		}
+	}
+}
+
+func TestPhoneTable(t *testing.T) {
+	in := map[string]any{
+		"en~ipad": map[string]any{"A": "Your iPad runs iPadOS, not iPad Pro", "N": map[string]any{"one": "%d iPad"}},
+		"fr":      map[string]any{"A": "un"}, "fr~ipad": map[string]any{"A": "iPad"},
+		"LocProvenance": map[string]any{"en~ipad": 1},
+	}
+	b, err := plist.Marshal(in, plist.BinaryFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := phoneTable(b)
+	if err != nil || out == nil {
+		t.Fatalf("no table: %v", err)
+	}
+	var got map[string]any
+	if _, err := plist.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	en, _ := got["en"].(map[string]any)
+	if en["A"] != "Your iPhone runs iOS, not iPad Pro" {
+		t.Errorf("en: %q", en["A"])
+	}
+	if n, _ := en["N"].(map[string]any); n["one"] != "%d iPhone" {
+		t.Errorf("en, a plural: %v", en["N"])
+	}
+	if pad, _ := got["en~ipad"].(map[string]any); pad["A"] != "Your iPad runs iPadOS, not iPad Pro" {
+		t.Errorf("the iPad's own text changed: %v", pad["A"])
+	}
+	if fr, _ := got["fr"].(map[string]any); fr["A"] != "un" {
+		t.Errorf("a plain language was replaced: %v", fr["A"])
+	}
+	if again, err := phoneTable(out); err != nil || again != nil {
+		t.Errorf("a table done before is done again (%v)", err)
 	}
 }
 

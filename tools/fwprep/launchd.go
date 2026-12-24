@@ -1202,11 +1202,6 @@ func jobCmd(args []string) (result error) {
 			fmt.Fprintf(os.Stderr, "fwprep: cannot change the Home Screen's layout: %v\n", err)
 		}
 	}
-	if *phoneInterface {
-		if err := linkPhoneResources(*root); err != nil {
-			fmt.Fprintf(os.Stderr, "fwprep: cannot give an iPhone the iPad's resources: %v\n", err)
-		}
-	}
 	if err := ensureOwnJobs(*root); err != nil {
 		return err
 	}
@@ -1239,5 +1234,13 @@ func jobCmd(args []string) (result error) {
 	// The app runs this before every boot.
 	clearSetAside(*root)
 	// Last: a failure here must not hold the other jobs back.
-	return quarantineBrokenPosters(*root)
+	err = quarantineBrokenPosters(*root)
+	// After it, as it takes the longest the first time (thousands of string tables): the app may
+	// end a job that takes too long, and the next boot goes on with what is left.
+	if *phoneInterface {
+		if err := linkPhoneResources(*root); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot give an iPhone the iPad's resources: %v\n", err)
+		}
+	}
+	return err
 }

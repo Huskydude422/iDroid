@@ -3,11 +3,16 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
+
+	"github.com/blacktop/go-plist"
 )
 
 // The iPad of the 6th generation with an iPhone's interface (ikernel's --phone-interface). An
@@ -18,7 +23,7 @@ import (
 // an iPad finds stays the same.
 
 const phoneResourcesStamp = "phone-resources.version"
-const phoneResourcesVersion = "2\n" // 2: phoneFiles
+const phoneResourcesVersion = "3\n" // 2: phoneFiles; 3: the string tables
 
 // Files of an iPhone's under names of their own, and the iPad's that serves for each. The iPad's
 // keyboards have the iPhone's layouts among them, for its floating keyboard.
@@ -77,6 +82,110 @@ func syncInterface(root string, phone bool) error {
 	return writeFileAtomic(stamp, []byte(now+"\n"))
 }
 
+// phoneWords is an iPad's text for an iPhone: "iPad" and "iPadOS" are "iPhone" and "iOS" in every
+// language, but in the name of a model (iPad Pro, which is none of an iPhone's).
+func phoneWords(s string) string {
+	if !strings.Contains(s, "iPad") {
+		return s
+	}
+	var out strings.Builder
+	for {
+		at := strings.Index(s, "iPad")
+		if at < 0 {
+			out.WriteString(s)
+			return out.String()
+		}
+		out.WriteString(s[:at])
+		s = s[at+len("iPad"):]
+		rest := strings.TrimLeft(strings.TrimPrefix(s, "\u00a0"), " ")
+		switch {
+		case strings.HasPrefix(s, "OS"):
+			out.WriteString("i")
+		case strings.HasPrefix(rest, "Pro") || strings.HasPrefix(rest, "Air") || strings.HasPrefix(rest, "mini"):
+			out.WriteString("iPad")
+		default:
+			out.WriteString("iPhone")
+		}
+	}
+}
+
+func phoneText(v any) any {
+	switch t := v.(type) {
+	case string:
+		return phoneWords(t)
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = phoneText(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = phoneText(e)
+		}
+		return out
+	}
+	return v
+}
+
+// phoneTable adds to a string table (.loctable: a property list with a dictionary of strings for
+// each language) the languages it has for an iPad alone ("en~ipad"), under their plain names
+// ("en"), which CFBundle takes on a device with no variant of its own. nil where there are none.
+func phoneTable(b []byte) ([]byte, error) {
+	if !bytes.Contains(b, []byte("~ipad")) {
+		return nil, nil
+	}
+	var table map[string]any
+	if _, err := plist.Unmarshal(b, &table); err != nil {
+		return nil, err
+	}
+	added := false
+	for k, v := range table {
+		lang, ok := strings.CutSuffix(k, "~ipad")
+		if !ok || table[lang] != nil || table[lang+"~iphone"] != nil {
+			continue
+		}
+		table[lang] = phoneText(v)
+		added = true
+	}
+	if !added {
+		return nil, nil
+	}
+	return plist.Marshal(table, plist.BinaryFormat)
+}
+
+// phoneTables does so for the tables at paths, on every core: there are thousands.
+func phoneTables(paths []string) error {
+	next := make(chan string)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var failed error
+	for range runtime.NumCPU() {
+		wg.Go(func() {
+			for path := range next {
+				b, err := os.ReadFile(path)
+				if err == nil {
+					if b, err = phoneTable(b); err == nil && b != nil {
+						err = writeFileAtomic(path, b)
+					}
+				}
+				if err != nil {
+					mu.Lock()
+					failed = errors.Join(failed, &fs.PathError{Op: "phone table", Path: path, Err: err})
+					mu.Unlock()
+				}
+			}
+		})
+	}
+	for _, p := range paths {
+		next <- p
+	}
+	close(next)
+	wg.Wait()
+	return failed
+}
+
 // plainName is NAME.EXT for NAME~ipad.EXT, or "" for any other name.
 func plainName(name string) string {
 	at := strings.LastIndex(name, "~ipad")
@@ -96,6 +205,7 @@ func linkPhoneResources(root string) error {
 		return nil
 	}
 	var failed error
+	var tables []string
 	for _, rel := range phoneResourceDirs {
 		err := filepath.WalkDir(filepath.Join(root, rel), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -103,6 +213,9 @@ func linkPhoneResources(root string) error {
 					return fs.SkipDir
 				}
 				return err
+			}
+			if d.Type().IsRegular() && strings.HasSuffix(path, ".loctable") {
+				tables = append(tables, path)
 			}
 			plain := plainName(d.Name())
 			// A directory of an iPad's (a wallpaper collection) is one of a list, and would be in it twice.
@@ -124,6 +237,7 @@ func linkPhoneResources(root string) error {
 			failed = errors.Join(failed, err)
 		}
 	}
+	failed = errors.Join(failed, phoneTables(tables))
 	for rel, pad := range phoneFiles {
 		link := filepath.Join(root, rel)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(link), pad)); err != nil {

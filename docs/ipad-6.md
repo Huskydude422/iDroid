@@ -26,6 +26,7 @@ which About shows:
 | MobileGestalt's device class: UIKit's idiom, SpringBoard, apps of the system's and others | A patch of libMobileGestalt in the cache's `idroid-subtype` (`subtype` in `tools/fwprep/cache.go`), made in each process's copy where ikernel has the option |
 | CoreFoundation's `NAME~iphone.EXT` and `KEY~iphone` | A patch in the same file |
 | Files an iPad's firmware has under `~ipad` alone, and the iPhone's key layouts | Links under their plain names (`tools/fwprep/phoneinterface.go`) |
+| String tables (`.loctable`) with an iPad's languages alone (`en~ipad`) | The same text under the plain language (`en`), worded for an iPhone (the same file) |
 | The device tree's `product` node: artwork, Slide Over, Split View, Picture in Picture, Reachability | `kernel/iokit.cpp` |
 | The screen and the Dynamic Island | The iPhone XR's 414 x 896 pt at 2x (the firmware's pictures are for 2x), with the iPhone 15 Pro's artwork subtype |
 
@@ -41,4 +42,6 @@ Watch) are not in its firmware, and so not on its Home Screen.
   give; a cache patch has it run by its timer, as on every later chip.
 - Its in-place copies are raster order groups. Few Android GPUs can order them: the app sets
   `M2V_UNORDERED_RASTER_GROUPS` for the GPU's host ([gpu/README.md](../gpu/README.md)).
+- `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
+  with is one iDroid leaves out. Nothing else uses it.
 - WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).
