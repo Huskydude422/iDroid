@@ -105,7 +105,9 @@ void shorten_display() {
   --g_id.panel_height;
 }
 
-bool keeps_pad(const char* path) { return g_phone_interface && !strcmp(path, "/usr/libexec/locationd"); }
+bool keeps_pad(const char* path) {
+  return g_phone_interface && (!strcmp(path, "/usr/libexec/locationd") || audio_server(path));
+}
 
 bool phone() { return g_phone_interface || strncmp(get().machine, "iPhone", 6) == 0; }
 bool homeview() { return strcmp(get().machine, "HomeAccessory17,1") == 0; }

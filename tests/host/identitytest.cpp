@@ -139,6 +139,18 @@ int main() {
     ++failures;
   }
 
+  // An iPad's iPhone interface leaves locationd and the audio server the iPad's, and no other.
+  for (const bool phone : {false, true}) {
+    identity::g_phone_interface = phone;
+    if (identity::keeps_pad("/usr/libexec/locationd") != phone ||
+        identity::keeps_pad(identity::darwin_major() < 22 ? "/usr/sbin/mediaserverd" : "/usr/libexec/audiomxd") != phone ||
+        identity::keeps_pad("/usr/libexec/backboardd")) {
+      fprintf(stderr, "FAIL the programs that keep the iPad's, iPhone interface %d\n", phone);
+      ++failures;
+    }
+  }
+  identity::g_phone_interface = false;
+
   // What PhoneDisplay never makes.
   expect("1080x2340@4", false);   // no 4x
   expect("1083x2340@3", false);   // not a width it offers

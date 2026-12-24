@@ -39,7 +39,10 @@ void shorten_display();
 // (idroid-subtype) and IOKit's product node (kernel/iokit.cpp) tell the firmware.
 extern bool g_phone_interface;
 // Whether path is a program that stays an iPad's with an iPhone's interface: locationd, which
-// takes an iPhone to have the motion sensors of one (a barometer) and uses them unasked.
+// takes an iPhone to have the motion sensors of one (a barometer) and uses them unasked, and the
+// audio server, whose routes are the hardware's: on an iPhone it does not know, each change of
+// route ends at a category it has none for ('cbkg'), and sound can stay with the device it
+// starts on, before the speaker is there (Null_Device).
 bool keeps_pad(const char* path);
 // The points' scale: the identity's display_scale (an iPhone XR's 2), else 3, or this boot's display's.
 unsigned display_scale();
