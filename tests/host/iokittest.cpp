@@ -2940,7 +2940,42 @@ int main() {
         std::lock_guard<std::mutex> lock(g_swap_test_lock);
         check_child("presented exact non-superseded sequence", g_swap_presented == want);
       }
+
+      // G: SwapWait returns once the swap is shown: not while it is being shown or queued, at
+      // once for one shown before.
+      auto sendWait = [&](uint64_t swap_id) {
+        std::string req;
+        put32(req, 6);  // SwapWait
+        put32(req, 3);  // 3 input scalars: the swap's id, its flags, 0
+        put64(req, swap_id);
+        put64(req, 0x80000001);
+        put64(req, 0);
+        put32(req, 0);  // 0 inband bytes
+        put64(req, 0);
+        put64(req, 0);
+        put32(req, 0);
+        put32(req, 0);
+        put64(req, 0);
+        put64(req, 0);
+        const auto from = std::chrono::steady_clock::now();
+        check_child("SwapWait answers", ask(2865, static_cast<uint32_t>(fb_conn), req, nullptr, mig::Kobj::kIoConnect) == 0);
+        return std::chrono::steady_clock::now() - from;
+      };
+      constexpr auto kSoon = std::chrono::milliseconds(20), kHeld = std::chrono::milliseconds(80);
       sendPower(1);  // restore shared g_panel_on state
+      g_test_mac = false;
+      arm_block(125);
+      check_child("enqueue blocker swap 130", sendFrame(130, 125) == 0);
+      check_child("show_swaps blocked on surface 125", wait_blocked());
+      check_child("SwapWait of a swap shown before returns at once", sendWait(124) < kSoon);
+      check_child("SwapWait holds while its swap is being shown", sendWait(130) >= kHeld);
+      check_child("enqueue eventless swap 131", sendFrame(131, 126) == 0);
+      check_child("SwapWait holds while its swap is queued", sendWait(131) >= kHeld);
+      unblock();
+      check_child("swap 131 presented", wait_front(126));
+      sendWait(131);
+      check_child("SwapWait returns at once after its swap is shown", sendWait(131) < kSoon);
+      g_test_mac = true;
       _exit(child_fail ? 1 : 0);
     }
     int status = 0;

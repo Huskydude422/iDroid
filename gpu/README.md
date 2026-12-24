@@ -68,6 +68,11 @@ Besides the device and build requirements ([README.md](../README.md),
   `M2V_UNORDERED_RASTER_GROUPS` takes, of the small floor, the unordered raster order groups
   alone, on a device without the fragment interlock: the app sets it for the 6th generation
   iPad, whose iOS 17 copies in place with them ([docs/ipad-6.md](../docs/ipad-6.md)).
+  `REIMS_VGPU_ONE_WALK` keeps the recording of each command buffer on one thread, where a long
+  one is otherwise dealt to two: the app sets it for that iPad, the iPhone SE and, untested,
+  the iPhone XR. When dealt, the first two's compositors lost a layer's background now and then
+  on a Mali-G720: one frame of black around the dock, the clock or the notifications. What a
+  dealt walk loses is not known (reims-vgpu's `decode/split.rs`).
   For a phone without the [adapter](#vulkan-adapter), or if that attempt fails,
   the app can still accelerate just the built-in wallpaper extensions and the
   camera service. To try this services-only mode in a development boot, start the host with

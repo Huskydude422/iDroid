@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Wed, 23 Dec 2026 23:04:11 -0500
+Subject: [PATCH] Command buffers walked on one thread by a switch
+
+A command buffer of 8 encoders and 16 KiB of ops or more is walked by two threads at once, each
+its own parts, which are committed in their order. On an ARM Mali-G720 some of the frames iOS 15
+and iOS 17 composite for an A9 and an A10 then came out with a layer group on black for what lies
+under it. The parts ran in their order, and no copy to the window ran between them (timestamps of
+1,398 copies), so the loss is in what a dealt walk records; where is not known.
+
+REIMS_VGPU_ONE_WALK keeps each buffer's walk on one thread, cut in parts as before. Short swipes
+on the Lock Screen, 30 s a run: 1 to 10 such frames in each of 7 runs without it, none in 4 with
+it.
+
+Upstream-Status: Pending
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/reims-vgpu/src/graphics/decode/cmdbuf.rs |  1 +
+ crates/reims-vgpu/src/graphics/decode/split.rs  | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs b/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
+index afaa7fc52f6665e7f67fd802d9b931813c20419a..8f4733052932ade5441228b6b013bec7747f61f4 100644
+--- a/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
++++ b/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
+@@ -2565,6 +2565,7 @@ impl<P: Platform> GraphicsDecoder<P> {
+                 };
+                 (room + 1).min(most)
+             })
++            .filter(|_| !super::split::one_walk())
+             .and_then(|most| deal(ops, self.deal_min_bytes(), self.deal_chunk_bytes(), most));
+         let walked = match cuts {
+             Some(cuts) => self.walk_dealt(
+diff --git a/crates/reims-vgpu/src/graphics/decode/split.rs b/crates/reims-vgpu/src/graphics/decode/split.rs
+index 19229b6a7e7197af9f425d558d284cfd21535ebc..51fecd0fda397955c5c8489ba8f4ba8f229a51e0 100644
+--- a/crates/reims-vgpu/src/graphics/decode/split.rs
++++ b/crates/reims-vgpu/src/graphics/decode/split.rs
+@@ -267,6 +267,13 @@
+ //! is the buffer's last part. The runtime takes command buffers of one queue encoded on several
+ //! threads at once and committed in order from one (metal2vulkan's answer, 11-14).
+ //!
++//! With `REIMS_VGPU_ONE_WALK` set no buffer is dealt ([`one_walk`]): it is cut as it is walked, on
++//! its lane's thread alone. On an ARM Mali-G720 some frames iOS 15's and iOS 17's compositors
++//! draw for an A9 and an A10, dealt in two behind earlier work, came out with a layer group on
++//! black for what lies under it, though each part ran in its order. **Measured** by short swipes
++//! on the Lock Screen, 30 s a run: 1 to 10 such frames in each of 7 runs dealt, none in 4 not
++//! dealt, 2 of them cut as before. What of a dealt walk loses them is not known.
++//!
+ //! What stays as it was is what a walk in parts keeps (above): the parts run in their order on
+ //! the queue, their outcome is all of theirs, the last part carries the buffer's handlers,
+ //! records and tickets, and the context's gate is held from its first part's commit to its last.
+@@ -358,6 +365,13 @@ pub(crate) enum Estimate {
+     Untimed,
+ }
+ 
++/// Whether every command buffer is walked on one thread: `REIMS_VGPU_ONE_WALK` is set in the
++/// host's environment ("Two threads at once").
++pub(crate) fn one_walk() -> bool {
++    static ONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ONE.get_or_init(|| std::env::var_os("REIMS_VGPU_ONE_WALK").is_some())
++}
++
+ impl Estimate {
+     /// Whether a walk cuts its part at an encoder's end, the part walked `walked`, `behind`
+     /// incomplete work its queue committed ("How many parts").

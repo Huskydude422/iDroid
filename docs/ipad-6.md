@@ -42,6 +42,12 @@ Watch) are not in its firmware, and so not on its Home Screen.
   give; a cache patch has it run by its timer, as on every later chip.
 - Its in-place copies are raster order groups. Few Android GPUs can order them: the app sets
   `M2V_UNORDERED_RASTER_GROUPS` for the GPU's host ([gpu/README.md](../gpu/README.md)).
+- Its swaps name no GPU events. It asks the display for each one instead (`SwapWait`) before it
+  draws again into one of its two surfaces, which ikernel answered at once: the screen's copy
+  could then hold the next frame half drawn. ikernel now answers once the swap has been copied
+  (`swap_wait` in `kernel/iokit.cpp`), and the GPU's host waits for the frame's own command
+  buffer where nothing names it. Two threads recording one frame lost backgrounds as well: the
+  app sets `REIMS_VGPU_ONE_WALK` ([gpu/README.md](../gpu/README.md)).
 - `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
   with is one iDroid leaves out. Nothing else uses it.
 - WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).

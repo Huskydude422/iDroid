@@ -2897,6 +2897,7 @@ std::mutex g_swaps_lock;
 std::condition_variable g_swaps_changed;
 std::deque<Swap> g_swaps;
 int g_swaps_pid = 0;  // the process whose thread shows them
+uint32_t g_swap_showing = 0;  // the eventless swap that thread is showing, by its id (0: none)
 
 // --log frames: once a second while swaps come, how many were shown, and how long they stood
 // behind the swaps before them and then waited for their pictures (mean and longest).
@@ -2930,6 +2931,10 @@ void frames_note(uint64_t taken_ms, uint64_t queued_ms) {
   since = now, shown = queued = waited = longest = 0;
 }
 
+bool is_eventless_swap(const Swap& swap) {
+  return !swap.blank && swap.waits.empty() && swap.signals.empty();
+}
+
 void* show_swaps(void*) {
   // Only this dedicated display worker gets render priority. SwapEnd itself
   // can run on a guest worker that will later take unrelated work.
@@ -2941,6 +2946,7 @@ void* show_swaps(void*) {
     Swap swap;
     {
       std::unique_lock<std::mutex> hold(g_swaps_lock);
+      if (std::exchange(g_swap_showing, 0)) g_swaps_changed.notify_all();
       while (g_swaps.empty()) {
         if (!settle) {
           g_swaps_changed.wait(hold);
@@ -2956,6 +2962,7 @@ void* show_swaps(void*) {
       }
       swap = std::move(g_swaps.front());
       g_swaps.pop_front();
+      if (is_eventless_swap(swap)) g_swap_showing = swap.id;
     }
     if (swap.blank) {
       // The GPU's host shows the surface no longer, so the compositor may let go of it
@@ -3033,8 +3040,22 @@ void* show_swaps(void*) {
   return nullptr;
 }
 
-bool is_eventless_swap(const Swap& swap) {
-  return !swap.blank && swap.waits.empty() && swap.signals.empty();
+// SwapWait(swap id, flags): returns once the swap is shown. iOS 17's compositor on an A10 names
+// no events in its swaps, and asks this of each one instead, before it draws again into one of
+// its two surfaces. The screen shows a copy of a swap's surface, so shown is copied: answered
+// before that, the copy had the next frame in it half drawn, a layer group on black for what
+// lies under it was still to be put back. A swap that names events is waited for by those. The
+// wait has an end, for a display that is hidden or stands still. (What the flags say is not
+// known: 0x80000000 and 0x80000001 are seen, and both wait here.)
+void swap_wait(uint32_t id) {
+  constexpr auto kLongest = std::chrono::milliseconds(100);
+  std::unique_lock<std::mutex> hold(g_swaps_lock);
+  if (g_swaps_pid != getpid()) return;
+  g_swaps_changed.wait_for(hold, kLongest, [&] {
+    if (g_swap_showing && g_swap_showing <= id) return false;
+    return std::none_of(g_swaps.begin(), g_swaps.end(),
+                        [&](const Swap& s) { return is_eventless_swap(s) && s.id <= id; });
+  });
 }
 
 void release_swaps(std::vector<Swap>& swaps) {
@@ -3064,7 +3085,7 @@ void swaps_blank() {
       pushed = true;
     }
   }
-  if (pushed) g_swaps_changed.notify_one();
+  if (pushed) g_swaps_changed.notify_all();
   release_swaps(dropped);
 }
 
@@ -6466,6 +6487,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           static uint32_t swap_id = 0;
           oscal[0] = ++swap_id;
           home_cores::end();
+        } else if (selector == 6 && !scalars.empty() && identity::ios()) {  // SwapWait
+          swap_wait(static_cast<uint32_t>(scalars[0]));
         } else if (selector == 5 && inband.size() >= (identity::tv() ? 0xecu : 0xacu)) {  // SwapEnd(swap state)
           // The thread that gives the swaps renders the compositor's frames: the GPU's host
           // puts it under the frame's performance hint (gpu.h), once.

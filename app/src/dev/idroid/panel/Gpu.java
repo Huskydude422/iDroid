@@ -740,6 +740,11 @@ final class Gpu {
         // iOS 17's window server on an A10 copies in place with raster order groups, which few
         // of Android's drivers can order; its copies do not overlap (metal2vulkan's floor.rs).
         if (device == Device.PAD6) b.environment().put("M2V_UNORDERED_RASTER_GROUPS", "1");
+        // The compositors of iOS 15 on an A9 and iOS 17 on an A10 lose a layer's background now
+        // and then where two threads record one of their frames (reims-vgpu's split.rs). iOS 18's on
+        // an A12 is taken to do so too, without a test.
+        if (device == Device.PAD6 || device == Device.SE || device == Device.XR)
+            b.environment().put("REIMS_VGPU_ONE_WALK", "1");
         b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
         b.environment().put(ShaderPrecompile.ENV, ShaderPrecompile.dir(dir).getPath());
         return b.start();

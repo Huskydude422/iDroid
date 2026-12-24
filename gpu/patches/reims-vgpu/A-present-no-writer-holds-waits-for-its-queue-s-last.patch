@@ -1,0 +1,191 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Wed, 23 Dec 2026 23:04:07 -0500
+Subject: [PATCH] A present no writer holds waits for its queue's last buffer
+
+A present reads which command buffers write its surface from the surface's own record, which a
+process fills once its buffer is scheduled. The compositor's swap may come before that, and a
+present carries its frame's shared event for it. iOS 17's compositor on an A10 names no event in
+its swaps: 33 of 2,321 of its presents, over 30 s of swipes on the Lock Screen, found no writer
+and were shown at once, as the surface was then: an old picture, or, as a buffer goes to the GPU
+in parts, the frame half drawn.
+
+A present without a signal that no named writer holds now waits for the last command buffer
+posted on the queue that last drew for its display. The compositor commits its frame before it
+asks for the swap, so that buffer is the frame's or a later one.
+
+Upstream-Status: Pending
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/reims-vgpu/src/graphics/present.rs | 57 ++++++++++++++++++++++-
+ crates/reims-vgpu/src/graphics/tests.rs   | 53 +++++++++++++++++++++
+ 2 files changed, 109 insertions(+), 1 deletion(-)
+
+diff --git a/crates/reims-vgpu/src/graphics/present.rs b/crates/reims-vgpu/src/graphics/present.rs
+index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743eccf8b8e 100644
+--- a/crates/reims-vgpu/src/graphics/present.rs
++++ b/crates/reims-vgpu/src/graphics/present.rs
+@@ -50,6 +50,16 @@
+ //! swap's own wait's, past which the present waits only for its writers
+ //! ([`PresentQueue::signal_deadline`]).
+ //!
++//! **A frame no writer names yet.** iOS 17's compositor on an A10 gives its swaps no event, so
++//! such a present carries none, and where its writer is not named yet it showed the surface as
++//! it was: the last frame but one, or, as a buffer goes to the GPU in parts (`decode/split.rs`),
++//! this one half drawn, a layer group on black for what lies under it was still to be put back.
++//! The buffer is on its queue's ring by then, as a compositor commits its frame before it asks
++//! for the swap. So a present without a signal that no named writer holds waits for the last
++//! command buffer posted on the queue that last drew for its display
++//! ([`PresentQueue::with_last_posted`]): the frame's, or one after it. The queue runs its
++//! buffers in order, so one held back there holds the display's next frame as well.
++//!
+ //! A present whose writers have all finished, with none before it waiting, is shown at once; the
+ //! others wait in order, and each submission or `CB_COMPLETE` shows those at the front that are ready,
+ //! so a present never overtakes one made before it. Each display's presents keep their own order: on
+@@ -200,6 +210,8 @@ struct State<P: Platform> {
+     /// By queue id: the poster onto its completion ring, through which what its submission ring
+     /// has published is read.
+     queues: HashMap<u64, CompletionPoster>,
++    /// By display: the queue of the buffer last named a writer of a surface it presented.
++    drawn_by: HashMap<usize, u64>,
+     /// What the late-show lines keep, only where they are on.
+     late: Late,
+ }
+@@ -299,6 +311,7 @@ impl<P: Platform> PresentQueue<P> {
+                 apart: HashMap::new(),
+                 waiting,
+                 queues: HashMap::new(),
++                drawn_by: HashMap::new(),
+                 late: Late::default(),
+             }),
+             deadlines: Arc::default(),
+@@ -448,7 +461,10 @@ impl<P: Platform> PresentQueue<P> {
+             return;
+         };
+         let taken = presented.answers.taken();
+-        let writers = self.published(writers);
++        let mut writers = self.published(writers);
++        if signal.is_none() {
++            writers = self.with_last_posted(display, writers);
++        }
+         self.push(
+             display,
+             Waiting {
+@@ -685,6 +701,44 @@ impl<P: Platform> PresentQueue<P> {
+             .collect()
+     }
+ 
++    /// The writers a present of display `display` that carries no signal waits for: `writers`,
++    /// those its surface names, and, where none of them holds it, the last command buffer posted
++    /// on the queue that last drew for the display (the module doc, "A frame no writer names
++    /// yet").
++    fn with_last_posted(
++        &self,
++        display: usize,
++        mut writers: Vec<RgfxSurfaceWriter>,
++    ) -> Vec<RgfxSurfaceWriter> {
++        let (queue_obj_id, poster) = {
++            let mut state = self.state.lock();
++            if let Some(writer) = writers.first() {
++                state.drawn_by.insert(display, writer.queue_obj_id);
++            }
++            if (writers.iter())
++                .any(|w| !written(&state.finished, &state.submitted, &state.apart, w))
++            {
++                return writers;
++            }
++            let Some(&queue) = state.drawn_by.get(&display) else {
++                return writers;
++            };
++            // None where the queue is gone: nothing more of it is drawn.
++            let Some(poster) = state.queues.get(&queue).cloned() else {
++                return writers;
++            };
++            (queue, poster)
++        };
++        // Read with the state let go, as `published` reads it.
++        if let Some(seqno) = poster.published_buffer_seqno().filter(|&seqno| seqno != 0) {
++            writers.push(RgfxSurfaceWriter {
++                queue_obj_id,
++                seqno,
++            });
++        }
++        writers
++    }
++
+     fn writer_is_published(writer: &RgfxSurfaceWriter, poster: Option<&CompletionPoster>) -> bool {
+         let Some(poster) = poster else {
+             return false;
+@@ -734,6 +788,7 @@ impl<P: Platform> PresentQueue<P> {
+             state.submitted.clear();
+             state.apart.clear();
+             state.queues.clear();
++            state.drawn_by.clear();
+             state.late = Late::default();
+             (state.waiting.iter_mut())
+                 .map(std::mem::take)
+diff --git a/crates/reims-vgpu/src/graphics/tests.rs b/crates/reims-vgpu/src/graphics/tests.rs
+index ebb87fd54031d89f1b53cece25962a2044dee928..bb92b44e914dd01602616bcd6ae8dc969519b0a9 100644
+--- a/crates/reims-vgpu/src/graphics/tests.rs
++++ b/crates/reims-vgpu/src/graphics/tests.rs
+@@ -10735,6 +10735,59 @@ fn a_present_waits_for_its_frame_s_signal_to_be_submitted() {
+     presents_waiting(&device, 0);
+ }
+ 
++/// A present without a signal, whose frame's writer has not named itself yet, waits for the last
++/// buffer posted on the queue that last drew for the display: it is not shown as its surface was,
++/// but once that buffer is submitted to the GPU, before it finishes. With every buffer of the
++/// queue finished, such a present is shown at once, as is the display's first, before any writer
++/// was named
++#[test]
++fn a_present_without_a_signal_waits_for_the_last_buffer_its_queue_posted() {
++    let raised = Arc::new(AtomicU32::new(0));
++    let (device, platform) = headless_on(&raised);
++    let (mut guest, mut ring) = surface_and_queue(&device);
++    let world = platform.world();
++    let done = |id| world.complete(id, CommandBufferStatus::COMPLETED, None, CompleteOn::Caller);
++    let shown_at_once = |guest: &mut Guest| {
++        write_writers(&device, BLOCK + WRITERS, &[]);
++        assert_eq!(
++            answered(&device, guest, present_surface(0x77)),
++            RGFX_STATUS_OK
++        );
++        presents_waiting(&device, 0);
++    };
++    // No writer was named for the display yet.
++    shown_at_once(&mut guest);
++
++    // A frame whose writer is named tells the queue that draws for the display.
++    ring.publish(command_buffer_at(obj(1, 1), 100, 1));
++    write_writers(&device, BLOCK + WRITERS, &[(obj(1, 1), 1)]);
++    guest.send(&device, present_surface(0x77));
++    presents_waiting(&device, 1);
++    device.mmio_write(RGFX_REG_DOORBELL.into(), SUBMIT as u32);
++    let first = committed(&platform, 1);
++    let seqno = guest.seqno;
++    assert_eq!(answer_of(&mut guest, seqno), RGFX_STATUS_OK);
++    assert!(done(first[0]));
++    ring.event().expect("buffer 1's CB_COMPLETE");
++
++    // The next frame is posted and presented, its writes not yet named.
++    ring.publish(command_buffer_at(obj(1, 1), 101, 2));
++    write_writers(&device, BLOCK + WRITERS, &[]);
++    guest.send(&device, present_surface(0x77));
++    presents_waiting(&device, 1);
++    assert!(quiet(&guest), "answered before its frame was submitted");
++    device.mmio_write(RGFX_REG_DOORBELL.into(), SUBMIT as u32);
++    let second = committed(&platform, 1);
++    let seqno = guest.seqno;
++    assert_eq!(answer_of(&mut guest, seqno), RGFX_STATUS_OK);
++    presents_waiting(&device, 0);
++    assert!(done(second[0]));
++    ring.event().expect("buffer 2's CB_COMPLETE");
++
++    // Nothing of the queue is left to wait for.
++    shown_at_once(&mut guest);
++}
++
+ /// A presented surface's block is given back only once the display is done with it, as a
+ /// compositor holds the IOSurface it shows: its release, after the texture's and its buffer's
+ /// destroys, waits while the display shows the texture, and then while a window draw of it (a
