@@ -2925,7 +2925,10 @@ int remap(uint64_t* addr_io, uint64_t size, uint64_t mask, uint32_t flags, uint6
       return 2;  // KERN_PROTECTION_FAILURE
     }
   }
-  if (dst_prot & PROT_EXEC)
+  // The same pages at another address hold no new code, and the flush gives memory to each page
+  // that has none yet: WebKit's writable alias of the 512 MiB it keeps for its compiled scripts
+  // took all of it in every web process.
+  if (!shared && (dst_prot & PROT_EXEC))
     __builtin___clear_cache(reinterpret_cast<char*>(addr), reinterpret_cast<char*>(addr + len));
   if (!shared) bump_maps_gen();
   *addr_io = addr + off_in_page;

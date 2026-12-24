@@ -558,6 +558,30 @@ int main() {
     vm::release(src, len);
   }
 
+  // WebKit's writable alias of the memory it keeps for compiled scripts (MAP_JIT, mapped shared):
+  // executable pages nothing has touched stay without memory at both addresses.
+  {
+    const uint64_t len = 64 * vm::kPage;
+    uint64_t src = 0, alias = 0;
+    int cur = 0, max = 0;
+    if (vm::map_anon(&src, len, 0, 1, PROT_READ | PROT_WRITE)) fatal("allocate executable remap");
+    if (mmap(reinterpret_cast<void*>(src), len, PROT_READ | PROT_WRITE | PROT_EXEC,
+             MAP_SHARED | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED)
+      fatal("map shared executable memory");
+    memobj::bump_maps_gen(src, src + len);
+    check(memobj::remap(&alias, len, 0, 1, src, false, &cur, &max) == 0, "shared executable remap");
+    const size_t host_page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+    std::vector<unsigned char> in(len / host_page);
+    size_t resident = 0;
+    if (mincore(reinterpret_cast<void*>(alias), len, in.data())) fatal("mincore");
+    for (unsigned char c : in) resident += c & 1;
+    check(resident == 0, "shared executable remap gives its pages no memory");
+    *reinterpret_cast<volatile uint32_t*>(alias) = 0xd65f03c0;
+    check(*reinterpret_cast<volatile uint32_t*>(src) == 0xd65f03c0, "executable alias shares its pages");
+    vm::release(alias, len);
+    vm::release(src, len);
+  }
+
   // Force an EOF while preparing a private copy over an existing mapping.
   {
     uint64_t len = vm::kPage, dst = 0, eid = 0;
