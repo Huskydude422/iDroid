@@ -1739,6 +1739,10 @@ int main(int argc, char **argv) {
     if (packagesEnabled) watchPkgService();
     else unlink(kPkgSock);  // a socket left by an earlier boot
     dlopen("/System/Library/PrivateFrameworks/MobileContainerManager.framework/MobileContainerManager", RTLD_NOW);
+    // LaunchServices (LSApplicationWorkspace, LSApplicationProxy). On iOS 17 nothing above brings it
+    // in: every app then seemed unregistered at the first scan, and each boot staged the
+    // bootstrap's apps again and rebuilt the whole database, a minute and a half before the Home Screen.
+    dlopen("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD_NOW);
     [NSFileManager.defaultManager createDirectoryAtPath:kInbox withIntermediateDirectories:YES attributes:nil error:nil];
     NSString* wake = [kInbox stringByAppendingPathComponent:@".wake"];
     struct stat st;
