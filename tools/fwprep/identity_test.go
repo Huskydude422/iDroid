@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/blacktop/go-plist"
 )
 
 // A device tree root node carrying the given string properties, NUL-terminated
@@ -224,5 +226,45 @@ func TestIdentityOfAnXR(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, identityFile)); !os.IsNotExist(err) {
 		t.Errorf("the phone's root kept an identity: %v", err)
+	}
+}
+
+func TestFillRestoreVersion(t *testing.T) {
+	for _, c := range []struct{ system, build, have, want, group string }{
+		{"", "21H472", "", "21.8.472.0.0", "0"},                             // left blank by the firmware
+		{"private/preboot/Cryptexes/OS", "21H472", "", "21.8.472.0.0", "0"}, // the OS cryptex's
+		{"", "19H422", "19.8.422.0.0", "19.8.422.0.0", "kept"},              // the firmware's own
+		{"", "21H472", "21.8.1.0.0", "21.8.1.0.0", "kept"},                  // never replaced
+		{"", "22A5282m", "", "", "kept"},                                    // no release
+	} {
+		root := t.TempDir()
+		dir := filepath.Join(root, c.system, "System/Library/CoreServices")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := fillRestoreVersion(root); err != nil {
+			t.Errorf("no RestoreVersion.plist: %v", err)
+		}
+		path := filepath.Join(dir, "RestoreVersion.plist")
+		if err := writePlist(filepath.Join(dir, "SystemVersion.plist"), map[string]any{"ProductBuildVersion": c.build}); err != nil {
+			t.Fatal(err)
+		}
+		if err := writePlist(path, map[string]any{"RestoreVersion": c.have, "RestoreBuildGroup": "kept"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := fillRestoreVersion(root); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]string
+		if _, err := plist.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got["RestoreVersion"] != c.want || got["RestoreBuildGroup"] != c.group {
+			t.Errorf("%s with %q: %v, want %q and %q", c.build, c.have, got, c.want, c.group)
+		}
 	}
 }

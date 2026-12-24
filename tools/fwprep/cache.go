@@ -1070,6 +1070,11 @@ var pad6CodePatches = []codePatch{
 	// likewise. "iphone" with an iPhone's interface (phoneinterface.go has what there is no such file of).
 	{addr: 0x187F6CC38, cpuSubcache: ".03", subtype: true, sum: "d22743c9c81e2ec63c784e8547b64ee8084b88ed61d239ffd31d2e9a9329520a",
 		words: func() []uint32 { a, b := adrpAdd(0x187F6CC38, 8, 0x1E6831960); return []uint32{a, b} }()},
+	// AssistantServices AFDeviceSupportsSiriUOD is no for an A10. The firmware has all of its Siri on
+	// the device all the same, and Apple's speech files for it are made for this iPad too, for its
+	// dictation (UnifiedAssetFramework's com.apple.dictation.ondevice). Without it every request goes
+	// to Apple's servers, as on the iPhone XR (xrCodePatches). The branch past "yes" goes.
+	{addr: 0x19FA47E60, sum: "34d5a02076e98653c6747fb1f9d4040033e858335e7d59db83b05571a9287620", words: []uint32{0xD503201F}},
 }
 
 // The patches of 19H422's cache (iPhone8,4), by unslid address in it: the window server draws
@@ -1799,7 +1804,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-16\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen
+	phoneCachePatchVersion = "phone-17\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device
 )
 
 func refreshCachePatches(root string) error {

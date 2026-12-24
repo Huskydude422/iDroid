@@ -3,9 +3,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -145,4 +147,63 @@ func systemMajor(root string) int {
 	}
 	major, _ := strconv.Atoi(strings.SplitN(sv.ProductVersion, ".", 2)[0])
 	return major
+}
+
+var releaseBuild = regexp.MustCompile(`^([0-9]+)([A-Z])([0-9]+)$`)
+
+// restoreVersion is a release's build number as RestoreVersion.plist has it: 19H422 is
+// 19.8.422.0.0. Empty for any other build number (a beta's ends in a letter).
+func restoreVersion(build string) string {
+	m := releaseBuild.FindStringSubmatch(build)
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s.%d.%s.0.0", m[1], m[2][0]-'A'+1, m[3])
+}
+
+// fillRestoreVersion writes the system's restore version where the firmware left it blank for
+// the restore to fill in, as 21H472's does (19H422 comes with its own). mobileassetd sends it
+// with every request for an automatic asset, as RestoreVersion,RestoreBuildGroup, and with none
+// Apple's server refuses them all: 400, "Invalid RestoreVersion in the request". Siri's files are
+// among them. The OS cryptex has its own, which is read as well.
+func fillRestoreVersion(root string) error {
+	return errors.Join(fillRestoreVersionIn(root),
+		fillRestoreVersionIn(filepath.Join(root, "private/preboot/Cryptexes/OS")))
+}
+
+func fillRestoreVersionIn(system string) error {
+	dir := filepath.Join(system, "System/Library/CoreServices")
+	path := filepath.Join(dir, "RestoreVersion.plist")
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	var rv map[string]any
+	if _, err := plist.Unmarshal(b, &rv); err != nil {
+		return err
+	}
+	if s, _ := rv["RestoreVersion"].(string); s != "" {
+		return nil
+	}
+	if b, err = os.ReadFile(filepath.Join(dir, "SystemVersion.plist")); err != nil {
+		return err
+	}
+	var sv systemVersion
+	if _, err := plist.Unmarshal(b, &sv); err != nil {
+		return err
+	}
+	v := restoreVersion(sv.ProductBuildVersion)
+	if v == "" {
+		return nil
+	}
+	if rv == nil {
+		rv = map[string]any{}
+	}
+	rv["RestoreVersion"], rv["RestoreBuildGroup"], rv["RestoreLongVersion"] = v, "0", v+",0"
+	if b, err = plist.Marshal(rv, plist.XMLFormat); err != nil {
+		return err
+	}
+	return writeFileAtomic(path, b)
 }

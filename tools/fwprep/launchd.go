@@ -1112,6 +1112,13 @@ func jobCmd(args []string) (result error) {
 		}
 		return refreshMacDefaultWallpaper(*root)
 	}
+	// Asset downloads need it, the boot does not.
+	if err := fillRestoreVersion(*root); err != nil {
+		fmt.Fprintf(os.Stderr, "fwprep: cannot fill in the restore version: %v\n", err)
+	}
+	if err := seedSiriAccount(*root); err != nil {
+		fmt.Fprintf(os.Stderr, "fwprep: cannot give Siri an account: %v\n", err)
+	}
 	// A root prepared by an older fwprep gets this one's daemon lists without a firmware
 	// install. The disabled overrides first, then the cache, which is made again from .orig
 	// with iDroid's jobs in it and stamped only once written (pruneLaunchdCache does nothing

@@ -49,6 +49,11 @@ Home Screen layout of its own, which changes with the switch. Apps an iPad does 
   (`swap_wait` in `kernel/iokit.cpp`), and the GPU's host waits for the frame's own command
   buffer where nothing names it. Two threads recording one frame lost backgrounds as well: the
   app sets `REIMS_VGPU_ONE_WALK` ([gpu/README.md](../gpu/README.md)).
+- Siri answers on the device, without Apple's servers, which refuse it: `AFDeviceSupportsSiriUOD`
+  says no for an A10 and is patched (`pad6CodePatches` in `tools/fwprep/cache.go`), and iPadOS then
+  fetches the files itself (about 600 MB for US English). Those requests need the restore version
+  the firmware leaves blank (`fillRestoreVersion`), and iOS 17 an account with an identifier
+  (`seedSiriAccount`). Hold the lock button. Questions only the servers can answer fail.
 - `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
   with is one iDroid leaves out. Nothing else uses it.
 - WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).
