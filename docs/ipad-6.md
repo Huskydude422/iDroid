@@ -58,6 +58,14 @@ Home Screen layout of its own, which changes with the switch. Apps an iPad does 
 - A photo as wallpaper is saved as HEIC, which needs an HEVC encoder this system has none of, and
   read back by the JPEG hardware once it is saved as JPEG. Four patches (`pad6CodePatches`) save
   JPEG and PNG and read with CMPhoto's software decoder.
+- The camera is the phone's, through the same Camera2 provider as iOS 26's (`guest/camera`), built
+  for arm64 (`scripts/build-guest-ios15.sh`). iOS 17 has no `cameracaptured`: `mediaserverd` loads
+  the plugin of the camera driver it finds in IOKit, the A10's `AppleH9CamIn`, whose
+  `H9ISP.mediacapture` is in the cache. fwprep publishes the camera under that class, and a cache
+  patch makes its plugin `ISP.mediacapture`, the provider, which has a factory under H9ISP's name.
+  The profile is J71b's (back and front; no ultra wide).
+- The microphone (Settings, Hardware and permissions) is one channel: an iPad's recording routes
+  (`j71b_top_mic_general`) refuse two (`guest/audio`).
 - `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
   with is one iDroid leaves out. Nothing else uses it.
 - WebKit reserves 38 GiB of addresses in one piece (`kGuestHiIos17` in `kernel/vm.h`).

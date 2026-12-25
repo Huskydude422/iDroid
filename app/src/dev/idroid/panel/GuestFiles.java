@@ -96,7 +96,7 @@ final class GuestFiles {
         if (device.companion()) LockButton.install(c, root);
         timeZone(root, device);
         registry(c, root);
-        if (enableCamera) camera(c, root);
+        if (enableCamera) camera(c, root, variant);
         File downloads = SileoDownload.dir(root.getParentFile());
         try {
             File fwprep = new File(c.getApplicationInfo().nativeLibraryDir, "libfwprep.so");
@@ -341,9 +341,10 @@ final class GuestFiles {
         return camera;
     }
 
-    private static void camera(Context c, File root) {
-        File staging = new File(c.getFilesDir(), "camera-provider");
-        if (copyCached(c, "assets/camera/", staging) == 0) return;
+    /** The camera provider, for the A10's iOS 17 its arm64 build (variant "-ios15"). */
+    private static void camera(Context c, File root, String variant) {
+        File staging = new File(c.getFilesDir(), "camera-provider" + variant);
+        if (copyCached(c, "assets/camera" + variant + "/", staging) == 0) return;
         org.json.JSONObject lenses = null;
         try {
             lenses = CameraLink.capabilities(c);

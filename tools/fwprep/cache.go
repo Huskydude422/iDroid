@@ -1092,6 +1092,14 @@ var pad6CodePatches = []codePatch{
 	// wallpaper that Settings shows: UTTypePNG, as in the iPhone's and iPad's caches of iOS 27.
 	{addr: 0x1A82A71BC, sum: "24ac7953ed8ddbff9980fada0799bf4d655d8361435c796935e937e8e61b5625",
 		words: func() []uint32 { a, b := adrpAdd(0x1A82A71BC, 8, 0x1E79187B0); return []uint32{a, b} }()},
+	// CMCapture's table of camera drivers by IOKit class, each with the plugin it loads and the
+	// plugin's factory: AppleH9CamIn, the A10's, loads /System/Library/MediaCapture/H9ISP.mediacapture
+	// (its H9ISPCaptureDeviceCreate), which is in this cache and so always the firmware's own, that
+	// drives the ISP this system has none of. Its path becomes .../ISP.mediacapture, the Camera2
+	// provider that fwprep camera installs (guest/camera, which has a factory by that name too):
+	// "e/H9ISP.mediacapture\0H9I" becomes "e/ISP.mediacapture\0\0\0H9I".
+	{addr: 0x1A6DFA4C4, sum: "5da52cce802700b6e4822fd8f1641301c1918be79cef32cb17ae26c0140cd5be",
+		words: []uint32{0x53492F65, 0x656D2E50, 0x63616964, 0x75747061, 0x00006572, 0x49394800}},
 }
 
 // The patches of 19H422's cache (iPhone8,4), by unslid address in it: the window server draws
@@ -1821,7 +1829,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-19\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device; 18, 19: its photo wallpapers
+	phoneCachePatchVersion = "phone-20\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device; 18, 19: its photo wallpapers; 20: its camera
 )
 
 func refreshCachePatches(root string) error {

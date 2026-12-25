@@ -5,8 +5,8 @@
 # runs arm64 (not arm64e), and iOS 15's dyld refuses a program made for a newer system or with
 # the chained fixups of one (and its libobjc lacks what a newer deployment target calls, such
 # as objc_claimAutoreleasedReturnValue). The same sources as build-location.sh, build-dns.sh,
-# build-installer.sh, build-notify.sh, build-audio.sh and build-gamepad.sh, built again into
-# build/guest-ios15 (daemons/, audio/iDroidAudio.driver, gamepad/GamepadOutput.plugin), which
+# build-installer.sh, build-notify.sh, build-audio.sh, build-gamepad.sh and build-camera.sh, built again into
+# build/guest-ios15 (daemons/, audio/iDroidAudio.driver, gamepad/GamepadOutput.plugin, camera/), which
 # build-apk.sh packs as the -ios15 assets GuestFiles installs for the SE in place of the others.
 # Each is built on its own: one that fails is left out (the SE goes without it) with a warning.
 set -u
@@ -87,10 +87,26 @@ gamepad() {
   codesign -f -s - "$P"
 }
 
-for p in location dns installd pkgclient mapsnapshot sensors notify audio gamepad; do piece $p $p; done
+# The camera provider (build-camera.sh's) for the 6th generation iPad's iOS 17, whose capture
+# server (mediaserverd) loads it in place of the A10's own (tools/fwprep/cache.go). Its H.264
+# encoder is registered there as well.
+camera() {
+  mkdir -p "$O/camera"
+  $CC -O2 -dynamiclib -Wl,-not_for_dyld_shared_cache -fno-objc-arc -fno-objc-msgsend-selector-stubs \
+    -framework Foundation -framework CoreMedia -framework CoreVideo -framework Accelerate \
+    -framework CoreFoundation -framework VideoToolbox -Wl,-U,_BWCMSampleBufferCreateCopyWithNewPixelBuffer \
+    -Wl,-U,_CMBaseObjectGetDerivedStorage,-U,_CMDerivedObjectCreate \
+    -Wl,-U,_FigCaptureDeviceGetClassID,-U,_FigCaptureStreamGetClassID \
+    -Wl,-install_name,/System/Library/MediaCapture/ISP.mediacapture \
+    guest/camera/provider.m guest/camera/preview-layer.m guest/camera/encoder.m -o "$O/camera/ISP.mediacapture" &&
+  codesign -f -s - "$O/camera/ISP.mediacapture"
+}
+
+for p in location dns installd pkgclient mapsnapshot sensors notify audio gamepad camera; do piece $p $p; done
 # A piece that did not build leaves nothing half made behind.
 [ -f "$O/audio/iDroidAudio.driver/iDroidAudio" ] || rm -rf "$O/audio/iDroidAudio.driver"
 [ -f "$O/gamepad/GamepadOutput.plugin/GamepadOutput" ] || rm -rf "$O/gamepad/GamepadOutput.plugin"
+[ -f "$O/camera/ISP.mediacapture" ] || rm -rf "$O/camera"
 rm -rf "$O/hal-headers"
 ls -lR "$O"
 [ -z "$failed" ] || echo "build-guest-ios15.sh: not built:$failed"

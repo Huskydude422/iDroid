@@ -633,12 +633,15 @@ int add_node(const Value& v, int parent) {
     for (const auto& c : x->arr) {
       // The Camera2 provider builds its preview graph on Metal. With no
       // accelerator for cameracaptured, announcing the camera makes the
-      // service abort repeatedly ("Output can't be nil", #1672).
+      // service abort repeatedly ("Output can't be nil", #1672). On iOS 17
+      // the camera is the A10's driver (AppleH9CamIn), and mediaserverd
+      // its capture server.
       const Value* name = c.get("name");
       if (name && name->s == "iDroidCamera") {
         const Value* cls = c.get("class");
-        if (cls && cls->s == "AppleCamera" &&
-            (!gpu::present() || gpu::kept_from("cameracaptured"))) continue;
+        const char* server = cls && cls->s == "AppleH9CamIn" ? "mediaserverd" : "cameracaptured";
+        if (cls && (cls->s == "AppleCamera" || cls->s == "AppleH9CamIn") &&
+            (!gpu::present() || gpu::kept_from(server))) continue;
       }
       int ci = add_node(c, idx);
       g_nodes[idx].children.push_back(ci);

@@ -144,7 +144,7 @@ static const AudioStreamBasicDescription kFormat = {
 // The host audio link always carries 2-channel stereo PCM, so 4-channel output is downmixed
 // to stereo in DoIOOperation.
 static UInt32 gSpeakerChannels = kChannels;
-// Only the speaker copy expands to four channels on iPad. The input stays stereo PCM16.
+// Only the speaker copy expands to four channels on iPad. The input is PCM16 (mic_format).
 static const AudioStreamBasicDescription kStereoFormat = {
     .mSampleRate = kSampleRate,
     .mFormatID = kAudioFormatLinearPCM,
@@ -179,6 +179,25 @@ static const AudioStreamBasicDescription* speaker_format(void) {
 
 // Publish the input only if the host prepared both endpoints for this boot.
 static bool mic_available(void) { return gMic >= 0 && gDemand >= 0; }
+
+// The microphone's format: the host's stereo PCM16 (its mono twice), or on an iPad one channel of
+// it. An iPad's recording routes (the 6th generation's j71b_top_mic_general) have a DSP chain
+// made for one microphone, whose gain stage (agc2) refuses two channels (-10868): nothing records.
+static AudioStreamBasicDescription gMicFormat;
+static pthread_once_t gMicFormatOnce = PTHREAD_ONCE_INIT;
+
+static void init_mic_format(void) {
+  gMicFormat = kStereoFormat;
+  if (speaker_format()->mChannelsPerFrame == 4) {  // an iPad's (init_speaker_format)
+    gMicFormat.mChannelsPerFrame = 1;
+    gMicFormat.mBytesPerFrame = gMicFormat.mBytesPerPacket = 2;
+  }
+}
+
+static const AudioStreamBasicDescription* mic_format(void) {
+  pthread_once(&gMicFormatOnce, init_mic_format);
+  return &gMicFormat;
+}
 
 // The actuator's: the same but for its one channel.
 static const AudioStreamBasicDescription kActuatorFormat = {
@@ -528,7 +547,7 @@ static OSStatus property(AudioObjectID object, const AudioObjectPropertyAddress*
   const int index = input ? kInput : object == kObjActuator || object == kObjActuatorStream ? kActuator : kSpeaker;
   const CFStringRef uid = input ? kMicUID : index == kActuator ? kActuatorUID : kDeviceUID;
   const AudioStreamBasicDescription* format =
-      input ? &kStereoFormat : index == kActuator ? &kActuatorFormat : speaker_format();
+      input ? mic_format() : index == kActuator ? &kActuatorFormat : speaker_format();
   const UInt32 channels = format->mChannelsPerFrame;
   const AudioObjectID device[1] = {kDevices[index]};
   const AudioObjectID stream[1] = {input ? kObjMic : index == kActuator ? kObjActuatorStream : kObjStream};
@@ -968,7 +987,7 @@ static OSStatus SetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
       const AudioStreamBasicDescription* own = &kFormat;
 #else
       const AudioStreamBasicDescription* own =
-          object == kObjMic ? &kStereoFormat : object == kObjActuatorStream ? &kActuatorFormat : speaker_format();
+          object == kObjMic ? mic_format() : object == kObjActuatorStream ? &kActuatorFormat : speaker_format();
 #endif
       bool same = f->mSampleRate == own->mSampleRate && f->mFormatID == own->mFormatID &&
                   f->mFormatFlags == own->mFormatFlags && f->mChannelsPerFrame == own->mChannelsPerFrame &&
@@ -1167,11 +1186,25 @@ static OSStatus DoIOOperation(AudioServerPlugInDriverRef driver, AudioObjectID d
   if (operation == kAudioServerPlugInIOOperationReadInput && device == kObjInput && stream == kObjMic) {
     if (!mainBuffer || frames == 0) return kAudioHardwareNoError;
     // Never wait for the host on the real-time thread. Missing frames stay silent.
-    size_t size = (size_t)frames * kStereoFormat.mBytesPerFrame;
-    memset(mainBuffer, 0, size);
+    const AudioStreamBasicDescription* format = mic_format();
+    memset(mainBuffer, 0, (size_t)frames * format->mBytesPerFrame);
     if (mic_available()) {
       write(gDemand, "R", 1);
-      read(gMic, mainBuffer, size);
+      if (format->mChannelsPerFrame == kChannels) {
+        read(gMic, mainBuffer, (size_t)frames * kBytesPerFrame);
+      } else {
+        // One channel: the left of each of the host's frames.
+        int16_t* out = mainBuffer;
+        int16_t pairs[512 * kChannels];
+        for (UInt32 done = 0; done < frames;) {
+          const UInt32 chunk = frames - done < 512 ? frames - done : 512;
+          const ssize_t got = read(gMic, pairs, (size_t)chunk * kBytesPerFrame);
+          const UInt32 n = got > 0 ? (UInt32)got / kBytesPerFrame : 0;
+          for (UInt32 i = 0; i < n; ++i) out[done + i] = pairs[i * kChannels];
+          done += n;
+          if (n < chunk) break;
+        }
+      }
     }
     return kAudioHardwareNoError;
   }

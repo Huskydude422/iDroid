@@ -328,8 +328,11 @@ Sys open_bridge(int flags, const char* name, uint8_t stream, unsigned decoder = 
   return host(fd);
 }
 
+// The capture server's alone: cameracaptured, or on iOS 17 (the 6th generation iPad's), which
+// has none, mediaserverd.
 Sys open_camera(int flags, uint8_t stream) {
-  if (strcmp(g_exe_path, "/usr/libexec/cameracaptured") || (flags & O_ACCMODE) != O_RDWR)
+  if ((strcmp(g_exe_path, "/usr/libexec/cameracaptured") && strcmp(g_exe_path, "/usr/sbin/mediaserverd")) ||
+      (flags & O_ACCMODE) != O_RDWR)
     return Sys::fail(d::EACCES_);
   return open_bridge(flags, "camera.sock", stream);
 }

@@ -454,10 +454,10 @@ func volumeUUID(bsd string) string {
 	return fmt.Sprintf("D27A%08X-0000-4000-8000-000000000001", h.Sum32()%0xFFFFFFFF)
 }
 
-func cameraServices(id *ids) []*regNode {
+func cameraServices(id *ids, driver string) []*regNode {
 	return []*regNode{
 		scalerService(id),
-		service("iDroidCamera", "AppleCamera", base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
+		service("iDroidCamera", driver, base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
 	}
 }
 
@@ -533,7 +533,7 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 		service("AppleKeyStore", "AppleKeyStore", base, nil, id),
 	}
 	if camera {
-		services = append(services, cameraServices(id)...)
+		services = append(services, cameraServices(id, cameraDriverClass(cstr(m) == pad6Device))...)
 	}
 	// The SE has no camera provider (iOS 15), and so no scaler from it either: without one
 	// IOSurfaceAcceleratorCreate fails and Safari, shrinking a page's snapshot when it loads

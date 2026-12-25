@@ -25,14 +25,17 @@ const cameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/D27/
 // The iPad's (iPad14,1, board J310), which CMCapture itself reads there.
 const padCameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/J310/AVCaptureSession.plist"
 
+// The 6th generation iPad's (iPad7,5, board J71b), on iOS 17: a back and a front camera.
+const pad6CameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/J71b/AVCaptureSession.plist"
+
 // The iPhone XR's (iPhone11,8, board N841): a back and a front camera, as D27's are named.
 const xrCameraProfile = "System/Library/PrivateFrameworks/CMCapture.framework/N841/AVCaptureSession.plist"
 
-// boardCameraProfile is the root's own capture profile: the iPad's or the iPhone XR's where the
+// boardCameraProfile is the root's own capture profile: an iPad's or the iPhone XR's where the
 // root has one, else D27's. The configured profile is written there and, for the guest
 // provider, at cameraProfile.
 func boardCameraProfile(root string) string {
-	for _, rel := range []string{padCameraProfile, xrCameraProfile} {
+	for _, rel := range []string{padCameraProfile, pad6CameraProfile, xrCameraProfile} {
 		if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
 			return filepath.Join(root, rel)
 		}
@@ -140,13 +143,25 @@ func cameraCmd(args []string) error {
 	}
 	// The D27 guest selects robust panorama without a working robust processor.
 	// Its high-resolution result then lacks CropRect and Camera crashes on stop.
-	// Use the standard assembler for the bridged stream (on an iPhone: not the iPad).
-	if path != filepath.Join(root, padCameraProfile) && lenses["Back Camera"].Width > 0 {
+	// Use the standard assembler for the bridged stream (on an iPhone: not the iPads).
+	if path != filepath.Join(root, padCameraProfile) && path != filepath.Join(root, pad6CameraProfile) &&
+		lenses["Back Camera"].Width > 0 {
 		if err = seedCameraPreference(root, "com.apple.act.plist", "robustPano.enable", false); err != nil {
 			return err
 		}
 	}
-	return publishCameraServices(filepath.Join(root, registryDir, registryFile))
+	return publishCameraServices(filepath.Join(root, registryDir, registryFile),
+		cameraDriverClass(path == filepath.Join(root, pad6CameraProfile)))
+}
+
+// cameraDriverClass is the class of the camera's IOKit service: AppleCamera on iOS 26; on the 6th
+// generation iPad's iOS 17, the A10's camera driver, AppleH9CamIn, by which its CMCapture picks
+// the plugin to load (cache.go's patch makes that plugin the provider).
+func cameraDriverClass(pad6 bool) string {
+	if pad6 {
+		return "AppleH9CamIn"
+	}
+	return "AppleCamera"
 }
 
 func configureCameraProfile(source []byte, lenses map[string]cameraLens, withMic bool) ([]byte, error) {
@@ -376,7 +391,7 @@ func seedCameraPreference(root, file, key string, value any) error {
 	return writeFileAtomic(path, out)
 }
 
-func publishCameraServices(path string) error {
+func publishCameraServices(path, driver string) error {
 	tree, err := readRegistry(path)
 	if err != nil {
 		return err
@@ -389,7 +404,7 @@ func publishCameraServices(path string) error {
 			continue
 		}
 		ids := &ids{maxRegistryID(tree) + 1}
-		for _, s := range cameraServices(ids) {
+		for _, s := range cameraServices(ids, driver) {
 			idx := -1
 			for i, entry := range services {
 				node, _, _ := registryNodes(entry)

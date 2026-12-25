@@ -255,10 +255,10 @@ else
 fi
 (cd "$O" && zip -q -r base.apk assets/daemons-mac)
 # The iPhone SE's (iOS 15, arm64: scripts/build-guest-ios15.sh), where they are built: GuestFiles
-# installs these for it in place of the daemons, speaker driver and gamepad plugin above.
+# installs these for it in place of the daemons, speaker driver, gamepad plugin and camera above.
 if [ -d build/guest-ios15/daemons ]; then
   IOS15_ASSETS=""
-  for part in daemons audio gamepad; do
+  for part in daemons audio gamepad camera; do
     if [ -n "$(ls -A "build/guest-ios15/$part" 2>/dev/null)" ]; then
       mkdir -p "$O/assets/$part-ios15"
       cp -R "build/guest-ios15/$part/." "$O/assets/$part-ios15/"

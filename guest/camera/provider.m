@@ -891,6 +891,13 @@ int ISPCaptureDeviceCreate(CFAllocatorRef alloc, CFTypeRef deviceID,
   return err;
 }
 
+// iOS 17's CMCapture takes the plugin and its factory by the camera driver's class: on the
+// 6th generation iPad (A10), AppleH9CamIn's, the factory below in the plugin that fwprep's
+// cache patch points at this one.
+int H9ISPCaptureDeviceCreate(CFAllocatorRef alloc, CFTypeRef deviceID, CFTypeRef *out) {
+  return ISPCaptureDeviceCreate(alloc, deviceID, out);
+}
+
 __attribute__((constructor)) static void registerCameraEncoder(void) {
   registerVideoEncoder(kCMVideoCodecType_H264, nil);
 }

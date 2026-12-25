@@ -300,6 +300,72 @@ func TestCameraPadProfile(t *testing.T) {
 	}
 }
 
+// The 6th generation iPad's iOS 17: its profile is J71b's (no ultra wide device: that lens is left
+// out), the phone's panorama default does not apply, the provider reads the D27 path, and the
+// camera is published as the A10's driver, by which CMCapture picks the plugin.
+func TestCameraPad6Profile(t *testing.T) {
+	root := t.TempDir()
+	pad6 := filepath.Join(root, pad6CameraProfile)
+	if err := os.MkdirAll(filepath.Dir(pad6), 0755); err != nil {
+		t.Fatal(err)
+	}
+	var devices []any
+	for _, name := range []string{"Back Camera", "Front Camera", "Microphone"} {
+		devices = append(devices, map[string]any{"uniqueName": name, "MultiStream": map[string]any{"AVCaptureSessionPresets": map[string]any{"Common": map[string]any{}, "AVCaptureSessionPresetPhoto": map[string]any{}}}})
+	}
+	if err := writePlist(pad6, map[string]any{"AVCaptureDevices": devices}); err != nil {
+		t.Fatal(err)
+	}
+	tree := filepath.Join(t.TempDir(), "DeviceTree")
+	if err := os.WriteFile(tree, tinyTree(), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installRegistry(root, tree); err != nil {
+		t.Fatal(err)
+	}
+	module := filepath.Join(t.TempDir(), "provider")
+	caps := filepath.Join(t.TempDir(), "caps.json")
+	if err := os.WriteFile(module, []byte("provider"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(caps, []byte(`{"Back Camera":{"width":1440,"height":1080},"Back Ultra Wide Camera":{"width":1440,"height":1080},"Front Camera":{"width":1440,"height":1080}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := cameraCmd([]string{root, module, caps, "-microphone"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "private/var/mobile/Library/Preferences/com.apple.act.plist")); !os.IsNotExist(err) {
+		t.Fatal("phone panorama default applied to the iPad")
+	}
+	want, err := os.ReadFile(pad6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, cameraProfile))
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("the provider's copy differs from the iPad's profile (%v)", err)
+	}
+	var profile map[string]any
+	if _, err := plist.Unmarshal(got, &profile); err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, entry := range profile["AVCaptureDevices"].([]any) {
+		d := entry.(map[string]any)
+		found = append(found, fmt.Sprint(d["uniqueName"], "=", d["iDroidStream"]))
+	}
+	if got := strings.Join(found, ","); got != "Back Camera=5,Front Camera=7,Microphone=<nil>" {
+		t.Fatalf("devices %s", got)
+	}
+	registry, err := os.ReadFile(filepath.Join(root, registryDir, registryFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(registry, []byte("AppleH9CamIn")) || bytes.Contains(registry, []byte("AppleCamera")) {
+		t.Fatal("the iPad's camera is not the A10's driver")
+	}
+}
+
 // An iPhone XR's firmware: its profile is N841's (with its TrueDepth and infrared devices,
 // which no lens matches), the phone's panorama default applies, and the provider reads the
 // D27 path.
