@@ -352,9 +352,10 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens, withMic
 // addSensorIDs gives each camera of a profile its stream's ModuleInfo, which the provider answers
 // from iDroidLensProperties: the ID of the board's own sensor of its port (CameraSetup.plist's
 // DefaultSensorIDs, as "0x0229"), and the lens, actuator and integrator of the first module its
-// tuning characterizes (0 where it has none). iOS 17's CMCapture takes the sensor's tuning, which
+// tuning characterizes (0 where it has none; the focus ID is the actuator's). iOS 17's CMCapture takes the sensor's tuning, which
 // it cannot do without, from CameraSetup.plist by that ID ("sensorIDDictionary != NULL"), and its
-// motion processing wants the other three ("lensIDcf && actuatorIDcf && integratorIDcf").
+// motion processing wants the others ("lensIDcf && actuatorIDcf && integratorIDcf"), and finds its
+// focal length by them only with a focus ID beside them.
 func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
 	raw, err := os.ReadFile(setupPath)
 	if err != nil {
@@ -398,6 +399,7 @@ func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
 				}
 			}
 		}
+		module["ModuleFocusID"] = module["ModuleActuatorID"]
 		props, _ := device["iDroidLensProperties"].(map[string]any)
 		if props == nil {
 			props = map[string]any{}

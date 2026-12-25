@@ -362,9 +362,9 @@ func TestCameraPad6Profile(t *testing.T) {
 		props, _ := d["iDroidLensProperties"].(map[string]any)
 		module, _ := props["ModuleInfo"].(map[string]any)
 		found = append(found, fmt.Sprint(d["uniqueName"], "=", d["iDroidStream"], "/", module["sensorID"], "/",
-			module["ModuleLensID"], module["ModuleActuatorID"], module["ModuleIntegratorID"]))
+			module["ModuleLensID"], module["ModuleActuatorID"], module["ModuleIntegratorID"], module["ModuleFocusID"]))
 	}
-	if got := strings.Join(found, ","); got != "Back Camera=5/553/32 48 16,Front Camera=7/38754/0 0 0,Microphone=<nil>/<nil>/<nil> <nil> <nil>" {
+	if got := strings.Join(found, ","); got != "Back Camera=5/553/32 48 16 48,Front Camera=7/38754/0 0 0 0,Microphone=<nil>/<nil>/<nil> <nil> <nil> <nil>" {
 		t.Fatalf("devices %s", got)
 	}
 	registry, err := os.ReadFile(filepath.Join(root, registryDir, registryFile))
