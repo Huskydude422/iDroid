@@ -295,6 +295,20 @@ static int torch_set_level(struct StreamState *state, CFTypeRef v) {
   return 0;
 }
 
+// A property asked for and not answered, once each by name (stderr: --log trap): what a
+// system's CMCapture wants of a camera that this provider does not give yet.
+static void log_unanswered(const char *object, CFStringRef k) {
+  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+  static NSMutableSet *seen;
+  pthread_mutex_lock(&lock);
+  if (!seen) seen = [[NSMutableSet alloc] init];
+  NSString *key = [NSString stringWithFormat:@"%s %@", object, (NSString *)k];
+  bool first = ![seen containsObject:key];
+  if (first) [seen addObject:key];
+  pthread_mutex_unlock(&lock);
+  if (first) fprintf(stderr, "camera-provider: no %s\n", key.UTF8String);
+}
+
 static int stream_copy(CFTypeRef o, CFStringRef k, CFAllocatorRef a,
                        CFTypeRef *out) {
   (void)a;
@@ -342,7 +356,9 @@ static int stream_copy(CFTypeRef o, CFStringRef k, CFAllocatorRef a,
     NSMutableDictionary *props = [NSMutableDictionary dictionary];
     for (NSString *name in values)
       props[name] = [NSDictionary dictionary];
-    for (NSString *name in @[@"PixelSize", @"FocalLength", @"LensFNumber"])
+    // The lens's own, where fwprep gave them (iDroidLensProperties; ModuleInfo, the sensor's
+    // ID, for iOS 17's tuning).
+    for (NSString *name in @[@"PixelSize", @"FocalLength", @"LensFNumber", @"ModuleInfo"])
       if (state->properties[name]) props[name] = empty;
     pthread_mutex_unlock(&state->lock);
     if (torch_host_has_flash(state))
@@ -387,6 +403,7 @@ static int stream_copy(CFTypeRef o, CFStringRef k, CFAllocatorRef a,
       CFRelease(fmt);
     }
   }
+  if (!*out) log_unanswered("stream", k);
   return *out ? 0 : -12784;
 }
 static int set(CFTypeRef o, CFStringRef k, CFTypeRef v) {
@@ -827,6 +844,7 @@ static int device_copy(CFTypeRef o, CFStringRef k, CFAllocatorRef a,
     *out = CFRetain(CMClockGetHostTimeClock());
   else if (CFEqual(k, CFSTR("StreamArray")))
     *out = CFRetain(*(CFArrayRef *)CMBaseObjectGetDerivedStorage(o));
+  if (!*out) log_unanswered("device", k);
   return *out ? 0 : -12784;
 }
 static void dispose(CFTypeRef dev) {

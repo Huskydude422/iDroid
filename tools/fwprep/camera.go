@@ -113,6 +113,11 @@ func cameraCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	if path == filepath.Join(root, pad6CameraProfile) {
+		if profile, err = addSensorIDs(profile, filepath.Join(filepath.Dir(path), "CameraSetup.plist")); err != nil {
+			return err
+		}
+	}
 	module, err := os.ReadFile(args[1])
 	if err != nil {
 		return err
@@ -342,6 +347,47 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens, withMic
 		}
 	}
 	return plist.Marshal(profile, plist.BinaryFormat)
+}
+
+// addSensorIDs gives each camera of a profile its stream's ModuleInfo, with the ID of the board's
+// own sensor of its port (CameraSetup.plist's DefaultSensorIDs, as "0x0229"), which the provider
+// answers from iDroidLensProperties. iOS 17's CMCapture takes the sensor's tuning, which it cannot
+// do without, from CameraSetup.plist by that ID ("sensorIDDictionary != NULL").
+func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
+	raw, err := os.ReadFile(setupPath)
+	if err != nil {
+		return nil, err
+	}
+	var setup struct {
+		TuningParameters struct{ DefaultSensorIDs map[string]string }
+	}
+	if _, err := plist.Unmarshal(raw, &setup); err != nil {
+		return nil, err
+	}
+	var p map[string]any
+	if _, err := plist.Unmarshal(profile, &p); err != nil {
+		return nil, err
+	}
+	devices, _ := p["AVCaptureDevices"].([]any)
+	for _, entry := range devices {
+		device, _ := entry.(map[string]any)
+		port, _ := device["iDroidPortType"].(string)
+		id, ok := setup.TuningParameters.DefaultSensorIDs[port]
+		if port == "" || !ok {
+			continue
+		}
+		var sensor uint64
+		if _, err := fmt.Sscanf(id, "0x%x", &sensor); err != nil {
+			return nil, fmt.Errorf("sensor ID %q of %s: %v", id, port, err)
+		}
+		props, _ := device["iDroidLensProperties"].(map[string]any)
+		if props == nil {
+			props = map[string]any{}
+		}
+		props["ModuleInfo"] = map[string]any{"sensorID": sensor}
+		device["iDroidLensProperties"] = props
+	}
+	return plist.Marshal(p, plist.BinaryFormat)
 }
 
 func writeCameraFile(path string, data []byte) error {
