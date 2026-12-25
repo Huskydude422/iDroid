@@ -63,7 +63,10 @@ Home Screen layout of its own, which changes with the switch. Apps an iPad does 
   the plugin of the camera driver it finds in IOKit, the A10's `AppleH9CamIn`, whose
   `H9ISP.mediacapture` is in the cache. fwprep publishes the camera under that class, and a cache
   patch makes its plugin `ISP.mediacapture`, the provider, which has a factory under H9ISP's name.
-  The profile is J71b's (back and front; no ultra wide).
+  The profile is J71b's (back and front; no ultra wide). iOS 17 takes each camera's tuning from
+  J71b's `CameraSetup.plist` by its module's IDs: fwprep gives the streams a `ModuleInfo` with the
+  sensor of the port's `DefaultSensorIDs` and the lens, actuator and integrator of its first
+  characterized module. It sets each output's frame handlers on their own.
 - The microphone (Settings, Hardware and permissions) is one channel: an iPad's recording routes
   (`j71b_top_mic_general`) refuse two (`guest/audio`).
 - `announced` (HomePod's Intercom) ends once or twice after a start: the call service it registers
