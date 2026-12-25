@@ -749,10 +749,19 @@ static int start_stream(CFTypeRef stream) {
   }
   bool hasStillOutput;
   if (!stream_outputs(state->properties, &hasStillOutput, true).count) {
-    fprintf(stderr, "camera-provider: no output to start: enabled %s, handlers %s, configurations %s\n",
-            [[state->properties[@"VideoOutputsEnabled"] description] UTF8String],
-            [[state->properties[@"VideoOutputHandlers"] description] UTF8String],
-            [[state->properties[@"VideoOutputConfigurations"] description] UTF8String]);
+    // One short line an output: the kernel's trace keeps only the end of a long write.
+    NSDictionary *enabled = state->properties[@"VideoOutputsEnabled"];
+    NSDictionary *handlers = state->properties[@"VideoOutputHandlers"];
+    NSDictionary *configs = state->properties[@"VideoOutputConfigurations"];
+    fprintf(stderr, "camera-provider: no output to start (%lu enabled)\n", (unsigned long)enabled.count);
+    for (NSString *name in [[NSSet setWithArray:[enabled.allKeys arrayByAddingObjectsFromArray:
+                                [handlers.allKeys arrayByAddingObjectsFromArray:configs.allKeys]]] allObjects]) {
+      id h = handlers[name], c = configs[name];
+      fprintf(stderr, "camera-provider:  %s enabled %s handler %s config %s\n", name.description.UTF8String,
+              [[enabled[name] description] UTF8String],
+              [([h isKindOfClass:[NSDictionary class]] ? [[h allKeys] componentsJoinedByString:@","] : [h description]) UTF8String],
+              [([c isKindOfClass:[NSDictionary class]] ? [[c allKeys] componentsJoinedByString:@","] : [c description]) UTF8String]);
+    }
     pthread_mutex_unlock(&state->lock);
     return -12780;
   }
