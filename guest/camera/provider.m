@@ -437,7 +437,15 @@ static int set(CFTypeRef o, CFStringRef k, CFTypeRef v) {
       CFEqual(k, CFSTR("VideoOutputConfigurations")))
     state->outputsChanged = true;
   old = [state->properties[(NSString *)k] retain];
-  if (v)
+  if (v && CFEqual(k, CFSTR("VideoOutputHandlers")) && [old isKindOfClass:[NSDictionary class]] &&
+      [(id)v isKindOfClass:[NSDictionary class]]) {
+    // iOS 17's CMCapture sets each output's handlers alone ({output: handlers}, null
+    // handlers to take them away): they replace that output's and keep the others'.
+    NSMutableDictionary *handlers = [old mutableCopy];
+    [handlers addEntriesFromDictionary:(NSDictionary *)v];
+    state->properties[(NSString *)k] = handlers;
+    [handlers release];
+  } else if (v)
     state->properties[(NSString *)k] = (id)v;
   else
     [state->properties removeObjectForKey:(NSString *)k];
