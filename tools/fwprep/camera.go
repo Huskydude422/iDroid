@@ -349,21 +349,24 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens, withMic
 	return plist.Marshal(profile, plist.BinaryFormat)
 }
 
-// addSensorIDs gives each camera of a profile its stream's ModuleInfo, with the ID of the board's
-// own sensor of its port (CameraSetup.plist's DefaultSensorIDs, as "0x0229"), which the provider
-// answers from iDroidLensProperties. iOS 17's CMCapture takes the sensor's tuning, which it cannot
-// do without, from CameraSetup.plist by that ID ("sensorIDDictionary != NULL").
+// addSensorIDs gives each camera of a profile its stream's ModuleInfo, which the provider answers
+// from iDroidLensProperties: the ID of the board's own sensor of its port (CameraSetup.plist's
+// DefaultSensorIDs, as "0x0229"), and the lens, actuator and integrator of the first module its
+// tuning characterizes (0 where it has none). iOS 17's CMCapture takes the sensor's tuning, which
+// it cannot do without, from CameraSetup.plist by that ID ("sensorIDDictionary != NULL"), and its
+// motion processing wants the other three ("lensIDcf && actuatorIDcf && integratorIDcf").
 func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
 	raw, err := os.ReadFile(setupPath)
 	if err != nil {
 		return nil, err
 	}
 	var setup struct {
-		TuningParameters struct{ DefaultSensorIDs map[string]string }
+		TuningParameters map[string]any
 	}
 	if _, err := plist.Unmarshal(raw, &setup); err != nil {
 		return nil, err
 	}
+	defaults, _ := setup.TuningParameters["DefaultSensorIDs"].(map[string]any)
 	var p map[string]any
 	if _, err := plist.Unmarshal(profile, &p); err != nil {
 		return nil, err
@@ -372,7 +375,7 @@ func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
 	for _, entry := range devices {
 		device, _ := entry.(map[string]any)
 		port, _ := device["iDroidPortType"].(string)
-		id, ok := setup.TuningParameters.DefaultSensorIDs[port]
+		id, ok := defaults[port].(string)
 		if port == "" || !ok {
 			continue
 		}
@@ -380,11 +383,26 @@ func addSensorIDs(profile []byte, setupPath string) ([]byte, error) {
 		if _, err := fmt.Sscanf(id, "0x%x", &sensor); err != nil {
 			return nil, fmt.Errorf("sensor ID %q of %s: %v", id, port, err)
 		}
+		module := map[string]any{"sensorID": sensor, "ModuleLensID": uint64(0), "ModuleActuatorID": uint64(0),
+			"ModuleIntegratorID": uint64(0)}
+		tunings, _ := setup.TuningParameters[port].(map[string]any)
+		tuning, _ := tunings[id].(map[string]any)
+		if modules, _ := tuning["FocalLengthCharacterization"].([]any); len(modules) > 0 {
+			first, _ := modules[0].(map[string]any)
+			for key, name := range map[string]string{"ModuleLensID": "LensID", "ModuleActuatorID": "ActuatorID",
+				"ModuleIntegratorID": "IntegratorID"} {
+				if ids, _ := first[name].([]any); len(ids) > 0 {
+					if v, ok := ids[0].(uint64); ok {
+						module[key] = v
+					}
+				}
+			}
+		}
 		props, _ := device["iDroidLensProperties"].(map[string]any)
 		if props == nil {
 			props = map[string]any{}
 		}
-		props["ModuleInfo"] = map[string]any{"sensorID": sensor}
+		props["ModuleInfo"] = module
 		device["iDroidLensProperties"] = props
 	}
 	return plist.Marshal(p, plist.BinaryFormat)

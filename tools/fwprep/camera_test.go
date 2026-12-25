@@ -317,7 +317,9 @@ func TestCameraPad6Profile(t *testing.T) {
 		t.Fatal(err)
 	}
 	setup := map[string]any{"TuningParameters": map[string]any{
-		"DefaultSensorIDs": map[string]any{"PortTypeBack": "0x0229", "PortTypeFront": "0x9762"}}}
+		"DefaultSensorIDs": map[string]any{"PortTypeBack": "0x0229", "PortTypeFront": "0x9762"},
+		"PortTypeBack": map[string]any{"0x0229": map[string]any{"FocalLengthCharacterization": []any{
+			map[string]any{"IntegratorID": []any{16}, "LensID": []any{32}, "ActuatorID": []any{48}}}}}}}
 	if err := writePlist(filepath.Join(filepath.Dir(pad6), "CameraSetup.plist"), setup); err != nil {
 		t.Fatal(err)
 	}
@@ -359,9 +361,10 @@ func TestCameraPad6Profile(t *testing.T) {
 		d := entry.(map[string]any)
 		props, _ := d["iDroidLensProperties"].(map[string]any)
 		module, _ := props["ModuleInfo"].(map[string]any)
-		found = append(found, fmt.Sprint(d["uniqueName"], "=", d["iDroidStream"], "/", module["sensorID"]))
+		found = append(found, fmt.Sprint(d["uniqueName"], "=", d["iDroidStream"], "/", module["sensorID"], "/",
+			module["ModuleLensID"], module["ModuleActuatorID"], module["ModuleIntegratorID"]))
 	}
-	if got := strings.Join(found, ","); got != "Back Camera=5/553,Front Camera=7/38754,Microphone=<nil>/<nil>" {
+	if got := strings.Join(found, ","); got != "Back Camera=5/553/32 48 16,Front Camera=7/38754/0 0 0,Microphone=<nil>/<nil>/<nil> <nil> <nil>" {
 		t.Fatalf("devices %s", got)
 	}
 	registry, err := os.ReadFile(filepath.Join(root, registryDir, registryFile))
