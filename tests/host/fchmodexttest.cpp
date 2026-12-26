@@ -107,6 +107,11 @@ int main() {
   check(guest_state(fd, &mode, &uid, &gid) && mode == 0644 && uid == 501 && gid == 502,
         "an all-(-1) call leaves the file as it was");
 
+  check(fchmod_extended(fd, proc::kAuthIdNone, proc::kAuthIdNone, 0640) == 0,
+        "a mode with KAUTH_UID_NONE and KAUTH_GID_NONE is set");
+  check(guest_state(fd, &mode, &uid, &gid) && mode == 0640 && uid == 501 && gid == 502,
+        "KAUTH_UID_NONE and KAUTH_GID_NONE keep the owner and the group");
+
   check(fchmod_extended(fd, 601, 602, 0600) == 0, "a new owner and mode together");
   check(guest_state(fd, &mode, &uid, &gid) && mode == 0600 && uid == 601 && gid == 602,
         "the guest sees both of them");
@@ -128,6 +133,8 @@ int main() {
   check(proc::assume_identity(4321, 4321) == 0, "the caller assumes an ordinary identity");
   check(fchmod_extended(fd, 0xffffffffu, 0xffffffffu, -1) == 0,
         "an all-(-1) call is allowed for anyone with the descriptor");
+  check(fchmod_extended(fd, proc::kAuthIdNone, proc::kAuthIdNone, -1) == 0,
+        "an ACL alone (acl_set_fd) moves no owner and is allowed");
   check(fchmod_extended(fd, 501, 502, 0600) == EPERM, "moving the owner to a third party is EPERM");
   check(fchmod_extended(fd, 4321, 0xffffffffu, -1) == EPERM,
         "taking over another user's file is EPERM");

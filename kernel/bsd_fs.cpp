@@ -2482,9 +2482,13 @@ int32_t volume_dev(int fd) {
 }
 
 // fchmod_extended(fd, uid, gid, mode, xsecurity): the owner and the mode of a descriptor in
-// one call, as chmod_extended() does for a path. An id or a mode of -1 leaves it alone, and
-// ACLs are not kept. 0 or a Darwin errno.
+// one call, as chmod_extended() does for a path. A mode of -1 leaves it alone, and so does an
+// id of -1 or of KAUTH_UID_NONE, which is what libsystem's fchmodx_np() and acl_set_fd() give
+// for an owner that is not to change (fileproviderd's ACL on iCloud Drive's folder). ACLs are
+// not kept. 0 or a Darwin errno.
 int fchmod_extended(int fd, uint32_t uid, uint32_t gid, int32_t mode) {
+  if (uid == proc::kAuthIdNone) uid = 0xffffffffu;
+  if (gid == proc::kAuthIdNone) gid = 0xffffffffu;
   struct stat st;
   if (fstat(fd, &st) != 0) return d::err(errno);
   // Nothing asked for: no attribute is set and none is authorized, so this succeeds for
