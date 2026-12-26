@@ -33,7 +33,8 @@ bool configure_display(const char* spec);
 // The display one pixel shorter, for --artwork-subtype: iOS 18 takes the status bar of a screen
 // it knows (414 x 896 pt, an iPhone XR's) by its size, which has none for another iPhone's
 // artwork subtype (a red debug bar instead), and that of any other screen by the subtype alone.
-void shorten_display();
+// Left as it is where it is that iPhone's own screen, whose height in pixels the subtype is.
+void shorten_display(uint32_t subtype);
 // The iPad of the 6th generation with an iPhone's interface (--phone-interface): phone() is true
 // for it, while machine and the rest of the identity stay the iPad's. fwprep's patches of its cache
 // (idroid-subtype) and IOKit's product node (kernel/iokit.cpp) tell the firmware.

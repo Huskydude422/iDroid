@@ -199,10 +199,6 @@ final class Kernel {
         boolean camera = !device.companion() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
         boolean sileoSetting = !safe && device.companion()
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
-        // Not in safe mode: that starts the XR as it is, should iOS not come up with it.
-        boolean proSubtype = device == Device.XR && !safe
-                && c.getSharedPreferences(PhoneDisplay.prefs(PhoneDisplay.Model.XR), Context.MODE_PRIVATE)
-                        .getBoolean(PhoneDisplay.PRO_SUBTYPE, false);
         // The first iPhone SE as an iPhone X, for the home indicator and its swipes: on unless
         // turned off, and in safe mode too (without it the SE has no way home but the button).
         boolean xSubtype = device == Device.SE
@@ -210,23 +206,28 @@ final class Kernel {
                         .getBoolean(PhoneDisplay.X_SUBTYPE, true);
         // The iPad of the 6th generation with an iPhone's interface; not in safe mode, as the XR's.
         boolean phoneInterface = !safe && device.phoneInterface(c);
+        // Another iPhone's artwork subtype, on the screen that goes with it. Not in safe mode: that
+        // starts the XR as it is, should iOS not come up with it. The XR's own needs no option.
+        PhoneDisplay.Subtype subtype = !safe && (device == Device.XR || phoneInterface) ? device.subtype(c) : null;
+        if (device == Device.XR && subtype == PhoneDisplay.Subtype.XR) subtype = null;
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
         if (device.iPhone() || phoneInterface) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device.displayModel()), Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, PhoneDisplay.stockScale(device.displayModel()));
             int points = prefs.getInt(PhoneDisplay.WIDTH, PhoneDisplay.stockPoints(device.displayModel()));
-            if (proSubtype) {
-                // The one size whose status bar iOS 18 lays out with it (PhoneDisplay.PRO_SUBTYPE).
-                points = PhoneDisplay.stockPoints(PhoneDisplay.Model.XR);
-                quality = PhoneDisplay.stockScale(PhoneDisplay.Model.XR);
+            int light = points;
+            if (subtype != null) {
+                points = subtype.points;
+                quality = subtype.scale;
+                light = PhoneDisplay.stockPoints(device.displayModel());
             }
             try {
                 display = Device.phoneDisplay(c, points, quality).effective(extra);
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
                 // carry: the same layout at 2x has 4/9 of 3x's. --phone-display in
                 // ikernel.args still decides either.
-                lighter = Device.phoneDisplay(c, points, 2).effective(extra);
+                lighter = Device.phoneDisplay(c, light, 2).effective(extra);
             } catch (IllegalArgumentException e) {
                 return launchFailed(c, boot, "Invalid phone display option", e);
             }
@@ -295,7 +296,12 @@ final class Kernel {
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
             // at either scale.
-            if (cpuDisplay) display = lighter;
+            if (cpuDisplay) {
+                display = lighter;
+                // An iPhone with a notch needs its own 3x screen (PhoneDisplay.Subtype).
+                if (subtype != null && subtype.scale != 2)
+                    subtype = phoneInterface ? PhoneDisplay.Subtype.IPHONE_15_PRO : null;
+            }
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(device.displayModel()), Context.MODE_PRIVATE);
             int scale = display == null ? PhoneDisplay.stockScale(device.displayModel()) : display.scale;
             int previous = prefs.getInt("boot-scale", 0);
@@ -308,9 +314,9 @@ final class Kernel {
                 cmd.add("--phone-display");
                 cmd.add(display.spec());
             }
-            if ((proSubtype || phoneInterface) && !extra.contains("--artwork-subtype")) {
+            if (subtype != null && !extra.contains("--artwork-subtype")) {
                 cmd.add("--artwork-subtype");
-                cmd.add(String.valueOf(PhoneDisplay.SUBTYPE_15_PRO));
+                cmd.add(String.valueOf(subtype.number));
             }
             if (xSubtype && !extra.contains("--artwork-subtype")) {
                 cmd.add("--artwork-subtype");

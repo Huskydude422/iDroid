@@ -11,12 +11,9 @@ final class PhoneDisplay {
     static final String PIXEL_PERFECT = "pixel-perfect", IMMERSIVE = "immersive";
     static final float TALL_MAX = 5f / 2;
     static final int AUTO = -1, IPHONE_14 = -2;
-    // The iPhone XR with the artwork subtype of an iPhone 15 Pro, the height of its screen in
-    // pixels, in place of its own 1792: what MobileGestalt's ArtworkDeviceSubType answers.
-    // Only with the stock 414 pt at 2x, which ikernel makes a pixel shorter for it: at other
-    // sizes iOS 18 draws a red debug bar for the status bar, or takes the wrong scale.
-    static final String PRO_SUBTYPE = "iphone-15-pro-subtype";
-    static final int SUBTYPE_15_PRO = 2556;
+    // The artwork subtype (Subtype) the iPhone XR, or the iPad with an iPhone's interface, has.
+    // PRO_SUBTYPE is the XR's switch before there was a choice: on, it was the iPhone 15 Pro's.
+    static final String SUBTYPE = "artwork-subtype", PRO_SUBTYPE = "iphone-15-pro-subtype";
     // 360 pt at 3x is 1080 pixels wide: on the many 1080 x 2340 (19.5:9) phones, such as the
     // Galaxy A56, the tall-screen height below makes it exactly the panel's resolution, so iOS
     // draws no more pixels than the screen has. kernel/identity.cpp accepts the same widths.
@@ -36,11 +33,60 @@ final class PhoneDisplay {
     static final String X_SUBTYPE = "iphone-x-subtype";
     static final int SUBTYPE_X = 2436;
 
-    // The iPad of the 6th generation as an iPhone: iOS then gives it an iPhone's interface, with
-    // SUBTYPE_15_PRO for the Dynamic Island, on the iPhone XR's screen (414 x 896 pt at 2x: the
-    // firmware has the pictures of a 2x screen alone). Off, it has its own screen.
+    // The iPad of the 6th generation as an iPhone: iOS then gives it an iPhone's interface, on the
+    // screen of its Subtype. Off, it has its own screen.
     static final String PHONE_INTERFACE = "iphone-interface";
-    static final int[] PAD6_WIDTHS = {414};
+    static final int[] PAD6_WIDTHS = {375, 390, 414, 428};
+
+    /**
+     * The iPhones whose artwork subtype (the height of the screen in pixels, what MobileGestalt's
+     * ArtworkDeviceSubType answers) another device can have, each with the screen that goes with it.
+     * They are those UIKit, SpringBoard and the status bar of iOS 17 and 18 know. The status bar
+     * around a notch is chosen by the screen's width in pixels and the notch's size, so an iPhone
+     * with a notch comes with its own screen. The one around a Dynamic Island suits any width: it
+     * comes with the iPhone XR's screen (414 pt at 2x), which has fewer pixels to draw and is the
+     * scale of the XR's and the iPad's pictures. ikernel makes that one a pixel shorter, so that
+     * iOS does not take it for an XR's (a red debug bar in place of the status bar). The iPhone 12
+     * mini and 13 mini (2340) are not here: their screens show a picture drawn for another size.
+     */
+    enum Subtype {
+        XR(1792, 414, 2, false, 17, "iPhone XR, 11"),
+        IPHONE_15_PRO(2556, 414, 2, true, 17, "iPhone 14 Pro, 15, 15 Pro, 16"),
+        IPHONE_15_PRO_MAX(2796, 414, 2, true, 17, "iPhone 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus"),
+        IPHONE_16_PRO(2622, 414, 2, true, 18, "iPhone 16 Pro"),
+        IPHONE_16_PRO_MAX(2868, 414, 2, true, 18, "iPhone 16 Pro Max"),
+        IPHONE_X(2436, 375, 3, false, 17, "iPhone X, XS, 11 Pro"),
+        IPHONE_XS_MAX(2688, 414, 3, false, 17, "iPhone XS Max, 11 Pro Max"),
+        IPHONE_12(2532, 390, 3, false, 17, "iPhone 12, 12 Pro, 13, 13 Pro, 14"),
+        IPHONE_12_PRO_MAX(2778, 428, 3, false, 17, "iPhone 12 Pro Max, 13 Pro Max, 14 Plus");
+
+        final int number, points, scale, since;
+        final boolean island;
+        final String phones;
+
+        Subtype(int number, int points, int scale, boolean island, int since, String phones) {
+            this.number = number;
+            this.points = points;
+            this.scale = scale;
+            this.island = island;
+            this.since = since;
+            this.phones = phones;
+        }
+
+        /** Those the device's system knows: iOS 18 on the iPhone XR, iPadOS 17 on the iPad; none for another device. */
+        static Subtype[] offered(Model m) {
+            int ios = m == Model.XR ? 18 : m == Model.PAD6 ? 17 : 0;
+            java.util.List<Subtype> known = new java.util.ArrayList<>();
+            for (Subtype s : values()) if (s.since <= ios) known.add(s);
+            return known.toArray(new Subtype[0]);
+        }
+
+        /** The one of a saved number (0: never chosen), or the device's default: the XR's own, or the switch's before; the iPad's the iPhone 15 Pro's. */
+        static Subtype chosen(Model m, int number, boolean proSwitch) {
+            for (Subtype s : offered(m)) if (s.number == number) return s;
+            return m == Model.XR ? proSwitch ? IPHONE_15_PRO : XR : m == Model.PAD6 ? IPHONE_15_PRO : null;
+        }
+    }
 
     // The iPad of the 6th generation as an iPad: its own width (768 pt at 2x), and the height that
     // gives its screen the shape of this one, so that iPadOS fills it. Never shorter than its own

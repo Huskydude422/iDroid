@@ -100,9 +100,9 @@ bool configure_display(const char* spec) {
   return false;
 }
 
-void shorten_display() {
+void shorten_display(uint32_t subtype) {
   get();
-  --g_id.panel_height;
+  if (g_id.panel_height != subtype) --g_id.panel_height;
 }
 
 bool keeps_pad(const char* path) {

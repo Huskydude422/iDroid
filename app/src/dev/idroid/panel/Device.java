@@ -233,6 +233,14 @@ enum Device {
                 .getBoolean(PhoneDisplay.PHONE_INTERFACE, false);
     }
 
+    /** The artwork subtype chosen for the iPhone XR, or the iPad as an iPhone; null for another device. */
+    PhoneDisplay.Subtype subtype(Context c) {
+        if (this != XR && this != PAD6) return null;
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.prefs(displayModel()), Context.MODE_PRIVATE);
+        return PhoneDisplay.Subtype.chosen(displayModel(), prefs.getInt(PhoneDisplay.SUBTYPE, 0),
+                prefs.getBoolean(PhoneDisplay.PRO_SUBTYPE, false));
+    }
+
     /** Whether iOS has an iPhone's screen, whose size PhoneDisplay gives: an iPhone, or the iPad as one. */
     boolean phoneScreen(Context c) {
         return iPhone() || phoneInterface(c);

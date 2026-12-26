@@ -17,7 +17,8 @@ iDroid's own daemons are the `-ios15` builds (`scripts/build-gpu.sh bundle-ios15
 ## With an iPhone's interface
 
 **iPhone interface** in Settings -> Display and graphics (the app passes `--phone-interface
---artwork-subtype 2556 --phone-display 828x1792@2`). iPadOS is the same system as iOS, with the
+--artwork-subtype 2556 --phone-display 828x1792@2`, or the subtype and screen chosen in **Device
+subtype**, see [below](#device-subtypes)). iPadOS is the same system as iOS, with the
 interface of both; this makes it take itself for an iPhone's everywhere but in its model's name,
 which About shows:
 
@@ -28,7 +29,7 @@ which About shows:
 | Files an iPad's firmware has under `~ipad` alone, and the iPhone's key layouts | Links under their plain names (`tools/fwprep/phoneinterface.go`) |
 | String tables (`.loctable`) with an iPad's languages alone (`en~ipad`) | The same text under the plain language (`en`), worded for an iPhone (the same file) |
 | The device tree's `product` node: artwork, Slide Over, Split View, Picture in Picture, Reachability | `kernel/iokit.cpp` |
-| The screen and the Dynamic Island | The iPhone XR's 414 x 896 pt at 2x (the firmware's pictures are for 2x), with the iPhone 15 Pro's artwork subtype |
+| The screen and the Dynamic Island | The iPhone XR's 414 x 896 pt at 2x (the firmware's pictures are for 2x), with the iPhone 15 Pro's artwork subtype, unless another is chosen |
 
 `locationd`, the audio server (`audiomxd`) and `corespeechd` stay an iPad's (`identity::keeps_pad`):
 the first uses the motion sensors it takes an iPhone to have without asking whether they are there,
@@ -36,6 +37,32 @@ the second has no routes for an iPhone it does not know and left sound with no o
 Siri's microphone, crashed measuring its sound for an iPhone's Health. Each interface has a
 Home Screen layout of its own, which changes with the switch. Apps an iPad does not come with
 (Phone, Calculator, Compass, Wallet, Watch) are not in its firmware, and so not on its Home Screen.
+
+## Device subtypes
+
+The choice is the same on the iPhone XR (iOS 18.7.12), and in `PhoneDisplay.Subtype`. The number is
+the height of an iPhone's screen in pixels. Those offered are the ones the firmware tests for
+(UIKit's `UISApplicationSupportDisplayEdgeInfo`, SpringBoard's `SBHScreenTypeLookup`):
+
+| Subtype | iPhones | Screen | iPadOS 17 | iOS 18 |
+| --- | --- | --- | --- | --- |
+| 1792 | XR, 11 | 414 x 896 pt at 2x | yes | yes, its own |
+| 2556 | 14 Pro, 15, 15 Pro, 16 | 414 x 896 pt at 2x | yes, the default | yes |
+| 2796 | 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus | 414 x 896 pt at 2x | yes | yes |
+| 2622, 2868 | 16 Pro, 16 Pro Max | 414 x 896 pt at 2x | not known to it | yes |
+| 2436 | X, XS, 11 Pro | 375 x 812 pt at 3x | yes | yes |
+| 2688 | XS Max, 11 Pro Max | 414 x 896 pt at 3x | yes | yes |
+| 2532 | 12, 12 Pro, 13, 13 Pro, 14 | 390 x 844 pt at 3x | yes | yes |
+| 2778 | 12 Pro Max, 13 Pro Max, 14 Plus | 428 x 926 pt at 3x | yes | yes |
+
+- **A Dynamic Island** has one status bar for all widths (`STUIStatusBarVisualProvider_DynamicSplit`),
+  so these keep the XR's screen, which has fewer pixels. ikernel makes it a pixel shorter, or iOS
+  takes it for an XR's and draws a red debug bar.
+- **A notch** has a status bar for each iPhone (`..._Split1170` and the like), found by the screen's
+  width in pixels and the notch's size. These have the iPhone's own screen, and ikernel leaves it as
+  it is (`identity::shorten_display`).
+- **The iPhone 12 mini and 13 mini** (2340) are not offered: they draw 1125 x 2436 pixels and show
+  them on 1080 x 2340, which ikernel's display does not do.
 
 ## What iOS 17 and the A10 needed
 

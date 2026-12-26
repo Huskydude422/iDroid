@@ -291,14 +291,14 @@ int main(int argc, char** argv) {
   }
   if (display) {
     if (!identity::configure_display(display)) usage();
-    if (iokit::g_artwork_subtype) identity::shorten_display();
+    if (iokit::g_artwork_subtype) identity::shorten_display(iokit::g_artwork_subtype);
     // 和 --panel 共用显示时序更新，避免缩放后仍上报固件的原始尺寸。
     const auto& phone = identity::get();
     iokit::g_panel_width = phone.panel_width;
     iokit::g_panel_height = phone.panel_height;
     iokit::g_panel_ppi = phone.panel_ppi;
   } else if (iokit::g_artwork_subtype && identity::phone()) {
-    identity::shorten_display();  // the identity's own screen; a --panel stays as given
+    identity::shorten_display(iokit::g_artwork_subtype);  // the identity's own screen; a --panel stays as given
   }
   // Determine System-volume seal policy once from the host-selected guest root and preserve
   // it across all guest fork/exec calls (never derived from guest Mach-O metadata).

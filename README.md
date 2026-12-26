@@ -69,14 +69,14 @@ and apps do not work yet.
 ### Devices this fork adds
 
 All three fill the phone's screen, go home and switch apps by swipes, install `.ipa` files,
-and can install Sileo with the rootless bootstrap (**Settings → Device**). Each has a switch of
+and can install Sileo with the rootless bootstrap (**Settings → Device**). Each has a setting of
 its own in **Settings → Display and graphics**, which applies at the next start:
 
-| Device | Switch | What it does |
+| Device | Setting | What it does |
 | --- | --- | --- |
-| iPhone XR | **iPhone 15 Pro device subtype** (off by default) | iOS and apps use the iPhone 15 Pro's layout, with the Dynamic Island |
+| iPhone XR | **Device subtype** (the XR's own by default) | iOS and apps use the layout of the iPhone you choose, from the iPhone X to the 16 Pro Max, with its notch or Dynamic Island |
 | iPhone SE | **iPhone X device subtype** (on by default) | The home indicator and its swipes in place of a home button, and apps fill the taller screen |
-| iPad (6th generation) | **iPhone interface** (off by default) | iPadOS and its apps take the iPad for an iPhone: Home Screen, Control Center, keyboard and app layouts, with the Dynamic Island. Only the model in About stays the iPad's. Off, the iPad's own layout takes the shape of the phone's screen |
+| iPad (6th generation) | **iPhone interface** (off by default) | iPadOS and its apps take the iPad for an iPhone: Home Screen, Control Center, keyboard and app layouts, with the Dynamic Island, or the notch or island of the iPhone chosen in **Device subtype** (up to the 15 Pro Max). Only the model in About stays the iPad's. Off, the iPad's own layout takes the shape of the phone's screen |
 
 The iPad's firmware has no Phone, Calculator, Compass, Wallet or Watch app, so its iPhone
 interface has none either.

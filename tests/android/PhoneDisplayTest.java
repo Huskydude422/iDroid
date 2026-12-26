@@ -165,6 +165,7 @@ public final class PhoneDisplayTest {
         checkXr();
         checkSe();
         checkPad6();
+        checkSubtypes();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError();
         if (!stock.effective(java.util.Arrays.asList("--phone-display", stock.spec(),
@@ -266,6 +267,32 @@ public final class PhoneDisplayTest {
                 || !java.util.Arrays.equals(PhoneDisplay.widths(se), new int[] {320}))
             throw new AssertionError("SE stock sizes");
         if (PhoneDisplay.SUBTYPE_X != 2436) throw new AssertionError("the iPhone X's subtype");
+    }
+
+    /** The iPhones whose device subtype the iPhone XR and the iPad can have, each with its screen. */
+    private static void checkSubtypes() {
+        PhoneDisplay.Model xr = PhoneDisplay.Model.XR, pad = PhoneDisplay.Model.PAD6;
+        for (PhoneDisplay.Model m : new PhoneDisplay.Model[]{xr, pad}) {
+            for (PhoneDisplay.Subtype s : PhoneDisplay.Subtype.offered(m)) {
+                PhoneDisplay d = new PhoneDisplay(s.points, s.scale, true, 1268, 2756, m);
+                // A Dynamic Island on the XR's screen; a notch on the iPhone's own, whose height is the number.
+                if (s.island ? !d.spec().equals("828x1792@2") : d.height != s.number)
+                    throw new AssertionError(m + " " + s + " " + d.spec());
+                if (PhoneDisplay.Subtype.chosen(m, s.number, false) != s) throw new AssertionError("saved " + s);
+            }
+        }
+        if (PhoneDisplay.Subtype.offered(xr).length != 9 || PhoneDisplay.Subtype.offered(pad).length != 7)
+            throw new AssertionError("iPadOS 17 does not know the iPhone 16 Pro and 16 Pro Max");
+        if (PhoneDisplay.Subtype.offered(PhoneDisplay.Model.SE).length != 0
+                || PhoneDisplay.Subtype.offered(PhoneDisplay.Model.IPHONE_14).length != 0)
+            throw new AssertionError("no choice on other devices");
+        // Nothing chosen yet: the XR's own, or what its switch was; an unknown number likewise.
+        if (PhoneDisplay.Subtype.chosen(xr, 0, false) != PhoneDisplay.Subtype.XR
+                || PhoneDisplay.Subtype.chosen(xr, 0, true) != PhoneDisplay.Subtype.IPHONE_15_PRO
+                || PhoneDisplay.Subtype.chosen(xr, 1792, true) != PhoneDisplay.Subtype.XR
+                || PhoneDisplay.Subtype.chosen(pad, 0, false) != PhoneDisplay.Subtype.IPHONE_15_PRO
+                || PhoneDisplay.Subtype.chosen(pad, 2868, false) != PhoneDisplay.Subtype.IPHONE_15_PRO)
+            throw new AssertionError("default subtypes");
     }
 
     /** The 6th generation iPad: an iPhone XR's screen as an iPhone, and as an iPad the shape of this one. */

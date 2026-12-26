@@ -1574,6 +1574,7 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);
                     });
             ui.footer(face, getString(R.string.pad_phone_interface_next_boot));
+            if (current.phoneInterface(this)) subtypeRow(prefs, current);
         }
         if (current.iPhone()) {
             // The iPhone 14's, the iPhone XR's and the iPhone SE's, each with its own settings and stock size.
@@ -1601,14 +1602,7 @@ public final class SettingsActivity extends Activity {
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
                     (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PIXEL_PERFECT, checked).apply());
-            if (current == Device.XR) {
-                LinearLayout subtype = group(null);
-                ui.switchRow(subtype, getString(R.string.phone_pro_subtype),
-                        getString(R.string.phone_pro_subtype_detail),
-                        prefs.getBoolean(PhoneDisplay.PRO_SUBTYPE, false),
-                        (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PRO_SUBTYPE, checked).apply());
-                ui.footer(subtype, getString(R.string.display_next_boot));
-            }
+            if (current == Device.XR) subtypeRow(prefs, current);
             if (current == Device.SE) {
                 LinearLayout subtype = group(null);
                 ui.switchRow(subtype, getString(R.string.phone_x_subtype),
@@ -2579,6 +2573,28 @@ public final class SettingsActivity extends Activity {
         if (mode.quality == PhoneDisplay.AUTO) return getString(R.string.phone_quality_auto);
         String label = mode.scale + "× · " + mode.mode();
         return mode.scale == 2 && mode.model == PhoneDisplay.Model.IPHONE_14 ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
+    }
+
+    /** The iPhone whose device subtype iOS is told: the iPhone XR's choice, and the iPad's as an iPhone. */
+    private void subtypeRow(android.content.SharedPreferences prefs, Device device) {
+        PhoneDisplay.Subtype[] offered = PhoneDisplay.Subtype.offered(device.displayModel());
+        PhoneDisplay.Subtype now = device.subtype(this);
+        String[] labels = new String[offered.length];
+        int checked = 0;
+        for (int i = 0; i < offered.length; i++) {
+            if (offered[i] == now) checked = i;
+            labels[i] = getString(offered[i].island ? R.string.phone_subtype_island : R.string.phone_subtype_notch,
+                    offered[i].phones, String.valueOf(offered[i].number));
+        }
+        int selected = checked;
+        LinearLayout group = group(null);
+        row(group, getString(R.string.phone_subtype), labels[selected],
+                v -> ui.choose(getString(R.string.phone_subtype), labels, selected, which -> {
+                    if (which == selected) return;
+                    prefs.edit().putInt(PhoneDisplay.SUBTYPE, offered[which].number).apply();
+                    render();
+                }));
+        ui.footer(group, getString(device == Device.XR ? R.string.phone_subtype_detail : R.string.pad_subtype_detail));
     }
 
     private void chooseDisplay(android.content.SharedPreferences prefs, PhoneDisplay current, boolean zoom) {
