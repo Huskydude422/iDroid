@@ -14,7 +14,7 @@ Signed-off-by: iDroid <idroid@localhost>
  3 files changed, 85 insertions(+), 8 deletions(-)
 
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs b/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
-index 8aa513bbf948ef84fabc0f9c751edc6d93b5f37a..2ac691a6d7ca1beddfb760cc5e295dcf0b54fd9d 100644
+index 07adf40bb67d51a840f6269fe1a1103cade17912..9d08f1b13ba30e0ae23f590b7b345f9d74d58510 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/descriptor.rs
 @@ -49,6 +49,7 @@
@@ -56,8 +56,8 @@ index 8aa513bbf948ef84fabc0f9c751edc6d93b5f37a..2ac691a6d7ca1beddfb760cc5e295dcf
  /// rt's storage mode `mode` as Metal numbers it (`MTLStorageMode`), the resource options' bits 4
  /// to 7 that [`rt_texture_descriptor`] reads it from.
  pub fn storage_number(mode: rt::StorageMode) -> u32 {
-@@ -462,7 +487,16 @@ impl PassFields {
-             .zip(&pass.colors)
+@@ -424,7 +449,16 @@ impl PassFields {
+             .zip(pass.colors.iter().take(pass.colors_set))
              .zip(&pass.clear_colors);
          for (index, ((out, a), c)) in colors.enumerate() {
 -            let a = a.rt(&format_args!("colour attachment {index}"))?;
@@ -74,7 +74,7 @@ index 8aa513bbf948ef84fabc0f9c751edc6d93b5f37a..2ac691a6d7ca1beddfb760cc5e295dcf
              *out = rt::RenderPassColorAttachmentDescriptor {
                  texture: a.texture,
                  level: a.level,
-@@ -470,7 +504,7 @@ impl PassFields {
+@@ -432,7 +466,7 @@ impl PassFields {
                  depth_plane: a.depth_plane,
                  load_action: a.load,
                  store_action: a.store,
@@ -84,18 +84,18 @@ index 8aa513bbf948ef84fabc0f9c751edc6d93b5f37a..2ac691a6d7ca1beddfb760cc5e295dcf
                  resolve_level: a.resolve_level,
                  resolve_slice: a.resolve_slice,
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs b/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
-index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87121bbcc0 100644
+index caab381f7f80fd11476d9771b85cb6b9a99ed71c..242ad55a1a38c773c19c64d46589532e75cab739 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/render_pipeline.rs
-@@ -61,6 +61,7 @@ use crate::core::platform::values::{
+@@ -70,6 +70,7 @@ use crate::core::platform::values::{
  use crate::core::raise::RaiseResult;
  use crate::core::trace;
  
 +use super::descriptor::{render_stand_in, stands_opaque};
  use super::device::RtDevice;
- use super::diag::FunctionName;
  use super::pipeline::{
-@@ -84,6 +85,9 @@ pub const WITH_MESH_DESCRIPTOR: &str =
+     IMAGEBLOCK_MEMORY_LENGTH, Lease, Taking, dimensions, linked_functions, next_identifier,
+@@ -91,6 +92,9 @@ pub const WITH_MESH_DESCRIPTOR: &str =
  /// `imageblockSampleLength`.
  const IMAGEBLOCK_SAMPLE_LENGTH: &str = "imageblockSampleLength";
  
@@ -105,7 +105,7 @@ index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87
  /// `MTLBufferLayoutStrideDynamic`: a layout whose stride the encoder binds the buffer with.
  const STRIDE_DYNAMIC: u64 = u64::MAX;
  
-@@ -400,7 +404,9 @@ fn color_attachment(
+@@ -575,7 +579,9 @@ fn color_attachment(
      let Some(pixel_format) = format("colour pixel format", c.pixel_format)? else {
          return Ok(None);
      };
@@ -116,7 +116,7 @@ index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87
      a.blending_enabled = c.blending_enabled;
      a.source_rgb_blend_factor = value::<BlendFactor>("blend factor", c.source_rgb_blend_factor)?;
      a.destination_rgb_blend_factor =
-@@ -411,7 +417,11 @@ fn color_attachment(
+@@ -586,7 +592,11 @@ fn color_attachment(
      a.destination_alpha_blend_factor =
          value::<BlendFactor>("blend factor", c.destination_alpha_blend_factor)?;
      a.alpha_blend_operation = value::<BlendOperation>("blend operation", c.alpha_blend_operation)?;
@@ -129,7 +129,7 @@ index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87
      Ok(Some(a))
  }
  
-@@ -725,6 +735,18 @@ mod tests {
+@@ -964,6 +974,18 @@ mod tests {
          );
  
          assert_eq!(color_attachment(&ColorAttachmentDesc::default()), Ok(None));
@@ -149,10 +149,10 @@ index 7bba3f88006b04fefd5fd316fa7e1d87ff6d7afc..e7b7ac4ccda624167c929a0843f9bc87
              pixel_format: 80,
              blending_enabled: true,
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-index 5959b400f04b7d5b3554f059a22a1dea5cef6ab3..1b74b132f5a7c397a728ad0500eae3f5ed6c91ed 100644
+index d1a4bc7a980f074f1451d762fb02e2baa52e66e9..6774e12e0642effa5bd4abd93a1e6564edb4ed8a 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-@@ -127,7 +127,7 @@ use crate::core::sync::Mutex;
+@@ -128,7 +128,7 @@ use crate::core::sync::Mutex;
  
  use super::buffer::RtBuffer;
  use super::copied::Copied;
@@ -161,17 +161,17 @@ index 5959b400f04b7d5b3554f059a22a1dea5cef6ab3..1b74b132f5a7c397a728ad0500eae3f5
  use super::device::RtDevice;
  use super::diag::{Call, Made, Shape};
  use super::fault::Flights;
-@@ -297,6 +297,9 @@ pub struct RtTexture {
-     /// `new_ycbcr_texture`): a copy's write tracking reads it as sampled
-     /// ([`Self::shader_writes`]).
-     planes_alone: bool,
+@@ -293,6 +293,9 @@ pub struct RtTexture {
+     options: u64,
+     /// The usage it answers (the module's docs).
+     usage: u64,
 +    /// The pixel format it answers where rt holds it in another
 +    /// ([`super::descriptor::render_stand_in`]); `None` for any other texture.
 +    stands_for: Option<u64>,
      /// The descriptor's `protectionOptions`, 0 where none was set.
      protection_options: u64,
      /// Its index where it is one of the platform's own ([`OwnIndices`]), which its drop gives
-@@ -549,9 +552,14 @@ impl RtObj<RtTexture> {
+@@ -548,9 +551,14 @@ impl RtObj<RtTexture> {
          resource_index: u64,
      ) -> Option<RtObj<RtTexture>> {
          let d = self.rt().descriptor();
@@ -187,15 +187,15 @@ index 5959b400f04b7d5b3554f059a22a1dea5cef6ab3..1b74b132f5a7c397a728ad0500eae3f5
          let raw_type = texture_type.unwrap_or(u64::from(d.texture_type.as_raw()));
          let Some(view_type) =
              (u32::try_from(raw_type).ok()).and_then(|raw| rt::TextureType::try_from(raw).ok())
-@@ -652,6 +660,7 @@ impl RtObj<RtTexture> {
+@@ -650,6 +658,7 @@ impl RtObj<RtTexture> {
+             device: self.device.clone_ref(),
              options: self.options,
              usage,
-             planes_alone: self.planes_alone,
 +            stands_for,
              protection_options: self.protection_options,
              own,
              purgeable: purgeable_state(),
-@@ -833,8 +842,14 @@ pub fn make_or_cause(
+@@ -831,8 +840,14 @@ pub fn make_or_cause(
  ) -> Result<RtObj<RtTexture>, NilCause> {
      let options = desc.resource_options.unwrap_or(0);
      let cause = std::cell::Cell::new(NilCause::Other);
@@ -211,33 +211,33 @@ index 5959b400f04b7d5b3554f059a22a1dea5cef6ab3..1b74b132f5a7c397a728ad0500eae3f5
          super::device::note_private_peak(&device.rt().counters().gauges());
          if let Err(error) = &made {
              cause.set(super::unbuilt::nil_cause(error));
-@@ -1014,6 +1029,9 @@ fn answered(
-         .and_then(|pf| metal2vulkan::metal::PixelFormat::try_from(pf).ok())
-         .and_then(crate::gpu::device::plane_facts_taken)
-         == Some(crate::gpu::device::PlaneFacts::YCbCr);
+@@ -1003,6 +1018,9 @@ fn answered(
+         0 => UNKNOWN_ANSWERS,
+         usage => usage & !DROPPED,
+     };
 +    let stands_for = (made.as_ref().ok())
 +        .filter(|t| render_stand_in(desc.pixel_format) == Some(t.descriptor().pixel_format))
 +        .map(|_| desc.pixel_format);
      if let Err(error) = &made {
          let what = TextureDetail { desc, options };
          super::unbuilt::refusal_detail(sel, error, Some(&what));
-@@ -1027,6 +1045,7 @@ fn answered(
+@@ -1015,6 +1033,7 @@ fn answered(
+         device: device.clone_ref(),
          options: tracked(options),
          usage,
-         planes_alone,
 +        stands_for,
          protection_options: desc.protection_options.unwrap_or(0),
          own,
          purgeable: purgeable_state(),
-@@ -1095,6 +1114,7 @@ pub(super) fn drawable(
+@@ -1082,6 +1101,7 @@ pub(super) fn drawable(
+         device: device.clone_ref(),
          options: tracked(STORAGE_PRIVATE),
          usage: USAGE_RENDER_TARGET,
-         planes_alone: false,
 +        stands_for: None,
          protection_options: 0,
          own,
          purgeable: purgeable_state(),
-@@ -1871,7 +1891,8 @@ impl Texture<RtPlatform> for RtObj<RtTexture> {
+@@ -1948,7 +1968,8 @@ impl Texture<RtPlatform> for RtObj<RtTexture> {
      }
  
      fn pixel_format(&self) -> u64 {

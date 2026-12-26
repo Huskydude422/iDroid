@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Sat, 26 Dec 2026 03:18:22 -0500
+Subject: [PATCH] Runtime: Mali r49p1 is told of one dual-source attachment
+
+ARM Mali r49p1 (driverVersion 0x0c401000, seen on MediaTek MT6899 / Mali-G720) reports
+maxFragmentDualSrcAttachments 8, and faults on every compile of a pipeline of several colour
+attachments one of which blends by a second fragment output: Core Animation's pass of BGR10A2,
+RG16F and BGRA10_XR, which iOS 18 draws as Home Screen pages are flicked.
+
+Add DriverBug::DualSourceAttachments for that version and describe the device to the translator
+with a limit of one, Metal's own. Its extended-range blends beside other attachments then read
+their destination in place, as on a device that reports one. RUNTIME_VERSION bumps.
+
+Upstream-Status: Pending
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Signed-off-by: iDroid <idroid@localhost>
+---
+ crates/metal2vulkan-runtime/src/device.rs     |  7 ++++
+ .../metal2vulkan-runtime/src/driver_bugs.rs   | 12 +++++++
+ crates/metal2vulkan-runtime/src/floor.rs      |  4 +++
+ .../src/tests/driver_bugs.rs                  | 35 +++++++++++++++++--
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ 5 files changed, 56 insertions(+), 4 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
+index 09bbc22260bd67cf4d79c65a93e681b1c29c9cc1..06cb8016c50f4943112e657abd8eea1b77892a49 100644
+--- a/crates/metal2vulkan-runtime/src/device.rs
++++ b/crates/metal2vulkan-runtime/src/device.rs
+@@ -2557,6 +2557,13 @@ unsafe fn description(
+             // A host of the small floor takes raster order groups unordered on a device
+             // without the fragment interlock ([`floor::unordered_groups`]).
+             description.unordered_raster_order_groups = floor::unordered_groups();
++            if capabilities
++                .driver_bugs
++                .contains(&floor::DriverBug::DualSourceAttachments)
++            {
++                let limit = &mut description.limits.max_fragment_dual_src_attachments;
++                *limit = (*limit).min(1);
++            }
+             description
+         })
+         .map_err(Error::translation)
+diff --git a/crates/metal2vulkan-runtime/src/driver_bugs.rs b/crates/metal2vulkan-runtime/src/driver_bugs.rs
+index 20fe17a140f65e0a558e73d778a66ca1b221d03f..65d9e14714ecc28b763c41f10b6b107535604d7c 100644
+--- a/crates/metal2vulkan-runtime/src/driver_bugs.rs
++++ b/crates/metal2vulkan-runtime/src/driver_bugs.rs
+@@ -368,6 +368,18 @@ const ROWS: &[Row] = rows! {
+         repro: "https://github.com/tiann/iDroid/pull/5014",
+         dies: "mali_r49p1_tile_image_color_read_bug_range",
+     },
++    // ARM Mali proprietary driver r49p1 (reproduced on MediaTek MT6899 / Mali-G720,
++    // driverVersion 0x0c401000): it reports maxFragmentDualSrcAttachments 8, and faults on
++    // every compile of a pipeline of several colour attachments one of which blends by a second
++    // fragment output (Core Animation's pass of BGR10A2, RG16F and BGRA10_XR, as iOS 18's Home
++    // Screen pages are flicked).
++    DriverBug {
++        bug: DriverBug::DualSourceAttachments,
++        driver: vk::DriverId::ARM_PROPRIETARY,
++        versions: 0x0c40_1000..0x0c40_1001,
++        repro: "a blended BGRA10_XR attachment beside a BGR10A2 and an RG16F one",
++        dies: "mali_r49p1_dual_source_attachments_bug_range",
++    },
+ };
+ 
+ /// The bugs of the rows that apply to a driver of ID `driver` at version `version` and
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index f98f1fb46a31d93abf31f7889264c7c64a0bb8fe..46b45741b12bbbb03452aac02be1aed0300eb8db 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -1491,6 +1491,10 @@ pub enum DriverBug {
+     /// attachments with the first format's layout. Disable coherent tile-image colour reads
+     /// so passes fall back to render-pass input attachments.
+     TileImageColorRead,
++    /// The driver reports dual-source blending for several colour attachments and faults as it
++    /// compiles such a pipeline. The translator is told of one, Metal's own limit, so an
++    /// extended-range blend past it reads its destination in place.
++    DualSourceAttachments,
+ }
+ 
+ /// No Metal counterpart: one item of the floor that a device lacks.
+diff --git a/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs b/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
+index 3f8c1f4608a85c5c76f6bdf84eede03b9bab0139..48658d96b76f8556be297060ec39e7fce9910616 100644
+--- a/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
++++ b/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
+@@ -335,7 +335,10 @@ fn mali_r49p1_tile_image_color_read_bug_range() {
+     for verified in MALI_R49P1_03BET0_VERIFIED {
+         assert_eq!(
+             applying_to(mali, 0x0c40_1000, verified),
+-            vec![DriverBug::TileImageColorRead]
++            vec![
++                DriverBug::TileImageColorRead,
++                DriverBug::DualSourceAttachments
++            ]
+         );
+     }
+     assert_eq!(applying_to(mali, 0x0c40_1001, b""), Vec::<DriverBug>::new());
+@@ -343,6 +346,21 @@ fn mali_r49p1_tile_image_color_read_bug_range() {
+         .contains(&DriverBug::TileImageColorRead));
+ }
+ 
++/// The ARM Mali r49p1 dual-source row applies to every ARM proprietary build at `0x0c40_1000`, and
++/// to no other version or driver.
++#[test]
++fn mali_r49p1_dual_source_attachments_bug_range() {
++    let mali = vk::DriverId::ARM_PROPRIETARY;
++    let bug = DriverBug::DualSourceAttachments;
++    assert!(!applying_to(mali, 0x0c40_0fff, b"").contains(&bug));
++    assert!(applying_to(mali, 0x0c40_1000, b"").contains(&bug));
++    for verified in MALI_R49P1_03BET0_VERIFIED {
++        assert!(applying_to(mali, 0x0c40_1000, verified).contains(&bug));
++    }
++    assert!(!applying_to(mali, 0x0c40_1001, b"").contains(&bug));
++    assert!(!applying_to(vk::DriverId::MESA_PANVK, 0x0c40_1000, b"").contains(&bug));
++}
++
+ /// `applying` reads `vulkan12.driver_info` as NUL-terminated bytes without requiring valid UTF-8,
+ /// keeps the Mali r49p1 rows active when `driver_info` is empty, lacks a NUL terminator, or names
+ /// any other build (including other `v1.r49p1-03bet0.*` suffixes and prefix/substring variants),
+@@ -372,10 +390,17 @@ fn applying_reads_vulkan12_driver_info_exact() {
+         DriverBug::OptimalColorAfbc,
+         DriverBug::DeclaredSharedHeapCoherence,
+         DriverBug::TileImageColorRead,
++        DriverBug::DualSourceAttachments,
+     ];
+ 
+     for verified in MALI_R49P1_03BET0_VERIFIED {
+-        assert_eq!(check(verified), vec![DriverBug::TileImageColorRead]);
++        assert_eq!(
++            check(verified),
++            vec![
++                DriverBug::TileImageColorRead,
++                DriverBug::DualSourceAttachments
++            ]
++        );
+     }
+     assert_eq!(check_buf([0; 256]), mali_r49p1_bugs);
+     assert_eq!(check_buf([b'v'; 256]), mali_r49p1_bugs);
+@@ -474,12 +499,16 @@ fn every_device_of_the_cfgs_kind_holds_its_drivers_rows() {
+         let want: &[DriverBug] = if mali_r56p0 {
+             &[DriverBug::OptimalColorAfbc]
+         } else if mali_r49p1_verified {
+-            &[DriverBug::TileImageColorRead]
++            &[
++                DriverBug::TileImageColorRead,
++                DriverBug::DualSourceAttachments,
++            ]
+         } else if mali_r49p1 {
+             &[
+                 DriverBug::OptimalColorAfbc,
+                 DriverBug::DeclaredSharedHeapCoherence,
+                 DriverBug::TileImageColorRead,
++                DriverBug::DualSourceAttachments,
+             ]
+         } else {
+             rows_of(driver.driver_id, version)
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index ee3ea7e5a88420f8fbf18433b9246cddecdfcc07..c61ff88f0996f66e881888d95279c729f361719c 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -93,7 +93,7 @@ pub const ARTIFACT_FORMAT_VERSION: u32 = 648;
+ /// changes no behaviour, and then updates that hash alone with the commit saying why, or changes
+ /// behaviour and also bumps this version. The commit that bumps it says what changed; this comment
+ /// keeps no history.
+-pub const RUNTIME_VERSION: u32 = 2717;
++pub const RUNTIME_VERSION: u32 = 2718;
+ 
+ /// Writes a digest as lowercase hex.
+ pub(crate) fn write_hex(f: &mut fmt::Formatter<'_>, name: &str, hash: &Hash256) -> fmt::Result {

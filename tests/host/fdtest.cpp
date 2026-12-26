@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Host tests of the Safari download handoff and getdirentries64 (kernel/bsd_fd.cpp).
+// Host tests of the Safari download handoff, and of getdirentries64 and the room
+// F_PREALLOCATE reserves (kernel/bsd_fd.cpp).
 // The entries come back as Darwin's struct dirent (64-bit inode), and basep is
 // the offset the block starts at. XNU's
 // getdirentries_common returns loff, the offset before the read
@@ -142,6 +143,49 @@ static void microphone() {
       check(out[0] == 1000 && out[2] == -2000 && out[3] == 7 && out[1] && abs(out[1]) <= 3, "the sound is kept");
   }
   close(p[0]);
+}
+
+// Reserves `length` for fd: true when that worked, was told in whole blocks, and left the length alone.
+static bool reserves(int fd, int64_t length) {
+  struct stat before{}, after{};
+  int64_t got = -1;
+  return !fstat(fd, &before) && !bsd_fd::reserve(fd, length, &got) && !fstat(fd, &after) && got >= length &&
+         got % 512 == 0 && after.st_size == before.st_size;
+}
+
+static void reserved_room(const char* root) {
+  char file[600];
+  snprintf(file, sizeof file, "%s/reserved", root);
+  constexpr int64_t kRoom = 1024 * 1024;
+  int fd = open(file, O_CREAT | O_RDWR | O_TRUNC, 0600);
+  auto bytes = [&] {
+    struct stat st{};
+    return fstat(fd, &st) ? int64_t{-1} : static_cast<int64_t>(st.st_blocks) * 512;
+  };
+  check(fd >= 0 && pwrite(fd, "hello", 5, 0) == 5 && reserves(fd, kRoom) && bytes() > kRoom, "reserve: behind a few bytes");
+  const int64_t once = bytes();
+  check(reserves(fd, kRoom) && bytes() == once, "reserve: the same room once more");
+  char back[5];
+  check(pwrite(fd, "world", 5, kRoom) == 5 && pread(fd, back, 5, 0) == 5 && !memcmp(back, "hello", 5) &&
+            pread(fd, back, 5, kRoom) == 5 && !memcmp(back, "world", 5) && bytes() == once,
+        "reserve: the file grows into its room");
+  check(reserves(fd, kRoom) && bytes() >= 2 * kRoom, "reserve: new room for the file as it is now");
+  // Emptied, by whatever call, a file has no room, and asks for no more than it is asked for.
+  check(ftruncate(fd, 0) == 0 && reserves(fd, 4096) && bytes() < kRoom, "reserve: a file cut since");
+  check(ftruncate(fd, 64 * kRoom) == 0 && reserves(fd, kRoom) && bytes() >= kRoom && bytes() < 2 * kRoom, "reserve: behind a hole");
+  // What does not fit is not begun.
+  const int64_t had = bytes();
+  int64_t got = -1;
+  check(bsd_fd::reserve(fd, int64_t{1} << 60, &got) == darwin::ENOSPC_ && got == 0 && bytes() == had,
+        "reserve: more than the volume has is refused, and nothing taken");
+  check(bsd_fd::reserve(fd, INT64_MAX, &got) == darwin::ENOSPC_ && got == 0, "reserve: as much as can be said");
+  check(bsd_fd::reserve(fd, 0, &got) == 0 && got == 0, "reserve: nothing");
+  check(bsd_fd::reserve(fd, -1, &got) == darwin::EINVAL_ && got == 0, "reserve: less than nothing");
+  close(fd);
+  fd = open(file, O_RDONLY);
+  check(bsd_fd::reserve(fd, 4096, &got) != 0 && got == 0, "reserve: nothing is told of what the host refuses");
+  close(fd);
+  unlink(file);
 }
 
 int main() {
@@ -349,30 +393,6 @@ int main() {
     rmdir(short_dir);
   }
 
-  // F_PREALLOCATE: room past the end of the file, whose size and contents stay.
-  {
-    char p[600];
-    snprintf(p, sizeof p, "%s/room", root);
-    const int rfd = open(p, O_RDWR | O_CREAT, 0600);
-    check(rfd >= 0 && write(rfd, "hello", 5) == 5, "a file to set room aside for");
-    bsd_fd::Store s{2, 3, 0, 100001, -1};
-    struct stat st{};
-    check(bsd_fd::preallocate(rfd, &s) == 0 && s.allocated == 102400, "room is set aside in whole blocks");
-    char got[8] = {};
-    check(fstat(rfd, &st) == 0 && st.st_size == 5 && st.st_blocks * 512ll >= 102400 &&
-              pread(rfd, got, sizeof got, 0) == 5 && !memcmp(got, "hello", 5),
-          "the file has the room, and its size and contents as before");
-    s = {0, 3, 0, 0, -1};
-    check(bsd_fd::preallocate(rfd, &s) == 0 && s.allocated == 0, "no room asked for: none, and no error");
-    for (bsd_fd::Store bad : {bsd_fd::Store{0, 3, 1, 4096, 0}, {0, 4, 0, 4096, 0}, {0, 0, 0, 4096, 0},
-                              {0, 3, 0, -1, 0}, {0, 3, 0, INT64_MAX, 0}})
-      check(bsd_fd::preallocate(rfd, &bad) == darwin::EINVAL_, "a store that makes no sense is EINVAL");
-    s = {0, 3, 0, 4096, 0};
-    check(bsd_fd::preallocate(fd, &s) == darwin::EINVAL_, "so is a folder");
-    close(rfd);
-    unlink(p);
-  }
-
   // Clean up.
   close(fd);
   for (const char* name : names) {
@@ -381,6 +401,7 @@ int main() {
     unlink(p);
   }
   download_snapshot(root);
+  reserved_room(root);
   rmdir(root);
 
   if (failures) {

@@ -16,4 +16,9 @@
     <string name="phone_points_auto_cpu">Auto · jika menggunakan CPU, %1$d pt (%2$s pada 2×)</string>
     <string name="phone_next_boot">Disimpan. Henti paksa xrDroid dalam tetapan aplikasi Android dan buka semula untuk digunakan. Lalai ialah 390 pt pada 3×.</string>
     <string name="phone_quality_auto">Auto · 2× dengan Penjimat Bateri Android semasa but, sebaliknya 3×</string>
+    <string name="phone_points_iphone14">iPhone 14 · 390 × 844 pt untuk apl bertindih papan kekunci</string>
+    <string name="phone_immersive">Imersif</string>
+    <string name="phone_immersive_detail">Memberi lebih ruang menegak kepada reka letak iPhone pada telefon yang lebih panjang daripada 21:9, sehingga 22.5:9, supaya gambar mengekalkan bentuknya dan memenuhi skrin tanpa bar hitam. Pratetap iPhone 14 kekal 390 × 844 pt jadi bar hitam masih mungkin kelihatan. Berkuat kuasa pada but iPhone seterusnya. Paparan tepat piksel kekal memusatkan gambar pada 1:1.</string>
+    <string name="settings_lock_screen">Skrin Kunci</string>
+    <string name="settings_lock_screen_detail">Mengunci iOS apabila anda meninggalkan xrDroid atau skrin Android dimatikan, dan bangun ke Skrin Kunci iOS apabila anda kembali. Leret ke atas untuk membuka kunci. Tiada kod laluan tetamu jadi ini bukan perlindungan; kunci Android yang melindungi. Mulakan semula iOS selepas menghidupkan atau mematikan ini.</string>
 </resources>

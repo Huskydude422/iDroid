@@ -18,12 +18,12 @@ Upstream-Status: Pending
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Signed-off-by: iDroid <idroid@localhost>
 ---
- crates/reims-vgpu/src/graphics/present.rs | 57 ++++++++++++++++++++++-
- crates/reims-vgpu/src/graphics/tests.rs   | 53 +++++++++++++++++++++
- 2 files changed, 109 insertions(+), 1 deletion(-)
+ crates/reims-vgpu/src/graphics/present.rs | 59 +++++++++++++++++++++++
+ crates/reims-vgpu/src/graphics/tests.rs   | 53 ++++++++++++++++++++
+ 2 files changed, 112 insertions(+)
 
 diff --git a/crates/reims-vgpu/src/graphics/present.rs b/crates/reims-vgpu/src/graphics/present.rs
-index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743eccf8b8e 100644
+index a65bb071ec58461fa4befb27afff28c75508fd4d..c0f08e3b834708bc742209d9637b8f0bb28c66de 100644
 --- a/crates/reims-vgpu/src/graphics/present.rs
 +++ b/crates/reims-vgpu/src/graphics/present.rs
 @@ -50,6 +50,16 @@
@@ -43,7 +43,7 @@ index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743
  //! A present whose writers have all finished, with none before it waiting, is shown at once; the
  //! others wait in order, and each submission or `CB_COMPLETE` shows those at the front that are ready,
  //! so a present never overtakes one made before it. Each display's presents keep their own order: on
-@@ -200,6 +210,8 @@ struct State<P: Platform> {
+@@ -220,6 +230,8 @@ struct State<P: Platform> {
      /// By queue id: the poster onto its completion ring, through which what its submission ring
      /// has published is read.
      queues: HashMap<u64, CompletionPoster>,
@@ -52,7 +52,7 @@ index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743
      /// What the late-show lines keep, only where they are on.
      late: Late,
  }
-@@ -299,6 +311,7 @@ impl<P: Platform> PresentQueue<P> {
+@@ -321,6 +333,7 @@ impl<P: Platform> PresentQueue<P> {
                  apart: HashMap::new(),
                  waiting,
                  queues: HashMap::new(),
@@ -60,31 +60,33 @@ index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743
                  late: Late::default(),
              }),
              deadlines: Arc::default(),
-@@ -448,7 +461,10 @@ impl<P: Platform> PresentQueue<P> {
+@@ -470,6 +483,10 @@ impl<P: Platform> PresentQueue<P> {
              return;
          };
          let taken = presented.answers.taken();
--        let writers = self.published(writers);
-+        let mut writers = self.published(writers);
++        let mut writers = writers;
 +        if signal.is_none() {
 +            writers = self.with_last_posted(display, writers);
 +        }
          self.push(
              display,
              Waiting {
-@@ -685,6 +701,44 @@ impl<P: Platform> PresentQueue<P> {
-             .collect()
+@@ -702,6 +719,47 @@ impl<P: Platform> PresentQueue<P> {
+         writers
      }
  
-+    /// The writers a present of display `display` that carries no signal waits for: `writers`,
-+    /// those its surface names, and, where none of them holds it, the last command buffer posted
-+    /// on the queue that last drew for the display (the module doc, "A frame no writer names
-+    /// yet").
++    /// The writers a present of display `display` that carries no signal waits for: of `writers`,
++    /// those its surface names, the ones their queues' rings have published, and, where none of
++    /// them holds it, the last command buffer posted on the queue that last drew for the display
++    /// (the module doc, "A frame no writer names yet").
 +    fn with_last_posted(
 +        &self,
 +        display: usize,
 +        mut writers: Vec<RgfxSurfaceWriter>,
 +    ) -> Vec<RgfxSurfaceWriter> {
++        let published = self.published_with_posters(&writers);
++        writers.clear();
++        writers.extend(published.writers().iter().map(|(w, _)| *w));
 +        let (queue_obj_id, poster) = {
 +            let mut state = self.state.lock();
 +            if let Some(writer) = writers.first() {
@@ -114,10 +116,10 @@ index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743
 +        writers
 +    }
 +
-     fn writer_is_published(writer: &RgfxSurfaceWriter, poster: Option<&CompletionPoster>) -> bool {
-         let Some(poster) = poster else {
-             return false;
-@@ -734,6 +788,7 @@ impl<P: Platform> PresentQueue<P> {
+     /// The writers of queues the host holds, each with its queue's poster, less those
+     /// past what their rings have published. Reading a ring can wait on a take, so
+     /// keep the posters past the state lock. A single writer fits on the stack.
+@@ -776,6 +834,7 @@ impl<P: Platform> PresentQueue<P> {
              state.submitted.clear();
              state.apart.clear();
              state.queues.clear();
@@ -126,10 +128,10 @@ index addc9efbc0d6ba22697d3aff316cc0f6c2b65a17..1416c21614239c86bfb8a7e3f046b743
              (state.waiting.iter_mut())
                  .map(std::mem::take)
 diff --git a/crates/reims-vgpu/src/graphics/tests.rs b/crates/reims-vgpu/src/graphics/tests.rs
-index ebb87fd54031d89f1b53cece25962a2044dee928..bb92b44e914dd01602616bcd6ae8dc969519b0a9 100644
+index c41811ffefbb59ac8c189165c41118ef4bb21c38..8f3566bf2c7d69e11acde4dd11c91be51e76cc7b 100644
 --- a/crates/reims-vgpu/src/graphics/tests.rs
 +++ b/crates/reims-vgpu/src/graphics/tests.rs
-@@ -10735,6 +10735,59 @@ fn a_present_waits_for_its_frame_s_signal_to_be_submitted() {
+@@ -11528,6 +11528,59 @@ fn a_present_waits_for_its_frame_s_signal_to_be_submitted() {
      presents_waiting(&device, 0);
  }
  

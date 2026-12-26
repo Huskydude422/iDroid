@@ -240,6 +240,14 @@ var codePatches = []codePatch{
 		words: []uint32{0x911E8108}},
 	{addr: 0x1B41B2640, cpuSubcache: ".13", always: true, padCPU: true, sum: "1239d82441fbff8dac609ced4f401f6f5aba694f4442a062fb46c0ca8a689db0",
 		words: []uint32{0x911E8108}},
+	// AVIOKitOutputSettingsAssistantVideoEncoderCapabilities on iPhone 24B156:
+	// averageNonDroppableFrameIntervalIsSupportedByDefaultEncoderForVideoCodec:
+	// assumes any H.264 encoder supports temporal layers. The software encoder
+	// rejects AverageNonDroppableFrameRate, so AVAssetWriterInput throws on
+	// AVOutputSettingsAssistant's own 60 fps preset (#4572). Report NO here
+	// (mov w0, #0; ret) to omit that hint and keep ExpectedFrameRate intact.
+	{addr: 0x19692D6E4, phone: true, sum: "25bf99d71a3670d53ce414cec458f5dca0d00305cfa6694de97b6d7f359001e5",
+		words: []uint32{0x52800000, 0xD65F03C0}},
 	// H264SW (24B156): a non-reference B picture can repeat the preceding reference's
 	// frame_num in some streams. With gaps enabled, treating that as a full wrap fills
 	// the reference list with missing pictures and turns subsequent frames green (#2139).
@@ -340,6 +348,13 @@ var codePatches = []codePatch{
 		words: []uint32{branch(0x22C7A5298, 0x22C7A5314)}},
 	// SpringBoard: apps fill a screen of a size no iPhone has (fullScreenApps).
 	{addr: fullScreenPC, phone: true, sum: "7dd1a1ecdefa542f95b57739ec0c4ff80484e6ac6420cb9f3661f1f22c81fe0f", words: fullScreenApps()},
+	// Vision (24B156): VNGenerateInstanceMaskDetector advertises only the Neural
+	// Engine for the foreground mask (#3703). Android has no ANE. Have this
+	// detector ask VNComputeDeviceUtilities for allCPUComputeDevices instead.
+	// Vision then sets up the model for the CPU, including its resize kernels.
+	// Forcing just the Espresso engine later fails during upsampling.
+	{addr: 0x1A5F10D10, phone: true, sum: "d03414dba7970e7ba2c1f5520768ee55f916496a57c2b2baeaf3aa2f2b51cbe6",
+		words: []uint32{branch(0x1A5F10D10, 0x1A5EA3D14) | 0x80000000}},
 }
 
 const fullScreenPC = 0x226A19290
@@ -1009,6 +1024,13 @@ var macCodePatches = []codePatch{
 	// Metal path. IconServices then caches just the coloured enclosure.
 	// Choose the scale before CoreUI computes both the transform and the bounds.
 	{addr: macNativeGlyphAddr, sum: "e10ae31aa3d6786c60df39869a99d9d07b89b7a79a6041fd6940598a83edd1a0", words: []uint32{0x5280001A}},
+
+	// QuartzCore's vibrant text (CA::OGL::render_vibrant_color_matrix) loses its layer's
+	// opacity in a window drawn into a kept copy: copying the backdrop sets the current
+	// color to 1, and the function reads it only after that, so the sidebar labels of an
+	// unfocused Finder window stay bright. Read the color from the graphics state, as the
+	// caller (emit_filter) does: ldr x8, [x19, #0x2d8]; ldr d1, [x8, #0x20].
+	{addr: 0x18DEB6E6C, sum: "8827bb009e0a8b6285424166efa0775023ce98505b067fdfddf8131cb9ad65ca", words: []uint32{0xF9416E68, 0xFD401101}},
 }
 
 // The patches of the caches that have their own, by the UUID in the main file's header;
@@ -1767,17 +1789,18 @@ func prepareCacheFile(path string, o Options, patch bool) error {
 
 // mapFile gives fn the file, mapped shared and writable: what fn changes is the file's.
 // Sealed read-only cache files (e.g. macOS after sealMacSystemFiles) are made temporarily
-// owner-writable and restored to their original mode once unmapped.
+// owner-writable and restored to their original mode once unmapped. A symbolic link is refused:
+// an OTA's can take a file's place before the file is mapped (otaWriter.entry).
 func mapFile(path string, fn func(b []byte) error) error {
 	var restoreMode os.FileMode
 	restore := false
-	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	f, err := os.OpenFile(path, os.O_RDWR|syscall.O_NOFOLLOW, 0)
 	if err != nil && os.IsPermission(err) {
 		if st, serr := os.Stat(path); serr == nil && st.Mode().Perm()&0o200 == 0 {
 			if os.Chmod(path, st.Mode().Perm()|0o200) == nil {
 				restoreMode = st.Mode().Perm()
 				restore = true
-				f, err = os.OpenFile(path, os.O_RDWR, 0)
+				f, err = os.OpenFile(path, os.O_RDWR|syscall.O_NOFOLLOW, 0)
 			}
 		}
 	}
@@ -1829,7 +1852,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"        // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-20\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device; 18, 19: its photo wallpapers; 20: its camera
+	phoneCachePatchVersion = "phone-21\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm; 10: AirPlay real-time PTP clock on host time; 11: 22H390's photo wallpapers without HEVC; 12: 22H390's Siri on the device; 13: 19H422's wallpapers on a taller screen; 14: HEVC streams past the rate control that needs Apple's encoder, and apps fill a screen of a size no iPhone has; 15: missing poster staging URL; 16: 21H472's window server by its timer, and its wallpapers on any screen; 17: 21H472's Siri on the device; 18, 19: its photo wallpapers; 20: its camera; 21: Vision subject masks on CPU, and H.264 export frame rate hint
 )
 
 func refreshCachePatches(root string) error {
@@ -1985,8 +2008,9 @@ func imageAddresses(main string, names []string) ([]uint64, error) {
 }
 
 // mac-1: libmalloc fallback; mac-2: .resolve/33, umask perms, 8-bit FB, LaunchAgents prune;
-// mac-3: HW cursor (CAUseSWCursor=false); mac-4: admin group darwin; mac-5: native-size CoreUI symbols.
-const macCachePatchVersion = "mac-5\n"
+// mac-3: HW cursor (CAUseSWCursor=false); mac-4: admin group darwin; mac-5: native-size CoreUI symbols;
+// mac-6: opacity of vibrant text.
+const macCachePatchVersion = "mac-6\n"
 
 // The index still points at the old, empty symbols after upgrading CoreUI.
 // Drop only the generated indexes before login. IconServices reuses the shared
@@ -2177,9 +2201,9 @@ func refreshMacCachePatches(root string) error {
 	if err := patchCache(dir); err != nil {
 		return err
 	}
-	// mac-4 already has the data repairs. The icon-only upgrade need not
+	// mac-4 already has the data repairs. The code-only upgrades after it need not
 	// rewrite preferences or rebuild the launchd directories a second time.
-	if string(previous) != "mac-4\n" {
+	if string(previous) != "mac-4\n" && string(previous) != "mac-5\n" {
 		if err := repairMacOSData(root); err != nil {
 			return err
 		}
@@ -2196,6 +2220,12 @@ func refreshMacCachePatches(root string) error {
 			if !ready {
 				return nil // keep the old stamp so the retry state can be written next boot
 			}
+		}
+	case "mac-5\n":
+		// The indexes were invalidated by mac-5. Only retry a removal that failed then,
+		// as a boot without an upgrade does.
+		if _, err := refreshMacIconIndexes(root, false); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot retry macOS icon indexes: %v\n", err)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(stamp), 0o755); err != nil {
@@ -2239,6 +2269,11 @@ func cacheGlob(dir string) ([]string, error) {
 }
 
 func cloneCache(src, dir string) error {
+	if dir == "" {
+		return errors.New("missing cache destination directory")
+	}
+	// Match the paths filepath.Join will use for each cache file.
+	src, dir = filepath.Clean(src), filepath.Clean(dir)
 	all, err := cacheGlob(src)
 	if err != nil {
 		return err
@@ -2249,12 +2284,28 @@ func cloneCache(src, dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	// Check the directories before unlinking any destination. Different paths
+	// can name the same cache, including through a symlink.
+	from, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	dest, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if os.SameFile(from, dest) {
+		return errors.New("cache -from requires a separate destination directory")
+	}
 	for _, p := range all {
-		if !cacheFileName.MatchString(filepath.Base(p)) {
+		name := filepath.Base(p)
+		if !cacheFileName.MatchString(name) {
 			continue
 		}
-		to := filepath.Join(dir, filepath.Base(p))
-		os.Remove(to)
+		to := filepath.Join(dir, name)
+		if err := os.Remove(to); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 		if runtime.GOOS == "darwin" && exec.Command("cp", "-c", p, to).Run() == nil {
 			continue
 		}

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <dirent.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -19,11 +20,13 @@
 #include "battery.h"
 #include "bluetooth.h"
 #include "bluetooth_audio.h"
+#include "cellular.h"
 #include "cpu_topo.h"
 #include "darwin.h"
 #include "device_id.h"
 #include "diskimage.h"
 #include "fileport.h"
+#include "fsevents.h"
 #include "sensors.h"
 #include "gpu.h"
 #include "home_cores.h"
@@ -45,6 +48,7 @@
 #include "shm.h"
 #include "surface_event.h"
 #include "sysv_sem.h"
+#include "sysv_shm.h"
 #include "proc.h"
 #include "iokit.h"
 #include "iosurface.h"
@@ -63,7 +67,7 @@ namespace {
 void usage() {
   fprintf(stderr,
           "usage: ikernel --root DIR [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-          "[--phone-display WxH@SCALE] [--artwork-subtype N] [--phone-interface] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+          "[--device-model MODEL] [--phone-display WxH@SCALE] [--artwork-subtype N] [--phone-interface] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--bluetooth-socket PATH] [--carplay-bluetooth] [--carplay] [--casefold-volume PATH] "
           "[--scratch DIR] [--pacga-trap] [--rcv-spin US] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
           "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
@@ -110,6 +114,7 @@ int main(int argc, char** argv) {
     sigaction(SIGSYS, &sa, nullptr);
   }
   const char* root = nullptr;
+  const char* device_model = nullptr;
   const char* display = nullptr;
   const char* gpu_record = nullptr;
   const char* gpu_host = nullptr;
@@ -160,6 +165,7 @@ int main(int argc, char** argv) {
     }
     else if (!strcmp(argv[i], "--pid") && i + 1 < argc) first_pid = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--pacga-trap")) isa_compat::set_pacga_stubs(false);
+    else if (!strcmp(argv[i], "--device-model") && i + 1 < argc) device_model = argv[++i];
     else if (!strcmp(argv[i], "--phone-display") && i + 1 < argc) display = argv[++i];
     else if (!strcmp(argv[i], "--phone-interface")) identity::g_phone_interface = true;
     else if (!strcmp(argv[i], "--artwork-subtype") && i + 1 < argc) {
@@ -289,6 +295,7 @@ int main(int argc, char** argv) {
                 !strcmp(program, "/sbin/launchd");
     if (g_carplay) bluetooth::wireless_iap = true;
   }
+  if (device_model && !identity::configure_device_model(device_model)) usage();
   if (display) {
     if (!identity::configure_display(display)) usage();
     if (iokit::g_artwork_subtype) identity::shorten_display(iokit::g_artwork_subtype);
@@ -331,38 +338,14 @@ int main(int argc, char** argv) {
     // rebuilds the cache only for a new build (its CacheVersion), as a phone's screen never
     // changes. iDroid's does (--phone-display, --panel): SpringBoard would lay the home screen out for
     // the cached screen (icons of a 320-point layout on a 390-point screen). The cache is
-    // dropped when the display differs from the last boot's, recorded beside the root. So is
-    // the artwork subtype (--artwork-subtype), which the cache holds too, and with it an iPad's
-    // --phone-interface.
+    // dropped when the display, the artwork subtype (--artwork-subtype, which the cache holds
+    // too, and with it an iPad's --phone-interface), or the overridden --device-model differs
+    // from the last boot's, recorded beside the root. The display is the one IOKit describes:
+    // --panel's where it is given.
     const auto& own = identity::get();
     const unsigned width = iokit::g_panel_width ? iokit::g_panel_width : own.panel_width;
     const unsigned height = iokit::g_panel_height ? iokit::g_panel_height : own.panel_height;
-    char mode[48], subtype[24] = "";
-    if (iokit::g_artwork_subtype) snprintf(subtype, sizeof subtype, " subtype %u", iokit::g_artwork_subtype);
-    snprintf(mode, sizeof mode, "%ux%u@%u%s\n", width, height,
-             identity::display_scale(), subtype);
-    std::string d(root);
-    while (d.size() > 1 && d.back() == '/') d.pop_back();
-    size_t slash = d.find_last_of('/');
-    if (slash != std::string::npos) d.resize(slash ? slash : 1);
-    else d = ".";
-    const std::string marker = (d == "/" ? "" : d) + "/display-mode";
-    char last[48] = {};
-    if (FILE* f = fopen(marker.c_str(), "r")) {
-      if (!fgets(last, sizeof last, f)) last[0] = 0;
-      fclose(f);
-    }
-    if (strcmp(last, mode) != 0) {
-      const std::string cache = std::string(root) +
-          "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache"
-          "/Library/Caches/com.apple.MobileGestalt.plist";
-      if (unlink(cache.c_str()) == 0 || errno == ENOENT) {
-        if (FILE* f = fopen(marker.c_str(), "w")) {
-          fputs(mode, f);
-          fclose(f);
-        }
-      }
-    }
+    identity::sync_mobilegestalt_mode(root, width, height, false, iokit::g_artwork_subtype);
   }
   {
     // A boot starts with no POSIX shared memory objects.
@@ -393,6 +376,7 @@ int main(int argc, char** argv) {
   trap::init_boot_session();
   iokit::init_panel_power();
   battery::init();  // before the first fork: every guest process reads the same report
+  cellular::init();  // the same for the phone's SIM cards
   sensors::init();  // the same for location fixes
   wifi::init();
   torch::init();  // before the first fork: shared torch state and requests
@@ -410,8 +394,10 @@ int main(int argc, char** argv) {
   ipc::init(first_pid);
   proc::init_first(first_pid);
   sysv_sem::init();
+  sysv_shm::init();
   proc::load_tweak_daemons();
   fileport::init();
+  fsevents::init();
   if (darwin::g_macos_ssv) tcp_endpoints::init();
   memobj::init();
   if (first_pid == 1) memobj::start_collector();
@@ -430,6 +416,10 @@ int main(int argc, char** argv) {
     if (wait_wifi && !wifi::wait_for_report_until(deadline))
       logf("ikernel: wifi link: no initial reading");
   }
+  // Android's Zygote starts app processes with umask 0077; XNU's PID 1 starts with CMASK
+  // (0022). Reset it right before entering the guest so daemons like macOS's installd do not
+  // create /Applications folders as 0700 root:wheel (unreadable by user darwin).
+  umask(0022);
   install_signal_handlers();
   install_seccomp();
   char* gargv[64];

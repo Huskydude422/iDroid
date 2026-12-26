@@ -60,10 +60,10 @@ index 63001abbb466acab86435f4d7fa31fde99894905..346973172278f47376fbc6ba497bea8f
  
  std::vector<uint8_t> rgfxWriteArchiveFile(const std::vector<RgfxArchiveSection> &sections)
 diff --git a/guest/bundle/tests/serializer_tests.cpp b/guest/bundle/tests/serializer_tests.cpp
-index 4701387d05b7d66f8bab6bd63b7b031836d76691..679f399cd2f0249f3418f6679d0642de6cef0230 100644
+index b8cda9e35c86f49f842a0710abae7362560c2518..2a2d0b52025df0835112a18864f2fcb289d72fcc 100644
 --- a/guest/bundle/tests/serializer_tests.cpp
 +++ b/guest/bundle/tests/serializer_tests.cpp
-@@ -4283,6 +4283,18 @@ void test_archive_file()
+@@ -4921,6 +4921,18 @@ void test_archive_file()
  	CHECK(rgfxReadArchiveFile(metallib, sizeof(metallib) - 1, out) == RgfxArchiveFileKind::Invalid);
  	metallib[3] = 'C';
  	CHECK(rgfxReadArchiveFile(metallib, sizeof(metallib), out) == RgfxArchiveFileKind::Invalid);

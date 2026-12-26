@@ -22,10 +22,10 @@ Signed-off-by: iDroid <idroid@localhost>
  2 files changed, 15 insertions(+)
 
 diff --git a/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs b/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
-index afaa7fc52f6665e7f67fd802d9b931813c20419a..8f4733052932ade5441228b6b013bec7747f61f4 100644
+index e173438a12aaa105fb027098bdc2b75de933e14f..d360f473de8d166497d2f5931d2aba42c9a19671 100644
 --- a/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/cmdbuf.rs
-@@ -2565,6 +2565,7 @@ impl<P: Platform> GraphicsDecoder<P> {
+@@ -2704,6 +2704,7 @@ impl<P: Platform> GraphicsDecoder<P> {
                  };
                  (room + 1).min(most)
              })
@@ -34,10 +34,10 @@ index afaa7fc52f6665e7f67fd802d9b931813c20419a..8f4733052932ade5441228b6b013bec7
          let walked = match cuts {
              Some(cuts) => self.walk_dealt(
 diff --git a/crates/reims-vgpu/src/graphics/decode/split.rs b/crates/reims-vgpu/src/graphics/decode/split.rs
-index 19229b6a7e7197af9f425d558d284cfd21535ebc..51fecd0fda397955c5c8489ba8f4ba8f229a51e0 100644
+index 194a031914f9cf953d46242dfdc44de0fcef8828..ff912bf2726942f1cffabc2b739b2364ba2d8f43 100644
 --- a/crates/reims-vgpu/src/graphics/decode/split.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/split.rs
-@@ -267,6 +267,13 @@
+@@ -268,6 +268,13 @@
  //! is the buffer's last part. The runtime takes command buffers of one queue encoded on several
  //! threads at once and committed in order from one (metal2vulkan's answer, 11-14).
  //!
@@ -51,7 +51,7 @@ index 19229b6a7e7197af9f425d558d284cfd21535ebc..51fecd0fda397955c5c8489ba8f4ba8f
  //! What stays as it was is what a walk in parts keeps (above): the parts run in their order on
  //! the queue, their outcome is all of theirs, the last part carries the buffer's handlers,
  //! records and tickets, and the context's gate is held from its first part's commit to its last.
-@@ -358,6 +365,13 @@ pub(crate) enum Estimate {
+@@ -368,6 +375,13 @@ pub(crate) enum Estimate {
      Untimed,
  }
  

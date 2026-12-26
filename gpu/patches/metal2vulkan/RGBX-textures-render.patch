@@ -16,10 +16,10 @@ Signed-off-by: iDroid <idroid@localhost>
  5 files changed, 61 insertions(+), 15 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/pass.rs b/crates/metal2vulkan-runtime/src/pass.rs
-index 567a1f60ff1a2c63150e488643932bd2605f7aad..09a5537da6574bb82f073ab41f05d364ccb85f01 100644
+index 5fe47ac93ff29a49ab323d12a74ce047fd06efa4..a983641a29cda341597cff86f563c4c33d304f93 100644
 --- a/crates/metal2vulkan-runtime/src/pass.rs
 +++ b/crates/metal2vulkan-runtime/src/pass.rs
-@@ -1728,6 +1728,7 @@ impl Pass {
+@@ -1910,6 +1910,7 @@ impl Pass {
                                  | FormatEmulation::RotatedView
                                  | FormatEmulation::AlphaInRed
                                  | FormatEmulation::ExtendedRangeUnorm
@@ -27,7 +27,7 @@ index 567a1f60ff1a2c63150e488643932bd2605f7aad..09a5537da6574bb82f073ab41f05d364
                          )
                      {
                          return Err(gap(RenderPassKind::Resolve));
-@@ -2539,10 +2540,19 @@ pub(crate) fn clear_color(
+@@ -2764,10 +2765,19 @@ pub(crate) fn clear_color(
      }
      if !matches!(
          emulation,
@@ -49,26 +49,26 @@ index 567a1f60ff1a2c63150e488643932bd2605f7aad..09a5537da6574bb82f073ab41f05d364
      let word = formats::integer_channels_word(pf);
      let bits: [u32; 4] = std::array::from_fn(|c| 32 - ((word >> (8 * c)) & 0xff));
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 116d13e308eeede2db941bd2c815219b14d6c6b9..162c4a90610a5cab28ec34e1081bdbba2d80840f 100644
+index 4ea531d10575fc9fef78e3b20e1bc133a61a3ada..ee3ea7e5a88420f8fbf18433b9246cddecdfcc07 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2511;
-+pub const SEMANTICS_VERSION: u32 = 2512;
+-pub const SEMANTICS_VERSION: u32 = 2533;
++pub const SEMANTICS_VERSION: u32 = 2534;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
 diff --git a/crates/metal2vulkan/src/metal/format/mod.rs b/crates/metal2vulkan/src/metal/format/mod.rs
-index 4b229576294991cd565c10da9bb8025a91ae0d8f..4dcf8490e00df4d908c0ebdd609f66782af039e5 100644
+index 3c77952c09490ef5eebde511a554c220939f8202..e71c08da668cfca86967114ea18b1d4aad7d79dc 100644
 --- a/crates/metal2vulkan/src/metal/format/mod.rs
 +++ b/crates/metal2vulkan/src/metal/format/mod.rs
-@@ -320,12 +320,17 @@ impl FormatEmulation {
-             FormatEmulation::PackedPassRefused => {
+@@ -309,12 +309,17 @@ impl FormatEmulation {
                  matches!(usage, U::ColorAttachment | U::ColorAttachmentBlend)
              }
+             FormatEmulation::YCbCrPassRefused => usage == U::ColorAttachment,
 +            // A render pass renders the RGBA twin, its fourth field the X a read gives as one
 +            // (`x_channel`): a blend's destination alpha is one there (`blend_factors`), and a
 +            // clear stores X as the green field's bits, as Metal's tiles do.
@@ -84,10 +84,10 @@ index 4b229576294991cd565c10da9bb8025a91ae0d8f..4dcf8490e00df4d908c0ebdd609f6678
              FormatEmulation::Bfloat => {
                  matches!(
 diff --git a/crates/metal2vulkan/src/metal/format/tests.rs b/crates/metal2vulkan/src/metal/format/tests.rs
-index ee0fbbd5452edbc7fdc8e317b45900ff39977e03..f38e962d5b0430e7776ebe0010ba3fa17415f433 100644
+index f6b8e9ebf6d3bb3f900a15e81fe13217d531db0f..50be77b73df5543054a2854259a3dd9f5d7a5a93 100644
 --- a/crates/metal2vulkan/src/metal/format/tests.rs
 +++ b/crates/metal2vulkan/src/metal/format/tests.rs
-@@ -1596,7 +1596,8 @@ fn storage_choices_follow_d25() {
+@@ -1553,7 +1553,8 @@ fn storage_choices_follow_d25() {
  
  /// The RGBX formats are held in their RGBA twins: sampled through a view that reads alpha as
  /// one, a storage image of the twin's choice converting the texels (`x_channel`), alpha absent
@@ -97,7 +97,7 @@ index ee0fbbd5452edbc7fdc8e317b45900ff39977e03..f38e962d5b0430e7776ebe0010ba3fa1
  /// Apple's bfloat formats are held raw in the unsigned integer format of their 16-bit words
  /// ([`FormatEmulation::Bfloat`]): read as floats, sampled and stored through it, never filtered
  /// by a device nor blended; a color attachment of the raw format; a multisample texture is none
-@@ -1728,8 +1729,8 @@ fn rgbx_formats_are_held_in_their_rgba_twins() {
+@@ -1685,8 +1686,8 @@ fn rgbx_formats_are_held_in_their_rgba_twins() {
              (FormatUsage::SampledImage, true),
              (FormatUsage::SampledImageFilterLinear, true),
              (FormatUsage::StorageImage, true),
@@ -108,7 +108,7 @@ index ee0fbbd5452edbc7fdc8e317b45900ff39977e03..f38e962d5b0430e7776ebe0010ba3fa1
              (FormatUsage::UniformTexelBuffer, false),
              (FormatUsage::StorageTexelBuffer, false),
          ] {
-@@ -1800,15 +1801,13 @@ fn rgbx_formats_are_held_in_their_rgba_twins() {
+@@ -1757,15 +1758,13 @@ fn rgbx_formats_are_held_in_their_rgba_twins() {
          ),
          Err(Unsupported::not_implemented(Feature::Format).into())
      );
@@ -131,7 +131,7 @@ index ee0fbbd5452edbc7fdc8e317b45900ff39977e03..f38e962d5b0430e7776ebe0010ba3fa1
  }
  
  /// Every Identity choice the committed profiles produce is declarable in SPIR-V.
-@@ -2046,7 +2045,9 @@ fn every_color_attachment_format_states_its_output_components() {
+@@ -2003,7 +2002,9 @@ fn every_color_attachment_format_states_its_output_components() {
              .iter()
              .any(|(_, d)| vk_format(pf, &usages, d.profile()).is_ok());
          let components = color_output_components(pf);

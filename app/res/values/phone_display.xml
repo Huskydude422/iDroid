@@ -29,4 +29,6 @@
     <string name="phone_points_auto_cpu">Auto · if using the CPU, %1$d pt (%2$s at 2×)</string>
     <string name="phone_next_boot">Saved. Force stop xrDroid in Android app settings and reopen it to apply. Default is 390 pt at 3×.</string>
     <string name="phone_quality_auto">Auto · 2× with Android Battery Saver at boot, otherwise 3×</string>
+    <string name="settings_lock_screen">Lock Screen</string>
+    <string name="settings_lock_screen_detail">Locks iOS when you leave xrDroid or Android\'s screen turns off, and wakes it to its own Lock Screen when you return. Swipe up to unlock. There is no guest passcode, so this is not protection; Android\'s lock is. Restart iOS after turning this on or off.</string>
 </resources>
