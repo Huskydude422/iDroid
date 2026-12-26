@@ -19,7 +19,7 @@ import (
 
 // Bump whenever the pruning rules change so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v41\n"
+const launchdPruneVersion = "p1-2-v43\n"
 
 // Daemons backed by the App cryptex (141-08824-252.dmg). When a root lacks
 // private/preboot/Cryptexes/App (e.g. an older root booting offline before backfill, or a
@@ -186,7 +186,6 @@ var launchdDisabledLabels = []string{
 
 	// iCloud / Push / Apple ID / Store / TV / GameCenter / Wallet / Finance.
 	"com.apple.backupd",
-	"com.apple.ind",
 	"com.apple.ndoagent",
 	"com.apple.devicecheckd",
 	"com.apple.amsengagementd",
@@ -216,7 +215,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.UsageTrackingAgent",
 	"com.apple.FamilyControlsAgent",
 	"com.apple.ManagedSettingsAgent",
-	"com.apple.familycircled",
 	"com.apple.askpermissiond",
 	"com.apple.appmanagedfeaturesd",
 
@@ -274,6 +272,10 @@ var accountServiceLabels = []string{
 	"com.apple.findmy.findmylocated",
 	"com.apple.icloud.findmydeviced",
 	"com.apple.icloud.searchpartyd",
+	// Settings > Apple ID: iCloud's storage and what it recommends come from ind, the
+	// Family Sharing row from familycircled.
+	"com.apple.ind",
+	"com.apple.familycircled",
 }
 
 // Daemons an earlier prune disabled that apps turned out to need: disableDaemons takes them
